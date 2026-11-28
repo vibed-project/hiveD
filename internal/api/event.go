@@ -14,15 +14,18 @@ import (
 // Append-only: no Apply, no Get, no update, no delete.
 type EventHandler struct {
 	store store.EventStore
+	// runs resolves the Run an appended Event belongs to, so an Event can
+	// only be written against a Run that exists in the caller's Colony.
+	runs store.ResourceStore
 }
 
-func NewEventHandler(s store.EventStore) *EventHandler {
-	return &EventHandler{store: s}
+func NewEventHandler(s store.EventStore, runs store.ResourceStore) *EventHandler {
+	return &EventHandler{store: s, runs: runs}
 }
 
 func eventToStoreEvent(e *v1alpha1.Event) (store.Event, error) {
-	if e.GetColony() == "" || e.GetRun() == "" || e.GetType() == "" {
-		return store.Event{}, invalidArgument("api: colony, run, and type are required")
+	if e.GetRun() == "" || e.GetType() == "" {
+		return store.Event{}, invalidArgument("api: run and type are required")
 	}
 	payload, err := marshalSpec(e.GetPayload())
 	if err != nil {
@@ -62,6 +65,12 @@ func (h *EventHandler) Append(ctx context.Context, req *connect.Request[v1alpha1
 	if err != nil {
 		return nil, err
 	}
+	if e.Colony, err = scopeColony(ctx, e.Colony); err != nil {
+		return nil, err
+	}
+	if err := requireExists(ctx, h.runs, "Run", e.Colony, e.Run, "run"); err != nil {
+		return nil, err
+	}
 	saved, err := h.store.Append(ctx, e)
 	if err != nil {
 		return nil, mapStoreErr(err)
@@ -74,7 +83,11 @@ func (h *EventHandler) Append(ctx context.Context, req *connect.Request[v1alpha1
 }
 
 func (h *EventHandler) List(ctx context.Context, req *connect.Request[v1alpha1.ListEventsRequest]) (*connect.Response[v1alpha1.ListEventsResponse], error) {
-	events, err := h.store.ListEvents(ctx, req.Msg.Colony, req.Msg.Run, req.Msg.SinceSeq, req.Msg.Limit)
+	colony, err := scopeColony(ctx, req.Msg.Colony)
+	if err != nil {
+		return nil, err
+	}
+	events, err := h.store.ListEvents(ctx, colony, req.Msg.Run, req.Msg.SinceSeq, req.Msg.Limit)
 	if err != nil {
 		return nil, mapStoreErr(err)
 	}
@@ -90,7 +103,11 @@ func (h *EventHandler) List(ctx context.Context, req *connect.Request[v1alpha1.L
 }
 
 func (h *EventHandler) Watch(ctx context.Context, req *connect.Request[v1alpha1.WatchEventsRequest], stream *connect.ServerStream[v1alpha1.Event]) error {
-	ch, err := h.store.WatchEvents(ctx, req.Msg.Colony, req.Msg.Run, req.Msg.SinceResourceVersion)
+	colony, err := scopeColony(ctx, req.Msg.Colony)
+	if err != nil {
+		return err
+	}
+	ch, err := h.store.WatchEvents(ctx, colony, req.Msg.Run, req.Msg.SinceResourceVersion)
 	if err != nil {
 		return mapStoreErr(err)
 	}

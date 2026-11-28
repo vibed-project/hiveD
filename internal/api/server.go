@@ -34,7 +34,7 @@ func NewHandler(rs store.ResourceStore, es store.EventStore, verifier identity.V
 	mux.Handle(v1alpha1connect.NewAgentVersionServiceHandler(NewAgentVersionHandler(rs), interceptor))
 	mux.Handle(v1alpha1connect.NewRunServiceHandler(NewRunHandler(rs), interceptor))
 	mux.Handle(v1alpha1connect.NewToolServiceHandler(NewToolHandler(rs), interceptor))
-	mux.Handle(v1alpha1connect.NewEventServiceHandler(NewEventHandler(es), interceptor))
+	mux.Handle(v1alpha1connect.NewEventServiceHandler(NewEventHandler(es, rs), interceptor))
 
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})

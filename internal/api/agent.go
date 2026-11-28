@@ -26,9 +26,6 @@ func agentToResource(a *v1alpha1.Agent) (store.Resource, error) {
 	if err != nil {
 		return store.Resource{}, err
 	}
-	if r.Colony == "" {
-		return store.Resource{}, invalidArgument("api: metadata.colony is required")
-	}
 	spec, err := marshalSpec(a.GetSpec())
 	if err != nil {
 		return store.Resource{}, err
@@ -58,6 +55,9 @@ func (h *AgentHandler) Apply(ctx context.Context, req *connect.Request[v1alpha1.
 	if err != nil {
 		return nil, err
 	}
+	if err := scopeColonyResource(ctx, h.store, &r); err != nil {
+		return nil, err
+	}
 	saved, err := h.store.Apply(ctx, r, req.Msg.IfResourceVersion)
 	if err != nil {
 		return nil, mapStoreErr(err)
@@ -70,7 +70,11 @@ func (h *AgentHandler) Apply(ctx context.Context, req *connect.Request[v1alpha1.
 }
 
 func (h *AgentHandler) Get(ctx context.Context, req *connect.Request[v1alpha1.GetAgentRequest]) (*connect.Response[v1alpha1.Agent], error) {
-	r, err := h.store.Get(ctx, "Agent", req.Msg.Colony, req.Msg.Name)
+	colony, err := scopeColony(ctx, req.Msg.Colony)
+	if err != nil {
+		return nil, err
+	}
+	r, err := h.store.Get(ctx, "Agent", colony, req.Msg.Name)
 	if err != nil {
 		return nil, mapStoreErr(err)
 	}
@@ -82,7 +86,11 @@ func (h *AgentHandler) Get(ctx context.Context, req *connect.Request[v1alpha1.Ge
 }
 
 func (h *AgentHandler) List(ctx context.Context, req *connect.Request[v1alpha1.ListAgentsRequest]) (*connect.Response[v1alpha1.ListAgentsResponse], error) {
-	res, err := h.store.List(ctx, "Agent", toListOptions(req.Msg.Options))
+	opts, err := scopeListOptions(ctx, toListOptions(req.Msg.Options))
+	if err != nil {
+		return nil, err
+	}
+	res, err := h.store.List(ctx, "Agent", opts)
 	if err != nil {
 		return nil, mapStoreErr(err)
 	}
@@ -98,7 +106,11 @@ func (h *AgentHandler) List(ctx context.Context, req *connect.Request[v1alpha1.L
 }
 
 func (h *AgentHandler) Watch(ctx context.Context, req *connect.Request[v1alpha1.WatchAgentsRequest], stream *connect.ServerStream[v1alpha1.AgentWatchEvent]) error {
-	ch, err := h.store.Watch(ctx, "Agent", toListOptions(req.Msg.Options), req.Msg.SinceResourceVersion)
+	opts, err := scopeListOptions(ctx, toListOptions(req.Msg.Options))
+	if err != nil {
+		return err
+	}
+	ch, err := h.store.Watch(ctx, "Agent", opts, req.Msg.SinceResourceVersion)
 	if err != nil {
 		return mapStoreErr(err)
 	}
@@ -132,9 +144,6 @@ func agentVersionToResource(av *v1alpha1.AgentVersion) (store.Resource, error) {
 	if err != nil {
 		return store.Resource{}, err
 	}
-	if r.Colony == "" {
-		return store.Resource{}, invalidArgument("api: metadata.colony is required")
-	}
 	if av.GetSpec().GetAgent() == "" {
 		return store.Resource{}, invalidArgument("api: spec.agent is required")
 	}
@@ -167,6 +176,12 @@ func (h *AgentVersionHandler) Apply(ctx context.Context, req *connect.Request[v1
 	if err != nil {
 		return nil, err
 	}
+	if err := scopeColonyResource(ctx, h.store, &r); err != nil {
+		return nil, err
+	}
+	if err := requireExists(ctx, h.store, "Agent", r.Colony, obj.GetSpec().GetAgent(), "spec.agent"); err != nil {
+		return nil, err
+	}
 	saved, err := h.store.Apply(ctx, r, req.Msg.IfResourceVersion)
 	if err != nil {
 		return nil, mapStoreErr(err)
@@ -179,7 +194,11 @@ func (h *AgentVersionHandler) Apply(ctx context.Context, req *connect.Request[v1
 }
 
 func (h *AgentVersionHandler) Get(ctx context.Context, req *connect.Request[v1alpha1.GetAgentVersionRequest]) (*connect.Response[v1alpha1.AgentVersion], error) {
-	r, err := h.store.Get(ctx, "AgentVersion", req.Msg.Colony, req.Msg.Name)
+	colony, err := scopeColony(ctx, req.Msg.Colony)
+	if err != nil {
+		return nil, err
+	}
+	r, err := h.store.Get(ctx, "AgentVersion", colony, req.Msg.Name)
 	if err != nil {
 		return nil, mapStoreErr(err)
 	}
@@ -191,7 +210,11 @@ func (h *AgentVersionHandler) Get(ctx context.Context, req *connect.Request[v1al
 }
 
 func (h *AgentVersionHandler) List(ctx context.Context, req *connect.Request[v1alpha1.ListAgentVersionsRequest]) (*connect.Response[v1alpha1.ListAgentVersionsResponse], error) {
-	res, err := h.store.List(ctx, "AgentVersion", toListOptions(req.Msg.Options))
+	opts, err := scopeListOptions(ctx, toListOptions(req.Msg.Options))
+	if err != nil {
+		return nil, err
+	}
+	res, err := h.store.List(ctx, "AgentVersion", opts)
 	if err != nil {
 		return nil, mapStoreErr(err)
 	}
@@ -207,7 +230,11 @@ func (h *AgentVersionHandler) List(ctx context.Context, req *connect.Request[v1a
 }
 
 func (h *AgentVersionHandler) Watch(ctx context.Context, req *connect.Request[v1alpha1.WatchAgentVersionsRequest], stream *connect.ServerStream[v1alpha1.AgentVersionWatchEvent]) error {
-	ch, err := h.store.Watch(ctx, "AgentVersion", toListOptions(req.Msg.Options), req.Msg.SinceResourceVersion)
+	opts, err := scopeListOptions(ctx, toListOptions(req.Msg.Options))
+	if err != nil {
+		return err
+	}
+	ch, err := h.store.Watch(ctx, "AgentVersion", opts, req.Msg.SinceResourceVersion)
 	if err != nil {
 		return mapStoreErr(err)
 	}

@@ -9,13 +9,41 @@ import (
 	"connectrpc.com/connect"
 
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
+	"github.com/vibed-project/hiveD/internal/identity"
 	"github.com/vibed-project/hiveD/internal/store"
 )
+
+// devCtx is a request context carrying the unscoped dev Principal the
+// interceptor attaches via identity.StubVerifier.
+func devCtx() context.Context {
+	return identity.WithPrincipal(context.Background(), identity.Principal{Subject: "dev"})
+}
+
+// seed creates the Colonies and Agents a test's writes reference, since
+// colony-scoped writes now require their references to exist.
+func seed(t *testing.T, s store.ResourceStore, colonies []string, agents ...string) {
+	t.Helper()
+	ctx := devCtx()
+	for _, c := range colonies {
+		if _, err := NewColonyHandler(s).Apply(ctx, connect.NewRequest(&v1alpha1.ApplyColonyRequest{
+			Object: &v1alpha1.Colony{Metadata: &v1alpha1.ObjectMeta{Name: c}},
+		})); err != nil {
+			t.Fatalf("seed colony %s: %v", c, err)
+		}
+		for _, a := range agents {
+			if _, err := NewAgentHandler(s).Apply(ctx, connect.NewRequest(&v1alpha1.ApplyAgentRequest{
+				Object: &v1alpha1.Agent{Metadata: &v1alpha1.ObjectMeta{Colony: c, Name: a}},
+			})); err != nil {
+				t.Fatalf("seed agent %s/%s: %v", c, a, err)
+			}
+		}
+	}
+}
 
 func TestColonyHandler_ApplyGetList(t *testing.T) {
 	s := store.NewMemoryStore()
 	h := NewColonyHandler(s)
-	ctx := context.Background()
+	ctx := devCtx()
 
 	applyReq := connect.NewRequest(&v1alpha1.ApplyColonyRequest{
 		Object: &v1alpha1.Colony{
@@ -50,7 +78,7 @@ func TestColonyHandler_ApplyGetList(t *testing.T) {
 
 func TestColonyHandler_ApplyRequiresName(t *testing.T) {
 	h := NewColonyHandler(store.NewMemoryStore())
-	_, err := h.Apply(context.Background(), connect.NewRequest(&v1alpha1.ApplyColonyRequest{
+	_, err := h.Apply(devCtx(), connect.NewRequest(&v1alpha1.ApplyColonyRequest{
 		Object: &v1alpha1.Colony{Metadata: &v1alpha1.ObjectMeta{}},
 	}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -60,8 +88,9 @@ func TestColonyHandler_ApplyRequiresName(t *testing.T) {
 
 func TestAgentVersionHandler_ImmutableRejectsAsFailedPrecondition(t *testing.T) {
 	s := store.NewMemoryStore()
+	seed(t, s, []string{"acme"}, "bot")
 	h := NewAgentVersionHandler(s)
-	ctx := context.Background()
+	ctx := devCtx()
 
 	mk := func(instructions string) *connect.Request[v1alpha1.ApplyAgentVersionRequest] {
 		return connect.NewRequest(&v1alpha1.ApplyAgentVersionRequest{
@@ -89,8 +118,9 @@ func TestAgentVersionHandler_ImmutableRejectsAsFailedPrecondition(t *testing.T) 
 
 func TestRunHandler_ApplyForcesPendingPhase(t *testing.T) {
 	s := store.NewMemoryStore()
+	seed(t, s, []string{"acme"}, "bot")
 	h := NewRunHandler(s)
-	ctx := context.Background()
+	ctx := devCtx()
 
 	resp, err := h.Apply(ctx, connect.NewRequest(&v1alpha1.ApplyRunRequest{
 		Object: &v1alpha1.Run{
@@ -118,8 +148,14 @@ func TestRunHandler_ApplyForcesPendingPhase(t *testing.T) {
 
 func TestEventHandler_AppendAndList(t *testing.T) {
 	s := store.NewMemoryStore()
-	h := NewEventHandler(s)
-	ctx := context.Background()
+	seed(t, s, []string{"acme"}, "bot")
+	if _, err := NewRunHandler(s).Apply(devCtx(), connect.NewRequest(&v1alpha1.ApplyRunRequest{
+		Object: &v1alpha1.Run{Metadata: &v1alpha1.ObjectMeta{Colony: "acme", Name: "run-1"}, Spec: &v1alpha1.RunSpec{AgentRef: "bot"}},
+	})); err != nil {
+		t.Fatalf("seed run: %v", err)
+	}
+	h := NewEventHandler(s, s)
+	ctx := devCtx()
 
 	for _, typ := range []string{"RunStarted", "ModelCalled"} {
 		_, err := h.Append(ctx, connect.NewRequest(&v1alpha1.AppendEventRequest{
@@ -143,8 +179,10 @@ func TestEventHandler_AppendAndList(t *testing.T) {
 }
 
 func TestToolHandler_ApplyValidatesByType(t *testing.T) {
-	h := NewToolHandler(store.NewMemoryStore())
-	ctx := context.Background()
+	s := store.NewMemoryStore()
+	seed(t, s, []string{"acme"}, "summarizer")
+	h := NewToolHandler(s)
+	ctx := devCtx()
 
 	tests := []struct {
 		name     string
@@ -182,8 +220,9 @@ func TestToolHandler_ApplyValidatesByType(t *testing.T) {
 
 func TestToolHandler_ApplyGetList(t *testing.T) {
 	s := store.NewMemoryStore()
+	seed(t, s, []string{"acme", "other"})
 	h := NewToolHandler(s)
-	ctx := context.Background()
+	ctx := devCtx()
 
 	mk := func(colony, name, endpoint string) *connect.Request[v1alpha1.ApplyToolRequest] {
 		return connect.NewRequest(&v1alpha1.ApplyToolRequest{
@@ -232,8 +271,10 @@ func TestToolHandler_ApplyGetList(t *testing.T) {
 }
 
 func TestRunHandler_ApplyResetsAttemptAndSchedulerFields(t *testing.T) {
-	h := NewRunHandler(store.NewMemoryStore())
-	resp, err := h.Apply(context.Background(), connect.NewRequest(&v1alpha1.ApplyRunRequest{
+	s := store.NewMemoryStore()
+	seed(t, s, []string{"acme"}, "bot")
+	h := NewRunHandler(s)
+	resp, err := h.Apply(devCtx(), connect.NewRequest(&v1alpha1.ApplyRunRequest{
 		Object: &v1alpha1.Run{
 			Metadata: &v1alpha1.ObjectMeta{Colony: "acme", Name: "run-1"},
 			Spec:     &v1alpha1.RunSpec{AgentRef: "bot"},
@@ -252,7 +293,7 @@ func TestRunHandler_ApplyResetsAttemptAndSchedulerFields(t *testing.T) {
 
 func TestRunHandler_LogsUnimplemented(t *testing.T) {
 	h := NewRunHandler(store.NewMemoryStore())
-	err := h.Logs(context.Background(), connect.NewRequest(&v1alpha1.RunLogsRequest{Colony: "acme", Name: "run-1"}), nil)
+	err := h.Logs(devCtx(), connect.NewRequest(&v1alpha1.RunLogsRequest{Colony: "acme", Name: "run-1"}), nil)
 	if connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Fatalf("Logs err = %v, want CodeUnimplemented", err)
 	}

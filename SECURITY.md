@@ -45,15 +45,17 @@ the next tagged release; there are no backports to earlier tags.
 | `v0.1.x` (latest tag) | ✅ |
 | Older tags | ❌ |
 
-### Known gap in v0.1.0
+### Known gap in v0.1.0 (fixed on `main`)
 
-`List` is not tenant-scoped when `options.colony` is empty: it returns every
-Colony's resources. Authentication is a deliberate no-op stub in this
-milestone, so there is no privilege boundary being bypassed today, but
-`Principal.Colony` is not consulted anywhere and enabling real auth will not
-close this on its own. Treat a v0.1.0 Keeper as single-tenant and do not
-expose it to untrusted callers. Tracked for the milestone that turns on
-identity; reports of *other* isolation gaps are still very welcome.
+In v0.1.0, `List` was not tenant-scoped when `options.colony` was empty: it
+returned every Colony's resources, and `Principal.Colony` was not read
+anywhere. On `main` every colony-scoped RPC resolves its colony from the
+caller's Principal (see CHANGELOG, Unreleased). A colony-bound principal
+cannot read or write another Colony, and no request can list across
+colonies. Authentication itself is still a no-op stub until real PASETO
+tokens land in M1, so the stub principal can still name any colony
+explicitly. Treat the Keeper as single-tenant and do not expose it to
+untrusted callers until then.
 
 ## Security Model
 
