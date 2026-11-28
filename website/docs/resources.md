@@ -351,7 +351,7 @@ absent; they arrive with the Policy engine.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `colony` | string | Scopes the list. Ignored for `Colony`, which is hive-scoped. For every other kind see [Colony scoping](#colony-scoping): on `main` it is never "all colonies". |
+| `colony` | string | Scopes the list. Ignored for `Colony`, which is hive-scoped. For every other kind see [Colony scoping](#colony-scoping-and-errors): on `main` it is never "all colonies". |
 | `labelSelector` | map | Exact-match label filter. Honoured by `List`, **ignored by `Watch`**. |
 | `pageSize` | int32 | Clamped to a maximum of 1000. |
 | `pageToken` | string | Opaque keyset cursor. A malformed token is reported as `InvalidArgument`. |
