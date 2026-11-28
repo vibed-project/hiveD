@@ -25,8 +25,8 @@ reconciled resource, it is a fact that happened.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `name` | string | Unique within `(kind, colony)`. Immutable after creation. |
-| `colony` | string | The owning Colony. Required for colony-scoped kinds; empty for `Colony` itself, which is hive-scoped. |
+| `name` | string | Unique within `(kind, colony)`. Immutable after creation. Must be a DNS-1123 subdomain (see [Names](#names)). |
+| `colony` | string | The owning Colony. Required for colony-scoped kinds, and the Colony must exist; empty for `Colony` itself, which is hive-scoped. |
 | `uid` | string | Server-assigned, stable across renames. Renames are not supported today; the field exists for forward compatibility. |
 | `generation` | int64 | Increments **only** when the spec changes. A status-only write leaves it alone, which is what makes `status.observedGeneration` meaningful. |
 | `resourceVersion` | int64 | Increments on **every** write, spec or status. This is the watch cursor and the optimistic-concurrency token. |
@@ -38,6 +38,14 @@ reconciled resource, it is a fact that happened.
 
 `uid`, `generation`, `resourceVersion` and the timestamps are server-owned.
 Setting them in a manifest does not do anything useful.
+
+### Names
+
+Unreleased, on `main` since v0.1.0. Colony names and `metadata.name` must be
+DNS-1123 subdomains: lowercase alphanumerics, `-` and `.`, starting and ending
+with an alphanumeric, at most 253 characters. Anything else is rejected with
+`InvalidArgument`. Resources created under v0.1.0 with names outside this rule
+can still be read, but can't be re-applied until they are renamed.
 
 ### Condition
 
@@ -124,7 +132,7 @@ change an agent, create a new version.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `agent` | string | Name of the owning Agent. |
+| `agent` | string | Name of the owning Agent. Must name an existing Agent in the same Colony (unreleased, on `main` since v0.1.0). |
 | `version` | string | Version label, for example `v1`. |
 | `instructions` | string | The system prompt. |
 | `model` | ModelSpec | |
@@ -200,8 +208,8 @@ Colony-scoped. One running instance of an Agent, a "Worker" in prose.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `agentRef` | string | Agent to run. |
-| `version` | string | AgentVersion to pin. |
+| `agentRef` | string | Agent to run. Must name an existing Agent in the same Colony (unreleased, on `main` since v0.1.0). |
+| `version` | string | AgentVersion to pin. Not checked against existing AgentVersions. |
 | `input` | struct | Arbitrary JSON object passed to the Run. |
 | `sessionRef` | string | Session grouping. Session is not a resource yet. |
 | `parentRunRef` | string | Set when a Run was spawned by another Run. |
@@ -260,7 +268,7 @@ record and nothing more.
 | `description` | string | |
 | `endpoint` | string | MCP server URL, for `TOOL_TYPE_MCP`. |
 | `builtin` | string | Names the broker-internal implementation, for `TOOL_TYPE_BUILTIN`. |
-| `agentRef` | string | Agent to spawn, for `TOOL_TYPE_AGENT`. |
+| `agentRef` | string | Agent to spawn, for `TOOL_TYPE_AGENT`. For that type it must name an existing Agent in the same Colony (unreleased, on `main` since v0.1.0). |
 | `riskClass` | string | `read`, `write`, `destructive` or `external-money`. Feeds policy. Stored, **not enforced**: policy evaluation is a later milestone. |
 
 `ToolType`:
@@ -290,7 +298,8 @@ spec:
 ## Event
 
 Append-only and per Run. No `metadata`, no spec/status split, no update, no
-delete.
+delete. On `main` (unreleased, since v0.1.0), `Append` requires the Run to
+exist.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -342,7 +351,7 @@ absent; they arrive with the Policy engine.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `colony` | string | Scopes the list. Ignored for `Colony`, which is hive-scoped. |
+| `colony` | string | Scopes the list. Ignored for `Colony`, which is hive-scoped. For every other kind see [Colony scoping](#colony-scoping-and-errors): on `main` it is never "all colonies". |
 | `labelSelector` | map | Exact-match label filter. Honoured by `List`, **ignored by `Watch`**. |
 | `pageSize` | int32 | Clamped to a maximum of 1000. |
 | `pageToken` | string | Opaque keyset cursor. A malformed token is reported as `InvalidArgument`. |
@@ -373,6 +382,38 @@ Kubernetes' watch semantics.
 The handoff depends on `resourceVersion` order matching commit order, which is
 why the store allocates it from a transactional counter rather than a
 sequence. See [Architecture](./architecture.md#how-the-store-works).
+
+## Colony scoping and errors
+
+Unreleased, on `main` since v0.1.0. In v0.1.0, a `List` or `Watch` with an
+empty `colony` returned every Colony's resources, and writes did not check
+their references. On `main` every Agent, AgentVersion, Run, Tool and Event
+read and write resolves its colony through one check
+(`internal/api/scope.go`) based on the caller's principal:
+
+- A principal bound to a Colony defaults to its own Colony when none is given
+  and gets `PermissionDenied` for any other. Colony `Get` and `Apply` are
+  limited to its own Colony, and Colony `List` and `Watch` return only that
+  Colony.
+- An unscoped principal, which is what the current stub authentication
+  returns for every request, must name a colony explicitly. An empty colony is
+  `InvalidArgument`.
+- A request with no principal is `Unauthenticated`.
+
+The error codes a client can key off:
+
+| Code | When |
+|---|---|
+| `InvalidArgument` | Empty colony from an unscoped principal; a name that is not a DNS-1123 subdomain; a missing object; a malformed page token. |
+| `PermissionDenied` | A colony-bound principal named a different Colony. |
+| `FailedPrecondition` | A write references something that does not exist: the Colony (for Agent, AgentVersion, Run and Tool), the Agent (`AgentVersion.spec.agent`, `Run.spec.agentRef`, `Tool.spec.agentRef` for `TOOL_TYPE_AGENT`), or the Run (Event `Append`). Also returned when a different spec is applied to an existing AgentVersion. |
+| `Aborted` | `ifResourceVersion` did not match the stored `resourceVersion`. |
+| `NotFound` | `Get` of an object that does not exist. |
+| `Unauthenticated` | No principal on the request. |
+
+Because Agent writes require the Colony and AgentVersion and Run writes
+require the Agent, apply a Colony before its Agents and an Agent before its
+versions and Runs.
 
 ## Kinds that do not exist yet
 

@@ -30,13 +30,20 @@ See [docs/PROJECT.md](docs/PROJECT.md) for the full design brief and
 | Keeper | The hiveD control plane process itself (API server + controllers). Binary `hived-keeper`. |
 | Drone | The runtime binary injected into every Cell that executes the agent loop and talks to the Keeper. Binary `hived-drone`. Not built yet — see M1. |
 
-## What's in M0
+## What's in v0.1.0
 
-This milestone ships the foundations: repo scaffold, ADRs, the resource
-proto (Colony/Agent/AgentVersion/Run/Event), a Postgres-backed resource
-store, the Keeper's `apply/get/list/watch` API, a `hived` CLI skeleton, and
-a docker-compose dev loop. **There is no Scheduler yet** — a `Run` you
-apply stays `PENDING` forever; nothing executes it. See
+v0.1.0 ships the M0 foundations: repo scaffold, ADRs, the resource proto
+(Colony/Agent/AgentVersion/Run/Event), a Postgres-backed resource store, the
+Keeper's `apply/get/list/watch` API, a `hived` CLI skeleton, and a
+docker-compose dev loop. It also carries the first M1 contracts: the `Tool`
+resource and the Drone and Tool Broker proto services, with no
+implementation behind them. **There is no Scheduler yet**: a `Run` you apply
+stays `PENDING` forever; nothing executes it.
+
+Unreleased on `main` since v0.1.0: Colony scoping is enforced (colony-scoped
+commands need `--colony`), writes check that the referenced Colony, Agent or
+Run exists, and names must be DNS-1123 subdomains. See
+[CHANGELOG.md](CHANGELOG.md). See
 [CLAUDE.md](CLAUDE.md) for the full scope/out-of-scope list and
 [docs/PROJECT.md](docs/PROJECT.md) for the design brief behind it.
 
@@ -157,7 +164,7 @@ EOF
 ```
 
 `./bin/hived logs run-1` and `./bin/hived approve run-1` exit non-zero with
-a "not implemented until M1" message — that's expected in M0.
+a "not implemented until M1" message. That is expected until M1 lands.
 
 ## Contributing
 

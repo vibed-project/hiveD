@@ -171,6 +171,12 @@ hived apply -f agent.yaml
 so do `---` separators with trailing comments and the `...` end-of-document
 marker.
 
+The order matters on `main` (unreleased, since v0.1.0): the Keeper rejects
+an Agent whose Colony does not exist, and an AgentVersion or Run whose Agent
+does not exist, with `FailedPrecondition`. Apply the Colony first, and keep
+the Agent above its AgentVersion in a multi-document file. Names must be
+DNS-1123 subdomains (lowercase alphanumerics, `-` and `.`).
+
 Applying a *different* AgentVersion spec to the same name is rejected as
 immutable. Re-applying an identical one is a no-op success and does not even
 advance `resourceVersion`.
@@ -194,8 +200,10 @@ Aliases work as you would expect: `co`, `colonies`, `ag`, `agents`, `av`,
 `agentversions`, `runs`, `tools`. The full list is in the
 [CLI reference](./cli.md#kind-aliases).
 
-Note that when `--colony` is empty, `List` is not colony-scoped: it returns
-every Colony's resources. This is a known v0.1.0 limitation.
+Colony-scoped kinds need `--colony`. On `main` (unreleased, since v0.1.0),
+`hived get agents` without it fails with `InvalidArgument`. A v0.1.0 Keeper
+instead returns every Colony's resources, which is a known v0.1.0 limitation.
+`hived get colonies` never needs it.
 
 ## Watch
 

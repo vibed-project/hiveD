@@ -48,6 +48,21 @@ breaking API change.
 - **ADR-0005** (Draft): the Event `type` vocabulary and the Keeper/Drone
   emitter split.
 
+## Unreleased on `main`
+
+Landed on `main` since v0.1.0, not yet in a tagged release. See the
+`[Unreleased]` section of `CHANGELOG.md`.
+
+- **Colony scoping is enforced.** `List` and `Watch` no longer return every
+  Colony's resources when no colony is given. A colony-bound principal is
+  confined to its own Colony (`PermissionDenied` otherwise); an unscoped
+  principal, such as today's stub, must name a colony (`InvalidArgument`
+  otherwise). `hived get <colony-scoped kind>` now requires `--colony`.
+- **Writes validate their references.** A missing Colony, Agent or Run is
+  `FailedPrecondition`.
+- **Names are validated.** Colony names and `metadata.name` must be DNS-1123
+  subdomains, or the write is `InvalidArgument`.
+
 ## M1: in scope, not built yet
 
 This is the honest gap. Every item below is planned for the current milestone
@@ -97,13 +112,14 @@ every Colony's resources. Authentication is a deliberate no-op stub in this
 milestone (`internal/identity`), so there is no privilege boundary to cross
 today, but `Principal.Colony` is not read anywhere: enabling real auth will
 not close this by itself. Do not expose a v0.1.0 Keeper to untrusted callers.
-Treat it as single-tenant. See `SECURITY.md`.
+Treat it as single-tenant. See `SECURITY.md`. Fixed on `main` (unreleased),
+see [above](#unreleased-on-main).
 
 **No Scheduler or Executor exists**, so a Run is created and stays `PENDING`.
 `hived logs` and `hived approve` exit non-zero by design.
 
 **Writes do not check that the referenced Colony or Agent exists**, so a typo
-creates an orphaned resource.
+creates an orphaned resource. Fixed on `main` (unreleased).
 
 **`Watch` ignores `labelSelector`** (`List` honours it), holds a pool
 connection while delivering, and swallows query errors while continuing to
@@ -117,7 +133,9 @@ restart.
 ## Security posture
 
 A v0.1.0 Keeper accepts any bearer token, including none, and returns a fixed
-dev principal. hiveD does not sandbox anything itself; that is the Executor's
+dev principal. `main` still does: Colony scoping is now enforced, but the
+stub principal is unscoped and can name any colony, so it only becomes a
+tenant boundary once real tokens carry a colony claim. hiveD does not sandbox anything itself; that is the Executor's
 job, and no Executor ships. ADR-0004 records a further accepted gap for when
 mindD integration lands: mindD scopes tokens by a flat tenant claim plus
 admin-predeclared namespace globs, so under the interim mapping a compromised
