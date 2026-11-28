@@ -29,9 +29,10 @@ title: Architecture
 
 Of that picture, v0.1.0 implements the Keeper box and its Postgres-backed
 resource API. The Cell, the Drone, the Executors, the Model Gateway and the
-Tool Broker are not built. Their wire contracts are defined in
-`proto/hived/v1alpha1` so that building them does not require a breaking API
-change.
+Tool Broker are not built. The Drone and Tool Broker wire contracts are
+defined in `proto/hived/v1alpha1` so that building them does not require a
+breaking API change. The Model Gateway has no proto contract; it is planned
+as OpenAI-compatible in and out.
 
 ## The Keeper / Drone split
 
@@ -100,10 +101,11 @@ Colony (hive-scoped)
 | Run | Colony | Spec mutable (`cancel`); status written by the Scheduler |
 | Event | Colony + Run | Append-only |
 
-Relationships are by name and are **not** validated in v0.1.0. Writes do not
-check that the referenced Colony or Agent exists, so a typo creates an
-orphaned resource. Field-level detail is in the
-[resource reference](./resources.md).
+Relationships are by name. In v0.1.0 they are **not** validated: writes do
+not check that the referenced Colony or Agent exists, so a typo creates an
+orphaned resource. On `main` (unreleased, since v0.1.0) they are: a missing
+Colony, Agent or Run is rejected with `FailedPrecondition`. Field-level
+detail is in the [resource reference](./resources.md).
 
 ## How the store works
 
@@ -175,7 +177,12 @@ under `gen/` is ever hand-edited.
 One server interceptor covers every service: it authenticates, recovers panics
 as `CodeInternal`, logs, and records the `hived_keeper_rpc_total` metric.
 Authentication in v0.1.0 is `identity.StubVerifier`, which accepts any token
-and returns a fixed dev principal. `/healthz` and `/readyz` are on the API
+and returns a fixed dev principal with no Colony. On `main` (unreleased, since
+v0.1.0) every colony-scoped handler resolves its colony through one check,
+`internal/api/scope.go`, which reads `Principal.Colony`: a colony-bound
+principal is confined to its Colony, and an unscoped one, such as the stub,
+must name a colony explicitly. Once real tokens carry a colony claim
+(ADR-0002), tenant isolation is enforced without further handler changes. `/healthz` and `/readyz` are on the API
 port; `/metrics` is on a separate port so scraping never shares a listener
 with application traffic.
 
