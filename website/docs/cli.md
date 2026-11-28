@@ -71,13 +71,28 @@ Behaviour:
 The Colony a resource belongs to comes from `metadata.colony` in the manifest,
 not from `--colony`.
 
+On `main` (unreleased, since v0.1.0) the Keeper also validates what you apply:
+
+- A colony-scoped manifest with no `metadata.colony` fails with
+  `InvalidArgument`.
+- Colony names and `metadata.name` must be DNS-1123 subdomains (lowercase
+  alphanumerics, `-` and `.`, at most 253 characters), or the apply fails with
+  `InvalidArgument`.
+- A reference to a Colony, Agent or Run that does not exist fails with
+  `FailedPrecondition`. Apply a Colony before its Agents, and an Agent before
+  its AgentVersions, Runs and AGENT Tools. Within one manifest, order the
+  documents accordingly, since they are applied in sequence.
+
+See [Colony scoping and errors](./resources.md#colony-scoping-and-errors).
+
 ### `hived get`
 
 ```
 hived get <kind> [name]
 ```
 
-With a name, fetch one object. Without, list every object of that kind.
+With a name, fetch one object. Without, list the objects of that kind in the
+`--colony` Colony (or every Colony, for `get colonies`).
 
 No local flags. Uses `--colony` and `--output`.
 
@@ -95,9 +110,12 @@ A single object always prints as YAML unless you pass `-o json`. Lists in
 Lists in `json` print a JSON array; lists in `yaml` print `---`-separated
 documents.
 
-`get colony <name>` ignores `--colony`, since Colony is hive-scoped. When
-`--colony` is empty, listing a colony-scoped kind returns every Colony's
-resources; see [Roadmap](./roadmap.md#known-limitations-in-v010).
+`get colony <name>` and `get colonies` ignore `--colony`, since Colony is
+hive-scoped. For every other kind, `--colony` is required on `main`
+(unreleased, since v0.1.0): without it the Keeper answers `InvalidArgument`
+instead of listing every Colony. A v0.1.0 Keeper still returns every Colony's
+resources in that case; see
+[Roadmap](./roadmap.md#known-limitations-in-v010).
 
 ```bash
 hived get colonies
@@ -121,6 +139,9 @@ kind until interrupted.
 
 Output is one tab-separated line per event: event type, resource version, and
 name. For Colony the name is bare; for every other kind it is `colony/name`.
+
+As with `get`, a colony-scoped kind needs `--colony` on `main` (unreleased,
+since v0.1.0); `watch colonies` ignores it.
 
 `watch` ignores `--output` and does not reconnect after a Keeper restart.
 
