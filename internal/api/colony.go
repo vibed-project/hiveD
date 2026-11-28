@@ -61,6 +61,12 @@ func (h *ColonyHandler) Apply(ctx context.Context, req *connect.Request[v1alpha1
 		// and reclassified a marshalSpec failure as the caller's fault.
 		return nil, err
 	}
+	if err := validateName("metadata.name", r.Name); err != nil {
+		return nil, err
+	}
+	if err := authorizeColonyName(ctx, r.Name); err != nil {
+		return nil, err
+	}
 	saved, err := h.store.Apply(ctx, r, req.Msg.IfResourceVersion)
 	if err != nil {
 		return nil, mapStoreErr(err)
@@ -73,6 +79,9 @@ func (h *ColonyHandler) Apply(ctx context.Context, req *connect.Request[v1alpha1
 }
 
 func (h *ColonyHandler) Get(ctx context.Context, req *connect.Request[v1alpha1.GetColonyRequest]) (*connect.Response[v1alpha1.Colony], error) {
+	if err := authorizeColonyName(ctx, req.Msg.Name); err != nil {
+		return nil, err
+	}
 	r, err := h.store.Get(ctx, "Colony", "", req.Msg.Name)
 	if err != nil {
 		return nil, mapStoreErr(err)
@@ -91,8 +100,12 @@ func (h *ColonyHandler) List(ctx context.Context, req *connect.Request[v1alpha1.
 	if err != nil {
 		return nil, mapStoreErr(err)
 	}
+	own := principalColony(ctx)
 	items := make([]*v1alpha1.Colony, 0, len(res.Items))
 	for _, r := range res.Items {
+		if own != "" && r.Name != own {
+			continue // a colony-bound principal sees only its own Colony
+		}
 		c, err := resourceToColony(r)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
@@ -109,7 +122,11 @@ func (h *ColonyHandler) Watch(ctx context.Context, req *connect.Request[v1alpha1
 	if err != nil {
 		return mapStoreErr(err)
 	}
+	own := principalColony(ctx)
 	return watchLoop(ctx, ch, func(ev store.WatchEvent) (*v1alpha1.ColonyWatchEvent, error) {
+		if own != "" && ev.Type != store.WatchBookmark && ev.Object.Name != own {
+			return nil, nil // watchLoop skips nil events
+		}
 		out := &v1alpha1.ColonyWatchEvent{Type: toWatchEventType(ev.Type), ResourceVersion: ev.ResourceVersion}
 		if ev.Type != store.WatchBookmark {
 			c, err := resourceToColony(ev.Object)

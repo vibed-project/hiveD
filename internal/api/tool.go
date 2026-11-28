@@ -25,9 +25,6 @@ func toolToResource(t *v1alpha1.Tool) (store.Resource, error) {
 	if err != nil {
 		return store.Resource{}, err
 	}
-	if r.Colony == "" {
-		return store.Resource{}, invalidArgument("api: metadata.colony is required")
-	}
 	spec := t.GetSpec()
 	switch spec.GetType() {
 	case v1alpha1.ToolType_TOOL_TYPE_MCP:
@@ -74,6 +71,14 @@ func (h *ToolHandler) Apply(ctx context.Context, req *connect.Request[v1alpha1.A
 	if err != nil {
 		return nil, err
 	}
+	if err := scopeColonyResource(ctx, h.store, &r); err != nil {
+		return nil, err
+	}
+	if obj.GetSpec().GetType() == v1alpha1.ToolType_TOOL_TYPE_AGENT {
+		if err := requireExists(ctx, h.store, "Agent", r.Colony, obj.GetSpec().GetAgentRef(), "spec.agent_ref"); err != nil {
+			return nil, err
+		}
+	}
 	saved, err := h.store.Apply(ctx, r, req.Msg.IfResourceVersion)
 	if err != nil {
 		return nil, mapStoreErr(err)
@@ -86,7 +91,11 @@ func (h *ToolHandler) Apply(ctx context.Context, req *connect.Request[v1alpha1.A
 }
 
 func (h *ToolHandler) Get(ctx context.Context, req *connect.Request[v1alpha1.GetToolRequest]) (*connect.Response[v1alpha1.Tool], error) {
-	r, err := h.store.Get(ctx, "Tool", req.Msg.Colony, req.Msg.Name)
+	colony, err := scopeColony(ctx, req.Msg.Colony)
+	if err != nil {
+		return nil, err
+	}
+	r, err := h.store.Get(ctx, "Tool", colony, req.Msg.Name)
 	if err != nil {
 		return nil, mapStoreErr(err)
 	}
@@ -98,7 +107,11 @@ func (h *ToolHandler) Get(ctx context.Context, req *connect.Request[v1alpha1.Get
 }
 
 func (h *ToolHandler) List(ctx context.Context, req *connect.Request[v1alpha1.ListToolsRequest]) (*connect.Response[v1alpha1.ListToolsResponse], error) {
-	res, err := h.store.List(ctx, "Tool", toListOptions(req.Msg.Options))
+	opts, err := scopeListOptions(ctx, toListOptions(req.Msg.Options))
+	if err != nil {
+		return nil, err
+	}
+	res, err := h.store.List(ctx, "Tool", opts)
 	if err != nil {
 		return nil, mapStoreErr(err)
 	}
@@ -114,7 +127,11 @@ func (h *ToolHandler) List(ctx context.Context, req *connect.Request[v1alpha1.Li
 }
 
 func (h *ToolHandler) Watch(ctx context.Context, req *connect.Request[v1alpha1.WatchToolsRequest], stream *connect.ServerStream[v1alpha1.ToolWatchEvent]) error {
-	ch, err := h.store.Watch(ctx, "Tool", toListOptions(req.Msg.Options), req.Msg.SinceResourceVersion)
+	opts, err := scopeListOptions(ctx, toListOptions(req.Msg.Options))
+	if err != nil {
+		return err
+	}
+	ch, err := h.store.Watch(ctx, "Tool", opts, req.Msg.SinceResourceVersion)
 	if err != nil {
 		return mapStoreErr(err)
 	}

@@ -9,6 +9,37 @@ between minor versions.
 
 ## [Unreleased]
 
+### Security
+
+- **Colony scoping is enforced on every colony-scoped RPC.** `List` and
+  `Watch` no longer return every Colony's resources when `options.colony` is
+  empty. All Agent, AgentVersion, Run, Tool and Event reads and writes now
+  resolve their colony through one check (`internal/api/scope.go`) that reads
+  `Principal.Colony`:
+  - A principal bound to a Colony defaults to its own Colony and gets
+    `PermissionDenied` for any other. Colony `Get`/`Apply` are limited to its
+    own Colony, and Colony `List`/`Watch` return only that Colony.
+  - An unscoped principal (the current dev stub) must name a colony
+    explicitly. An empty colony is `InvalidArgument`, never "all colonies".
+  - A request with no principal is `Unauthenticated`.
+  Turning on real tokens that carry a colony claim (ADR-0002) now enforces
+  tenant isolation without further handler changes.
+- **Writes validate their references.** Agent, AgentVersion, Run and Tool
+  writes require the Colony to exist. AgentVersion `spec.agent`, Run
+  `spec.agent_ref` and AGENT Tool `spec.agent_ref` must name an existing Agent
+  in the same Colony. Event appends require the Run to exist. A missing
+  reference is `FailedPrecondition`.
+- **Names are validated.** Colony names and `metadata.name` must be DNS-1123
+  subdomains: lowercase alphanumerics, `-` and `.`, at most 253 characters.
+  Anything else is `InvalidArgument`.
+
+### Changed
+
+- `hived get <colony-scoped kind>` without `--colony` now fails with
+  `InvalidArgument` instead of listing every Colony.
+- Existing resources whose names don't match the new rule can still be read,
+  but can't be re-applied until they are renamed.
+
 ## [0.1.0] - 2026-08-23
 
 First tagged release. hiveD is a control plane that defines, schedules,
