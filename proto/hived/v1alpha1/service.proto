@@ -17,7 +17,10 @@ option go_package = "github.com/vibed-project/hiveD/gen/hived/v1alpha1;hivedv1al
 message ApplyColonyRequest {
   Colony object = 1;
   // IfResourceVersion enables optimistic concurrency: if set and the stored
-  // resource_version does not match, Apply is rejected with CodeAborted.
+  // resource_version does not match, Apply is rejected with CodeAborted. The
+  // value 0 means the resource must not exist yet. Every Apply request's
+  // field of this name behaves the same way. An identical re-apply of an
+  // existing AgentVersion succeeds whatever the value.
   optional int64 if_resource_version = 2;
 }
 

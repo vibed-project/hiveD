@@ -68,12 +68,12 @@ func jsonbBytes(b []byte) json.RawMessage {
 
 func (s *PostgresStore) Apply(ctx context.Context, r Resource, ifResourceVersion *int64) (Resource, error) {
 	if IsImmutableKind(r.Kind) {
-		return s.applyImmutable(ctx, r)
+		return s.applyImmutable(ctx, r, ifResourceVersion)
 	}
 	return s.applyMutable(ctx, r, ifResourceVersion)
 }
 
-func (s *PostgresStore) applyImmutable(ctx context.Context, r Resource) (Resource, error) {
+func (s *PostgresStore) applyImmutable(ctx context.Context, r Resource, ifResourceVersion *int64) (Resource, error) {
 	existing, err := s.Get(ctx, r.Kind, r.Colony, r.Name)
 	switch {
 	case err == nil:
@@ -82,6 +82,9 @@ func (s *PostgresStore) applyImmutable(ctx context.Context, r Resource) (Resourc
 		}
 		return Resource{}, fmt.Errorf("%w: %s/%s/%s", ErrImmutable, r.Kind, r.Colony, r.Name)
 	case errors.Is(err, ErrNotFound):
+		if ifResourceVersion != nil && *ifResourceVersion != 0 {
+			return Resource{}, fmt.Errorf("%w: %s/%s/%s", ErrConflict, r.Kind, r.Colony, r.Name)
+		}
 		// fall through to create
 	default:
 		return Resource{}, err
@@ -106,7 +109,11 @@ func (s *PostgresStore) applyMutable(ctx context.Context, r Resource, ifResource
 	}
 	row := s.pool.QueryRow(ctx, `
 		INSERT INTO resources (kind, api_version, colony, name, generation, resource_version, labels, annotations, spec, status)
-		VALUES ($1, $2, $3, $4, 1, hived_next_resource_version(), $5, $6, $7, $8)
+		SELECT $1::text, $2::text, $3::text, $4::text, 1, hived_next_resource_version(),
+			$5::jsonb, $6::jsonb, $7::jsonb, $8::jsonb
+		-- A caller expecting an existing version must not create the row.
+		WHERE $9::bigint IS NULL OR $9 = 0
+			OR EXISTS (SELECT 1 FROM resources WHERE kind = $1 AND colony = $3 AND name = $4)
 		ON CONFLICT (kind, colony, name) DO UPDATE SET
 			generation = CASE WHEN resources.spec IS DISTINCT FROM EXCLUDED.spec
 				THEN resources.generation + 1 ELSE resources.generation END,
@@ -221,17 +228,22 @@ func (s *PostgresStore) List(ctx context.Context, kind string, opts ListOptions)
 	return ListResult{Items: items, NextPageToken: nextPageToken, ResourceVersion: rv}, nil
 }
 
-func (s *PostgresStore) ApplyStatus(ctx context.Context, r Resource) (Resource, error) {
+func (s *PostgresStore) ApplyStatus(ctx context.Context, r Resource, ifResourceVersion int64) (Resource, error) {
 	row := s.pool.QueryRow(ctx, `
 		UPDATE resources
 		SET status = $4, resource_version = hived_next_resource_version(), updated_at = now()
 		WHERE kind = $1 AND colony = $2 AND name = $3 AND deleted_at IS NULL
+			AND resource_version = $5
 		RETURNING `+resourceColumns,
-		r.Kind, r.Colony, r.Name, jsonbBytes(r.Status))
+		r.Kind, r.Colony, r.Name, jsonbBytes(r.Status), ifResourceVersion)
 	res, err := scanResource(row)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return Resource{}, fmt.Errorf("%w: %s/%s/%s", ErrNotFound, r.Kind, r.Colony, r.Name)
+			// Nothing matched: tell a missing resource from a stale version.
+			if _, err := s.Get(ctx, r.Kind, r.Colony, r.Name); err != nil {
+				return Resource{}, err
+			}
+			return Resource{}, fmt.Errorf("%w: %s/%s/%s", ErrConflict, r.Kind, r.Colony, r.Name)
 		}
 		return Resource{}, err
 	}

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"sync"
 	"testing"
@@ -58,7 +59,7 @@ func runResourceStoreConformance(t *testing.T, newStore func(t *testing.T) Resou
 			t.Fatalf("ResourceVersion did not advance: %d -> %d", r1.ResourceVersion, r2.ResourceVersion)
 		}
 
-		r3, err := s.ApplyStatus(ctx, Resource{Kind: "Colony", Name: "acme", Status: []byte(`{"ready":true}`)})
+		r3, err := s.ApplyStatus(ctx, Resource{Kind: "Colony", Name: "acme", Status: []byte(`{"ready":true}`)}, r2.ResourceVersion)
 		if err != nil {
 			t.Fatalf("ApplyStatus: %v", err)
 		}
@@ -92,6 +93,33 @@ func runResourceStoreConformance(t *testing.T, newStore func(t *testing.T) Resou
 		if r2.ResourceVersion != r1.ResourceVersion {
 			t.Fatalf("ResourceVersion changed on identical spec re-apply: %d -> %d",
 				r1.ResourceVersion, r2.ResourceVersion)
+		}
+	})
+
+	t.Run("apply expecting the current version succeeds", func(t *testing.T) {
+		s := newStore(t)
+		ctx := context.Background()
+
+		r := Resource{Kind: "Colony", Name: "acme", Spec: []byte(`{"v":1}`)}
+		created, err := s.Apply(ctx, r, nil)
+		if err != nil {
+			t.Fatalf("Apply: %v", err)
+		}
+		version := created.ResourceVersion
+		same, err := s.Apply(ctx, r, &version)
+		if err != nil {
+			t.Fatalf("identical apply at the current version: %v", err)
+		}
+		if same.ResourceVersion != version {
+			t.Fatalf("identical apply moved the version %d -> %d", version, same.ResourceVersion)
+		}
+		r.Spec = []byte(`{"v":2}`)
+		updated, err := s.Apply(ctx, r, &version)
+		if err != nil {
+			t.Fatalf("update at the current version: %v", err)
+		}
+		if updated.ResourceVersion <= version || !jsonEqual(updated.Spec, r.Spec) {
+			t.Fatalf("update not applied: %s at %d", updated.Spec, updated.ResourceVersion)
 		}
 	})
 
@@ -155,6 +183,168 @@ func runResourceStoreConformance(t *testing.T, newStore func(t *testing.T) Resou
 		}
 		if !jsonEqual(got.Status, []byte(`{"phase":"RUN_PHASE_PENDING"}`)) {
 			t.Fatalf("Get status = %s, want RUN_PHASE_PENDING (initial status was dropped on create)", got.Status)
+		}
+	})
+
+	t.Run("re-apply never overwrites status", func(t *testing.T) {
+		s := newStore(t)
+		ctx := context.Background()
+
+		r := Resource{Kind: "Run", Colony: "acme", Name: "run-1", Spec: []byte(`{"agentRef":"bot"}`), Status: []byte(`{"phase":"pending"}`)}
+		created, err := s.Apply(ctx, r, nil)
+		if err != nil {
+			t.Fatalf("Apply: %v", err)
+		}
+		running := r
+		running.Status = []byte(`{"phase":"running"}`)
+		if _, err := s.ApplyStatus(ctx, running, created.ResourceVersion); err != nil {
+			t.Fatalf("ApplyStatus: %v", err)
+		}
+
+		// A client re-applying its manifest sends the initial status again.
+		again, err := s.Apply(ctx, r, nil)
+		if err != nil {
+			t.Fatalf("re-apply: %v", err)
+		}
+		if !jsonEqual(again.Status, running.Status) {
+			t.Fatalf("status after re-apply = %s, want %s", again.Status, running.Status)
+		}
+	})
+
+	t.Run("apply expecting a version does not create a missing resource", func(t *testing.T) {
+		for _, kind := range []string{"Colony", "AgentVersion"} {
+			s := newStore(t)
+			ctx := context.Background()
+
+			version := int64(42)
+			_, err := s.Apply(ctx, Resource{Kind: kind, Name: "ghost", Spec: []byte(`{}`)}, &version)
+			if !errors.Is(err, ErrConflict) {
+				t.Fatalf("%s: err = %v, want ErrConflict", kind, err)
+			}
+			if _, err := s.Get(ctx, kind, "", "ghost"); !errors.Is(err, ErrNotFound) {
+				t.Fatalf("%s: Get err = %v, want ErrNotFound", kind, err)
+			}
+		}
+	})
+
+	t.Run("apply expecting version zero only creates", func(t *testing.T) {
+		s := newStore(t)
+		ctx := context.Background()
+		var none int64
+
+		r := Resource{Kind: "Colony", Name: "acme", Spec: []byte(`{"v":1}`)}
+		if _, err := s.Apply(ctx, r, &none); err != nil {
+			t.Fatalf("create: %v", err)
+		}
+		r.Spec = []byte(`{"v":2}`)
+		if _, err := s.Apply(ctx, r, &none); !errors.Is(err, ErrConflict) {
+			t.Fatalf("second create: err = %v, want ErrConflict", err)
+		}
+		got, err := s.Get(ctx, "Colony", "", "acme")
+		if err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+		if !jsonEqual(got.Spec, []byte(`{"v":1}`)) {
+			t.Fatalf("spec = %s, want the first one", got.Spec)
+		}
+	})
+
+	t.Run("concurrent creates have one winner", func(t *testing.T) {
+		s := newStore(t)
+		var none int64
+		won := race(t, func(i int) error {
+			_, err := s.Apply(context.Background(), Resource{
+				Kind: "Run", Colony: "acme", Name: "run-1",
+				Spec: []byte(fmt.Sprintf(`{"writer":%d}`, i)),
+			}, &none)
+			return err
+		})
+		if won != 1 {
+			t.Fatalf("%d creates succeeded, want 1", won)
+		}
+	})
+
+	t.Run("status write is conditional on resource version", func(t *testing.T) {
+		s := newStore(t)
+		ctx := context.Background()
+
+		r := Resource{Kind: "Run", Colony: "acme", Name: "run-1", Spec: []byte(`{}`)}
+		created, err := s.Apply(ctx, r, nil)
+		if err != nil {
+			t.Fatalf("Apply: %v", err)
+		}
+		r.Status = []byte(`{"phase":"first"}`)
+		first, err := s.ApplyStatus(ctx, r, created.ResourceVersion)
+		if err != nil {
+			t.Fatalf("ApplyStatus: %v", err)
+		}
+
+		r.Status = []byte(`{"phase":"late"}`)
+		if _, err := s.ApplyStatus(ctx, r, created.ResourceVersion); !errors.Is(err, ErrConflict) {
+			t.Fatalf("stale ApplyStatus err = %v, want ErrConflict", err)
+		}
+		if _, err := s.ApplyStatus(ctx, r, 0); !errors.Is(err, ErrConflict) {
+			t.Fatalf("ApplyStatus expecting 0 err = %v, want ErrConflict", err)
+		}
+		got, err := s.Get(ctx, "Run", "acme", "run-1")
+		if err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+		if !jsonEqual(got.Status, first.Status) || got.ResourceVersion != first.ResourceVersion {
+			t.Fatalf("a refused write changed the resource: %s at %d", got.Status, got.ResourceVersion)
+		}
+
+		r.Name = "missing"
+		if _, err := s.ApplyStatus(ctx, r, first.ResourceVersion); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("ApplyStatus on a missing resource: err = %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("a spec change also makes a status write stale", func(t *testing.T) {
+		s := newStore(t)
+		ctx := context.Background()
+
+		r := Resource{Kind: "Run", Colony: "acme", Name: "run-1", Spec: []byte(`{}`)}
+		created, err := s.Apply(ctx, r, nil)
+		if err != nil {
+			t.Fatalf("Apply: %v", err)
+		}
+		r.Spec = []byte(`{"cancel":true}`)
+		if _, err := s.Apply(ctx, r, nil); err != nil {
+			t.Fatalf("Apply (cancel): %v", err)
+		}
+		r.Status = []byte(`{"phase":"succeeded"}`)
+		if _, err := s.ApplyStatus(ctx, r, created.ResourceVersion); !errors.Is(err, ErrConflict) {
+			t.Fatalf("ApplyStatus err = %v, want ErrConflict", err)
+		}
+	})
+
+	t.Run("concurrent status writes from one version have one winner", func(t *testing.T) {
+		s := newStore(t)
+		ctx := context.Background()
+
+		created, err := s.Apply(ctx, Resource{Kind: "Run", Colony: "acme", Name: "run-1", Spec: []byte(`{}`)}, nil)
+		if err != nil {
+			t.Fatalf("Apply: %v", err)
+		}
+		version := created.ResourceVersion
+		// Several rounds: a single one can pass by luck.
+		for round := 0; round < 10; round++ {
+			won := race(t, func(i int) error {
+				_, err := s.ApplyStatus(ctx, Resource{
+					Kind: "Run", Colony: "acme", Name: "run-1",
+					Status: []byte(fmt.Sprintf(`{"writer":%d}`, i)),
+				}, version)
+				return err
+			})
+			if won != 1 {
+				t.Fatalf("round %d: %d writes succeeded, want 1", round, won)
+			}
+			got, err := s.Get(ctx, "Run", "acme", "run-1")
+			if err != nil {
+				t.Fatalf("Get: %v", err)
+			}
+			version = got.ResourceVersion
 		}
 	})
 
@@ -307,6 +497,32 @@ func runResourceStoreConformance(t *testing.T, newStore func(t *testing.T) Resou
 			t.Fatalf("second event type = %s, want MODIFIED", second.Type)
 		}
 	})
+}
+
+// race runs concurrent writers against the same resource. Each must either
+// succeed or report ErrConflict; it returns how many succeeded.
+func race(t *testing.T, write func(i int) error) int {
+	t.Helper()
+	const writers = 12
+	start := make(chan struct{})
+	errs := make(chan error, writers)
+	for i := 0; i < writers; i++ {
+		go func() {
+			<-start
+			errs <- write(i)
+		}()
+	}
+	close(start)
+	won := 0
+	for i := 0; i < writers; i++ {
+		switch err := <-errs; {
+		case err == nil:
+			won++
+		case !errors.Is(err, ErrConflict):
+			t.Errorf("writer failed with %v, want ErrConflict", err)
+		}
+	}
+	return won
 }
 
 func nextNonBookmark(t *testing.T, ch <-chan WatchEvent) WatchEvent {

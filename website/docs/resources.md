@@ -200,8 +200,14 @@ Broker can read them without a schema change.
 
 Colony-scoped. One running instance of an Agent, a "Worker" in prose.
 
-`RunService.Apply` always persists a Run in `RUN_PHASE_PENDING` at `attempt`
-0. The Scheduler owns every later transition and is the only writer of
+`RunService.Apply` always persists a new Run in `RUN_PHASE_PENDING` at
+`attempt` 0. On `main` (unreleased, since v0.1.0), `spec.cancel` is the only
+spec field that can change after that: applying any other spec change is
+rejected with `FailedPrecondition`, so create a new Run instead. Labels and
+annotations can still change, and re-applying never resets the status.
+Cancellation is permanent: once `cancel` is set, applying a manifest without
+`cancel: true` is rejected with `FailedPrecondition`, so re-applying an older
+file cannot withdraw it by accident. The Scheduler owns every later transition and is the only writer of
 `status`. Since there is no Scheduler, a Run stays `PENDING`.
 
 `spec`:
@@ -214,7 +220,7 @@ Colony-scoped. One running instance of an Agent, a "Worker" in prose.
 | `sessionRef` | string | Session grouping. Session is not a resource yet. |
 | `parentRunRef` | string | Set when a Run was spawned by another Run. |
 | `executorHint` | string | Maps to an Executor lane per ADR-0003. Consumed by nothing today. |
-| `cancel` | bool | Desired state, Kubernetes style: setting it asks the Scheduler to stop the Run and move it to `RUN_PHASE_CANCELLED`. Clearing it has no effect once the Run is terminal. |
+| `cancel` | bool | Desired state, Kubernetes style: setting it asks the Scheduler to stop the Run and move it to `RUN_PHASE_CANCELLED`. It has no effect on a terminal Run. Once set it cannot be cleared (unreleased, since v0.1.0). |
 
 `status`:
 
@@ -406,8 +412,8 @@ The error codes a client can key off:
 |---|---|
 | `InvalidArgument` | Empty colony from an unscoped principal; a name that is not a DNS-1123 subdomain; a missing object; a malformed page token. |
 | `PermissionDenied` | A colony-bound principal named a different Colony. |
-| `FailedPrecondition` | A write references something that does not exist: the Colony (for Agent, AgentVersion, Run and Tool), the Agent (`AgentVersion.spec.agent`, `Run.spec.agentRef`, `Tool.spec.agentRef` for `TOOL_TYPE_AGENT`), or the Run (Event `Append`). Also returned when a different spec is applied to an existing AgentVersion. |
-| `Aborted` | `ifResourceVersion` did not match the stored `resourceVersion`. |
+| `FailedPrecondition` | A write references something that does not exist: the Colony (for Agent, AgentVersion, Run and Tool), the Agent (`AgentVersion.spec.agent`, `Run.spec.agentRef`, `Tool.spec.agentRef` for `TOOL_TYPE_AGENT`), or the Run (Event `Append`). Also returned when a different spec is applied to an existing AgentVersion, or when an apply changes anything but `spec.cancel` on an existing Run, or clears `spec.cancel`. |
+| `Aborted` | `ifResourceVersion` did not match the stored `resourceVersion`, including `0` for a resource that already exists. Also returned if a Run keeps changing while an apply without `ifResourceVersion` is retried. |
 | `NotFound` | `Get` of an object that does not exist. |
 | `Unauthenticated` | No principal on the request. |
 

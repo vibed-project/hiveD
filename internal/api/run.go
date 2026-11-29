@@ -3,16 +3,19 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
 	"github.com/vibed-project/hiveD/internal/store"
 )
 
 // RunHandler implements hivedv1alpha1connect.RunServiceHandler. Apply
-// persists a Run as RUN_PHASE_PENDING with attempt 0; the Scheduler owns
-// every later transition and is the only writer of RunStatus.
+// persists a new Run as RUN_PHASE_PENDING with attempt 0; the Scheduler owns
+// every later transition and is the only writer of RunStatus. After creation
+// only spec.cancel may change, and only from unset to set.
 type RunHandler struct {
 	store store.ResourceStore
 }
@@ -72,15 +75,80 @@ func (h *RunHandler) Apply(ctx context.Context, req *connect.Request[v1alpha1.Ap
 	if err := requireExists(ctx, h.store, "Agent", r.Colony, obj.GetSpec().GetAgentRef(), "spec.agent_ref"); err != nil {
 		return nil, err
 	}
-	saved, err := h.store.Apply(ctx, r, req.Msg.IfResourceVersion)
+	saved, err := h.apply(ctx, r, obj.GetSpec(), req.Msg.IfResourceVersion)
 	if err != nil {
-		return nil, mapStoreErr(err)
+		return nil, err
 	}
 	out, err := resourceToRun(saved)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(out), nil
+}
+
+// maxApplyAttempts bounds the retries when a Run changes between the read
+// and the write, as it does when its status is updated.
+const maxApplyAttempts = 10
+
+// apply creates a Run, or updates one whose spec at most gains cancel.
+// The write is conditional on the version that was checked, so a concurrent
+// create or update cannot slip a different spec in between. want is the
+// caller's own precondition and is never retried.
+func (h *RunHandler) apply(ctx context.Context, r store.Resource, spec *v1alpha1.RunSpec, want *int64) (store.Resource, error) {
+	for attempt := 1; ; attempt++ {
+		var version int64 // 0: the Run must not exist yet
+		current, err := h.store.Get(ctx, "Run", r.Colony, r.Name)
+		exists := err == nil
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return store.Resource{}, mapStoreErr(err)
+		}
+		if exists {
+			version = current.ResourceVersion
+		}
+		if want != nil && *want != version {
+			return store.Resource{}, mapStoreErr(fmt.Errorf("%w: Run/%s/%s", store.ErrConflict, r.Colony, r.Name))
+		}
+		if exists {
+			if err := checkRunSpecUpdate(current.Spec, spec); err != nil {
+				return store.Resource{}, err
+			}
+		}
+
+		saved, err := h.store.Apply(ctx, r, &version)
+		if errors.Is(err, store.ErrConflict) && want == nil && attempt < maxApplyAttempts {
+			continue
+		}
+		if err != nil {
+			return store.Resource{}, mapStoreErr(err)
+		}
+		return saved, nil
+	}
+}
+
+// checkRunSpecUpdate refuses an update that does anything but request
+// cancellation. A Run may already be executing its spec, so a different one
+// needs a new Run. Cancel is one-way, so that re-applying an older manifest
+// cannot silently withdraw the request. Whole messages are compared, so
+// fields added later are covered too.
+func checkRunSpecUpdate(stored []byte, next *v1alpha1.RunSpec) error {
+	before := &v1alpha1.RunSpec{}
+	if err := unmarshalSpec(stored, before); err != nil {
+		return connect.NewError(connect.CodeInternal, err)
+	}
+	after, ok := proto.Clone(next).(*v1alpha1.RunSpec)
+	if !ok {
+		return connect.NewError(connect.CodeInternal, errors.New("api: cannot copy Run spec"))
+	}
+	if before.Cancel && !after.Cancel {
+		return connect.NewError(connect.CodeFailedPrecondition,
+			errors.New("api: spec.cancel cannot be withdrawn once set; keep it set, or create a new Run"))
+	}
+	before.Cancel, after.Cancel = false, false
+	if !proto.Equal(before, after) {
+		return connect.NewError(connect.CodeFailedPrecondition,
+			errors.New("api: only spec.cancel can change after a Run is created; create a new Run instead"))
+	}
+	return nil
 }
 
 func (h *RunHandler) Get(ctx context.Context, req *connect.Request[v1alpha1.GetRunRequest]) (*connect.Response[v1alpha1.Run], error) {

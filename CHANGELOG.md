@@ -58,10 +58,27 @@ between minor versions.
 
 ### Changed
 
+- **A Run's spec is frozen once it is created, except `spec.cancel`.**
+  Applying any other spec change to an existing Run now fails with
+  `FailedPrecondition`. **This is a breaking change** for clients that edited
+  Runs in place; create a new Run instead.
+- Cancelling a Run is permanent. Once `spec.cancel` is set, an apply without
+  it is rejected, so re-applying an older manifest cannot withdraw the
+  request by accident.
+- `ifResourceVersion: 0` on `Apply` now consistently means the resource must
+  not exist yet.
 - `hived get <colony-scoped kind>` without `--colony` now fails with
   `InvalidArgument` instead of listing every Colony.
 - Existing resources whose names don't match the new rule can still be read,
   but can't be re-applied until they are renamed.
+
+### Fixed
+
+- With Postgres, `Apply` with a non-zero `ifResourceVersion` created the
+  resource when it did not exist. It now fails with `Aborted`.
+- Internal status writes are now conditional on the resource version, so a
+  writer working from old data cannot overwrite a newer status. The in-memory
+  store used in tests also no longer resets status on re-apply.
 
 ## [0.1.0] - 2026-08-23
 
