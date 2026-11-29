@@ -9,6 +9,13 @@ on:
 permissions:
   contents: read
 
+# Newest patch release of the Go minor go.mod targets. go.mod's `go 1.26.0`
+# is the language minimum; reading it with go-version-file pinned CI and the
+# goreleaser binaries to go1.26.0, which govulncheck flags (29 reachable stdlib
+# vulnerabilities fixed in later 1.26.x patches).
+env:
+  GO_VERSION: "1.26"
+
 # Superseded pull-request runs are cancelled. Pushes to main and tags queue
 # instead: never cancel a half-pushed image or release.
 concurrency:
@@ -23,7 +30,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version-file: go.mod
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
       - run: go build ./cmd/keeper ./cmd/hived
       # The `race` job runs the same -short suite under the race detector;
       # running it here as well only doubled the time.
@@ -35,7 +43,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version-file: go.mod
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
       - run: go test -race -count=1 -short ./...
 
   boundary:
@@ -52,7 +61,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version-file: go.mod
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
       - uses: bufbuild/buf-setup-action@a47c93e0b1648d5651a065437926377d060baa99 # v1.50.0
         with:
           version: "1.47.2"
@@ -75,7 +85,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version-file: go.mod
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
       # No released golangci-lint binary type-checks against a `go 1.26`
       # module yet; go run builds it from source against this module's own
       # toolchain instead of fetching a prebuilt binary. See .golangci.yml.
@@ -99,7 +110,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version-file: go.mod
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
       - run: go mod tidy -diff
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
@@ -124,7 +136,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version-file: go.mod
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
       - run: go test -tags=integration -count=1 ./internal/store/...
         env:
           HIVED_TEST_PG_DSN: postgres://hived:hived@localhost:5432/hived?sslmode=disable
@@ -139,7 +152,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version-file: go.mod
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
       - run: docker version
       - run: go test -tags=engine -count=1 -v -timeout=10m ./internal/executor/localdocker
         env:
@@ -153,7 +167,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version-file: go.mod
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
       # Starts the mindD image pinned in the compose file, with the compose
       # file's mindD configuration, and fails rather than skips without it.
       - run: ./scripts/test-mind.sh
@@ -240,7 +255,8 @@ jobs:
           fetch-depth: 0 # goreleaser needs full history for the changelog
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version-file: go.mod
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
       - uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6.4.0
         with:
           distribution: goreleaser
