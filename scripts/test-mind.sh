@@ -21,7 +21,9 @@ runner="${HIVED_MIND_GO-./scripts/go-in-podman.sh}"
 host="${HIVED_MIND_HOST:-host.containers.internal}"
 port="${HIVED_MIND_PORT:-57777}"
 
-image="$(grep -E '^[[:space:]]+image: ghcr\.io/vibed-project/mindd' deploy/compose/docker-compose.yaml | awk '{print $2}')"
+# "|| true": with pipefail, a grep that matches nothing would otherwise end the
+# script here, before it could say why.
+image="$(grep -E '^[[:space:]]+image: ghcr\.io/vibed-project/mindd' deploy/compose/docker-compose.yaml | awk '{print $2}' || true)"
 if [ -z "${image}" ]; then
 	echo "no mindD image found in the compose file" >&2
 	exit 1
