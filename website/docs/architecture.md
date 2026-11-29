@@ -267,8 +267,11 @@ internals. `scripts/check-import-boundary.sh` enforces this in CI. This also
 means hiveD's dependency surface toward vibeD and mindD is something hiveD
 controls, rather than whatever those repos happen to expose.
 
-Neither integration ships in v0.1.0. The compose file's mindD service is a
-profile-gated placeholder, and v0.1.0 contains no Executor.
+Neither integration ships in v0.1.0, which also contains no Executor. On
+`main`, the Keeper can give Drones access to mindD through a client generated
+from mindD's vendored API. mindD separates Colonies when configured to, but
+**not the Runs within a Colony** (ADR-0004). The vibeD integration is not
+built.
 
 ## Repository layout
 

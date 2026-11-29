@@ -6,7 +6,8 @@ observes AI agents, running them inside isolated sandboxes (vibeD by default)
 and giving them durable memory (mindD by default).
 
 The resource API and the `hived` CLI work. On `main`, a Keeper with an
-executor configured also schedules Runs into Cells. The Drone, the program
+executor configured also schedules Runs into Cells, and can give them access
+to mindD. The Drone, the program
 that does an agent's work inside a Cell, is not built yet, so no agent runs
 end to end.
 

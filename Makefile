@@ -59,6 +59,12 @@ test-executor:
 	HIVED_TEST_ENGINE_SOCKET="$(HIVED_TEST_ENGINE_SOCKET)" HIVED_REQUIRE_ENGINE=1 \
 		./bin/executor.test -test.v -test.timeout=9m
 
+# Runs the memory client against a real mindD (the image pinned in the compose
+# file), which the script starts and removes. See scripts/test-mind.sh.
+.PHONY: test-mind
+test-mind:
+	./scripts/test-mind.sh
+
 .PHONY: lint boundary
 lint: boundary
 	$(GO) run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run ./...

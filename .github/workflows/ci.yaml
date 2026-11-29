@@ -107,9 +107,24 @@ jobs:
           # As in the store job: a missing engine must fail, not skip.
           HIVED_REQUIRE_ENGINE: "1"
 
+  mind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # Starts the mindD image pinned in the compose file, with the compose
+      # file's mindD configuration, and fails rather than skips without it.
+      - run: ./scripts/test-mind.sh
+        env:
+          HIVED_MIND_ENGINE: docker
+          HIVED_MIND_GO: ""
+          HIVED_MIND_HOST: 127.0.0.1
+
   container:
     runs-on: ubuntu-latest
-    needs: [build, race, boundary, proto, lint, store, executor]
+    needs: [build, race, boundary, proto, lint, store, executor, mind]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     permissions:
       contents: read

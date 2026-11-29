@@ -21,7 +21,7 @@ execute.
 | Store | Postgres-backed resource store: shared `resources` and `events` tables, optimistic concurrency via `resourceVersion`, `generation` bumped only on spec change, AgentVersion immutability enforced, plus an in-memory implementation for tests. Watch is polling. |
 | Keeper | `hived-keeper` with `serve`, `migrate` and `version`; the resource API for all five kinds |
 | CLI | `hived` with `apply -f`, `get`, `watch`, `events`, `run` and `version` |
-| Dev loop | `deploy/compose` Keeper plus Postgres; a mindD placeholder behind the `mind` profile, not required for a clean `up` |
+| Dev loop | `deploy/compose` Keeper plus Postgres; v0.1.0 had only a mindD placeholder behind the `mind` profile |
 | CI | build, race, import boundary, proto drift, lint, store integration, and main-only container jobs |
 | Release | Tag-triggered releases: multi-arch image, cross-platform binaries, `checksums.txt` |
 
@@ -62,8 +62,11 @@ Landed on `main` since v0.1.0, not yet in a tagged release. See the
   [How a Run is scheduled](./architecture.md#how-a-run-is-scheduled).
 - **Real authentication.** PASETO v4.public tokens, default-deny
   authorization and operator token issuance. The Keeper no longer starts
-  without a signing key unless insecure dev auth is switched on. Nothing
-  issues mindD tokens yet.
+  without a signing key unless insecure dev auth is switched on.
+- **mindD access for Drones.** A client generated from mindD's vendored `kv`
+  and `episodic` API, per-Colony tokens handed out at `Bootstrap`, and a
+  pinned mindD service in the compose `mind` profile. Runs of one Colony are
+  not isolated from each other.
 - **Colony scoping is enforced.** `List` and `Watch` no longer return every
   Colony's resources when no colony is given. A colony-bound principal is
   confined to its own Colony (`PermissionDenied` otherwise); an unscoped
@@ -81,11 +84,11 @@ and does not exist in v0.1.0.
 
 | Not built | What it will do |
 |---|---|
-| Scheduler and `local-docker` | Built on `main`, not in v0.1.0. Not yet part of them: policy evaluation, mindD tokens, and a compose setup that runs Cells. |
+| Scheduler and `local-docker` | Built on `main`, not in v0.1.0. Not yet part of them: policy evaluation and a compose setup that runs Cells. |
 | `hived-drone` binary | The per-Cell runtime: the default agent loop, checkpoint and resume, and the Drone side of `DroneService`. |
 | Model Gateway | OpenAI-compatible in, OpenAI-compatible out, plus a `fake` provider for tests. |
 | Tool Broker implementation | The proto contract exists; the broker, one MCP server and the built-in `spawn_run` do not. |
-| Real mindD integration | kv and episodic through a vendored proto and a hand-written connect client, per ADR-0004. |
+| Using memory | The client, tokens and compose service are on `main`. Nothing uses them until the Drone exists. |
 | `hived logs --follow` | The flag parses; the command fails. |
 | `examples/hello-agent` | No examples directory exists. |
 
@@ -146,10 +149,11 @@ dev principal. `main` verifies tokens and denies by default, but does not
 terminate TLS and has no per-token revocation. With
 `HIVED_INSECURE_DEV_AUTH=true`, which the compose dev stack sets, it accepts
 every request. hiveD does not sandbox anything itself; that is the Executor's
-job. v0.1.0 ships no Executor, and `main` does not use `local-docker` yet. ADR-0004 records a further accepted gap for when
-mindD integration lands: mindD scopes tokens by a flat tenant claim plus
-admin-predeclared namespace globs, so under the interim mapping a compromised
-Run token could reach sibling Runs' memory within the same colony. The
+job. v0.1.0 ships no Executor; `main` can run Cells with `local-docker`.
+ADR-0004 records a further accepted gap in the mindD integration on `main`:
+mindD scopes tokens by a flat tenant claim plus admin-predeclared namespace
+globs, so a compromised Run token can reach sibling Runs' memory within the
+same Colony. The
 `run/<runID>/` key prefix organizes data; it is not a boundary.
 
 Report vulnerabilities privately through GitHub's security advisory form on

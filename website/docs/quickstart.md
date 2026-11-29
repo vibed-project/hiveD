@@ -78,9 +78,9 @@ curl localhost:8080/readyz     # {"status":"ready"} once Postgres is reachable
 curl localhost:9090/metrics    # Prometheus metrics, separate port
 ```
 
-The compose file also defines a mindD service behind the `mind` profile. It is
-a placeholder that documents a future integration point, it builds from a
-sibling checkout, and nothing in v0.1.0 uses it. You do not need it.
+The compose file also defines a mindD service behind the `mind` profile.
+Nothing in this quickstart uses it, so you do not need it. See
+`deploy/compose/README.md` to start it.
 
 ### Keeper configuration
 
@@ -119,6 +119,21 @@ released image runs as an unprivileged user, which needs permission to use the
 socket. A Cell gets `HIVED_KEEPER_URL`, `HIVED_BOOTSTRAP_TOKEN`,
 `HIVED_COLONY`, `HIVED_RUN` and `HIVED_ATTEMPT`, plus the AgentVersion's
 `spec.runtime.env`, which may not use names starting `HIVED_`.
+
+To give Runs memory, set the first three of these together. Without them
+Drones get no mindD access.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HIVED_MIND_ENDPOINT` | none | How a Cell reaches mindD, such as `http://mind:7777`. The host name becomes mindD's name on Cell networks and must differ from the Keeper's. |
+| `HIVED_MIND_SIGNING_KEY_FILE` | none | Key that signs mindD tokens. mindD is configured with its public half. It must not be a key the Keeper trusts. |
+| `HIVED_MIND_CONTAINER` | none | Name of the mindD container on the same engine. **Cells can reach every port it listens on.** |
+| `HIVED_MIND_KV_NAMESPACE` | `hived-state` | `kv` namespace declared in mindD's configuration. |
+| `HIVED_MIND_EPISODIC_NAMESPACE` | `hived-transcripts` | `episodic` namespace declared there. |
+
+mindD must run with `tenant_isolation: true`, or Colonies can read each
+other's memory. Even then, **Runs of one Colony can read and write each
+other's memory.** `deploy/compose/mind.yaml` is a working configuration.
 
 On `main`, `hived-keeper` also has `key` and `token` (see
 [Authentication](#authentication)). v0.1.0 has three subcommands: `serve`, `migrate <up|down|status>` and

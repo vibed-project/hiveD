@@ -12,6 +12,7 @@ import (
 
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
 	"github.com/vibed-project/hiveD/internal/identity"
+	"github.com/vibed-project/hiveD/internal/memory"
 	"github.com/vibed-project/hiveD/internal/runs"
 	"github.com/vibed-project/hiveD/internal/store"
 )
@@ -33,6 +34,17 @@ type RunTokenIssuer interface {
 	Run(identity.RunGrant) (string, error)
 }
 
+// MemoryTokenIssuer signs a Run's mindD capability token.
+// identity.MemoryIssuer implements it.
+type MemoryTokenIssuer interface {
+	Issue(identity.MemoryGrant) (string, error)
+}
+
+type droneMemory struct {
+	issuer MemoryTokenIssuer
+	layout memory.Layout
+}
+
 // DroneHandler implements DroneService. The interceptor has already confined
 // the caller's token to the Run and attempt the request names (authz.go).
 // This handler checks the other half: that the attempt is still the Run's
@@ -42,6 +54,8 @@ type DroneHandler struct {
 	issuer   RunTokenIssuer
 	tokenTTL time.Duration
 	now      func() time.Time
+	// memory is nil when the Keeper has no mindD configured.
+	memory *droneMemory
 }
 
 // NewDroneHandler returns a DroneHandler. now may be nil.
@@ -50,6 +64,23 @@ func NewDroneHandler(s store.ResourceStore, issuer RunTokenIssuer, now func() ti
 		now = time.Now
 	}
 	return &DroneHandler{store: s, issuer: issuer, tokenTTL: DefaultRunTokenTTL, now: now}
+}
+
+// WithMemory makes Bootstrap tell each Drone where its Run's memory is, with a
+// capability token for it. The token is refreshed along with the Run token and
+// lasts as long. mindD cannot see that an attempt was replaced, so a replaced
+// Cell that survived would keep its access until the token expired.
+func (h *DroneHandler) WithMemory(issuer MemoryTokenIssuer, layout memory.Layout) *DroneHandler {
+	h.memory = &droneMemory{issuer: issuer, layout: layout}
+	return h
+}
+
+// memoryToken returns "" when no memory is configured.
+func (h *DroneHandler) memoryToken(r *runs.Run) (string, error) {
+	if h.memory == nil {
+		return "", nil
+	}
+	return h.memory.issuer.Issue(h.memory.layout.Grant(r.Resource.Colony, r.Spec.GetAgentRef(), h.tokenTTL))
 }
 
 func failedPrecondition(msg string) error {
@@ -139,6 +170,10 @@ func (h *DroneHandler) Bootstrap(ctx context.Context, req *connect.Request[v1alp
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	memoryToken, err := h.memoryToken(r)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
 
 	r, err = runs.Update(ctx, h.store, m.GetColony(), m.GetRun(), func(r *runs.Run) error {
 		if err := checkBootstrap(r, attempt); err != nil {
@@ -158,11 +193,16 @@ func (h *DroneHandler) Bootstrap(ctx context.Context, req *connect.Request[v1alp
 		return nil, droneErr(err)
 	}
 
+	manifest := &v1alpha1.RunManifest{
+		Run:          &v1alpha1.Run{Metadata: toObjectMeta(r.Resource), Spec: r.Spec, Status: r.Status},
+		AgentVersion: av,
+	}
+	if h.memory != nil {
+		manifest.Memory = h.memory.layout.Config(r.Resource.UID)
+	}
 	return connect.NewResponse(&v1alpha1.BootstrapResponse{
-		Manifest: &v1alpha1.RunManifest{
-			Run:          &v1alpha1.Run{Metadata: toObjectMeta(r.Resource), Spec: r.Spec, Status: r.Status},
-			AgentVersion: av,
-		},
+		Manifest:      manifest,
+		MemoryToken:   memoryToken,
 		IdentityToken: token,
 		Resume:        attempt > 1,
 		CheckpointRef: r.Status.Checkpoint,
@@ -228,6 +268,9 @@ func (h *DroneHandler) Heartbeat(ctx context.Context, req *connect.Request[v1alp
 			return nil, err
 		}
 		if out.IdentityToken, err = h.runToken(r, av, m.GetAttempt()); err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+		if out.MemoryToken, err = h.memoryToken(r); err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
 	}

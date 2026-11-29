@@ -1,0 +1,44 @@
+# mindD configuration for hiveD (ADR-0004), used by the compose "mind" profile
+# and by `make test-mind`. For local development: no TLS.
+server:
+  grpc:
+    tcp: "0.0.0.0:7777"
+  # No HTTP gateway: hiveD speaks gRPC, and every Cell can reach every port
+  # mindD listens on.
+  shutdown_timeout: 10s
+
+observability:
+  tracing:
+    exporter: none
+  metrics:
+    exporter: none
+  logging:
+    level: info
+    format: json
+
+# Required. mindD takes the Colony from each token's tenant claim, and only
+# with this setting does it keep each tenant's data apart. Without it, every
+# Colony can read every other Colony's memory.
+tenant_isolation: true
+
+auth:
+  verifier: paseto
+  # The public half of the Keeper's mind signing key comes from
+  # MINDD_AUTH__PASETO__PUBLIC_KEY_HEX. mindD does not start without it.
+
+policy:
+  default: allow
+
+backends:
+  - name: pg
+    driver: postgres
+    options:
+      dsn_env: MINDD_PG_DSN
+      max_conns: 10
+      sweeper_interval: 5m
+
+# The namespaces hiveD's Runs use. Rename them only together with
+# HIVED_MIND_KV_NAMESPACE and HIVED_MIND_EPISODIC_NAMESPACE.
+namespaces:
+  - { block: kv, name: hived-state, backend: pg }
+  - { block: episodic, name: hived-transcripts, backend: pg }

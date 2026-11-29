@@ -110,7 +110,7 @@ func runServe() error {
 		if err != nil {
 			return err
 		}
-		options = append(options, api.WithDroneService(api.NewDroneHandler(resourceStore, plan.issuer, nil)))
+		options = append(options, api.WithDroneService(plan.droneService(resourceStore, logger)))
 	}
 
 	handler := api.NewHandler(resourceStore, resourceStore, verifier, logger, ready, options...)

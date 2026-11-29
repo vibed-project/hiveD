@@ -148,6 +148,7 @@ type harness struct {
 	issuer *identity.Issuer
 	server *httptest.Server
 	sched  *scheduler.Scheduler
+	drones *api.DroneHandler
 }
 
 func newHarness(t *testing.T) *harness {
@@ -164,8 +165,9 @@ func newHarness(t *testing.T) *harness {
 		exec:   &flakyExecutor{Executor: fake.New()},
 		issuer: identity.NewIssuer(hive, key),
 	}
+	h.drones = api.NewDroneHandler(h.store, h.issuer, h.clock.Now)
 	h.server = httptest.NewServer(api.NewHandler(h.store, h.store, verifier, quiet(), nil,
-		api.WithDroneService(api.NewDroneHandler(h.store, h.issuer, h.clock.Now))))
+		api.WithDroneService(h.drones)))
 	t.Cleanup(h.server.Close)
 	h.restart()
 	h.apply("Colony", "", "acme", &v1alpha1.ColonySpec{})

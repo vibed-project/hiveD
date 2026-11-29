@@ -4,9 +4,8 @@
 #   make compose-logs
 #   make compose-down
 #
-# The `mind` profile below is a placeholder only — see mind's comment.
-# There is no real mindD integration in M0 (see docs/adr/ADR-0004); it is
-# not started by `compose-up` and is not required for a clean startup.
+# The `mind` profile adds mindD. `compose-up` does not start it, and the Keeper
+# here does not use it: this stack configures no executor.
 
 services:
   postgres:
@@ -45,20 +44,33 @@ services:
       timeout: 3s
       retries: 5
 
-  # Placeholder only, not started by default. mindD publishes
-  # no container image of its own, so this service builds from a sibling
-  # checkout at ../../../mindD — it will fail to build unless you
-  # have that repo cloned next to hiveD, which is expected: this profile
-  # exists to document the eventual integration point, not to work out of
-  # the box on a standalone `git clone` of hiveD. See docs/adr/ADR-0004:
-  # no real hiveD<->mindD integration ships in M0, so nothing here is on
-  # the critical path for `make compose-up`.
-  mind:
-    build:
-      context: ../../../mindD
+  # mindD, hiveD's memory service (ADR-0004). Not started by default: it needs
+  # the public half of a mind signing key, see README.md in this directory.
+  mind-postgres:
+    image: docker.io/library/postgres:16-alpine
     profiles: ["mind"]
     environment:
-      MINDD_PG_DSN: "postgres://mindd:mindd@postgres:5432/mindd?sslmode=disable"
+      POSTGRES_USER: mindd
+      POSTGRES_PASSWORD: mindd
+      POSTGRES_DB: mindd
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mindd -d mindd"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  mind:
+    # Pinned by digest. `make test-mind` and CI run this same image, so change
+    # it together with third_party/mindd.
+    image: ghcr.io/vibed-project/mindd:v0.1.0@sha256:2388b8b60f3f18c9b8367cd1d6a7307944041520a9167103bd4e06782c9b6a91
+    profiles: ["mind"]
+    depends_on:
+      mind-postgres:
+        condition: service_healthy
+    environment:
+      MINDD_PG_DSN: "postgres://mindd:mindd@mind-postgres:5432/mindd?sslmode=disable"
+      MINDD_AUTH__PASETO__PUBLIC_KEY_HEX: "${HIVED_MIND_PUBLIC_KEY:-}"
+    volumes:
+      - ./mind.yaml:/etc/mindd/config.yaml:ro,z
     ports:
-      - "7777:7777" # gRPC
-      - "8081:8080" # HTTP/JSON gateway (offset from Keeper's 8080)
+      - "127.0.0.1:7777:7777" # gRPC, without TLS
