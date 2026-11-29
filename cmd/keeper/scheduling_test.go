@@ -1,8 +1,10 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -128,6 +130,83 @@ func TestPlanMemory(t *testing.T) {
 			p := plan.engine.Peers
 			if plan.memory == nil || len(p) != 2 || p[1].Container != "mind-1" || p[1].Alias != "mind" {
 				t.Fatalf("memory %v, peers %+v", plan.memory, p)
+			}
+		})
+	}
+}
+
+func TestPlanModels(t *testing.T) {
+	dir := t.TempDir()
+	file := func(name, content string) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	keyFile := filepath.Join(dir, "signing")
+	if err := identity.GenerateSigningKey().WriteFile(keyFile); err != nil {
+		t.Fatal(err)
+	}
+	const secret = "sk-do-not-print-0123456789"
+	apiKey, empty := file("api", secret+"\n"), file("empty", "\n")
+	script, badScript := file("script", `[{"content":"x"}]`), file("bad", `{`)
+	base := config.Config{
+		HiveName: "h", SigningKeyFile: keyFile, Executor: "local-docker",
+		KeeperContainer: "keeper-1", CellKeeperURL: "http://keeper:8080/",
+	}
+	for _, tc := range []struct {
+		name      string
+		change    func(*config.Config)
+		providers []string
+		wantErr   string
+	}{
+		{name: "none", change: func(*config.Config) {}},
+		{name: "fake", change: func(c *config.Config) { c.ModelFake = true }, providers: []string{"fake"}},
+		{name: "scripted fake", change: func(c *config.Config) { c.ModelFake, c.ModelFakeScript = true, script }, providers: []string{"fake"}},
+		{name: "hosted", change: func(c *config.Config) {
+			c.ModelBaseURL, c.ModelAPIKeyFile = "https://api.example.com/v1", apiKey
+		}, providers: []string{"openai"}},
+		{name: "local, named, with fake", change: func(c *config.Config) {
+			c.ModelBaseURL, c.ModelProvider, c.ModelFake = "http://ollama:11434/v1", "ollama", true
+		}, providers: []string{"fake", "ollama"}},
+		{name: "key over http", change: func(c *config.Config) { c.ModelBaseURL, c.ModelAPIKeyFile = "http://api.example.com", apiKey }, wantErr: "unencrypted"},
+		{name: "key without URL", change: func(c *config.Config) { c.ModelAPIKeyFile, c.ModelFake = apiKey, true }, wantErr: "need HIVED_MODEL_BASE_URL"},
+		{name: "empty key file", change: func(c *config.Config) { c.ModelBaseURL, c.ModelAPIKeyFile = "https://x", empty }, wantErr: "is empty"},
+		{name: "missing key file", change: func(c *config.Config) { c.ModelBaseURL, c.ModelAPIKeyFile = "https://x", apiKey+".no" }, wantErr: "API_KEY_FILE"},
+		{name: "taking the fake's name", change: func(c *config.Config) { c.ModelBaseURL, c.ModelProvider = "https://x", "fake" }, wantErr: "cannot be"},
+		{name: "script without fake", change: func(c *config.Config) { c.ModelFakeScript = script }, wantErr: "needs HIVED_MODEL_FAKE"},
+		{name: "bad script", change: func(c *config.Config) { c.ModelFake, c.ModelFakeScript = true, badScript }, wantErr: "FAKE_SCRIPT"},
+		{name: "bad field", change: func(c *config.Config) { c.ModelFake, c.ModelMaxTokensField = true, "n" }, wantErr: "MAX_TOKENS_FIELD"},
+		{name: "only the field", change: func(c *config.Config) { c.ModelMaxTokensField = "max_tokens" }, wantErr: "no model provider"},
+		{name: "without an executor", change: func(c *config.Config) { c.ModelFake, c.Executor = true, "" }, wantErr: "without HIVED_EXECUTOR"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := base
+			tc.change(&cfg)
+			plan, err := planScheduling(cfg)
+			if err != nil && strings.Contains(err.Error(), secret) {
+				t.Fatalf("the error quotes the key: %v", err)
+			}
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("err = %v, want %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := plan.providers(); !slices.Equal(got, tc.providers) || (got == nil) != (tc.providers == nil) {
+				t.Fatalf("providers = %v, want %v", got, tc.providers)
+			}
+			if plan.cellURL != "http://keeper:8080" {
+				t.Fatalf("cell URL = %q", plan.cellURL)
+			}
+			// The key reaches no Cell: peers are the only thing a plan gives
+			// the Executor.
+			if printed := fmt.Sprintf("%+v", plan.engine); strings.Contains(printed, secret) {
+				t.Fatal("the engine config holds the key")
 			}
 		})
 	}

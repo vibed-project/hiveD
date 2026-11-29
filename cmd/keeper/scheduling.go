@@ -5,12 +5,18 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"net/http"
 	"net/url"
+	"os"
+	"slices"
+	"strings"
 
 	"github.com/vibed-project/hiveD/internal/api"
 	"github.com/vibed-project/hiveD/internal/config"
 	"github.com/vibed-project/hiveD/internal/executor"
 	"github.com/vibed-project/hiveD/internal/executor/localdocker"
+	"github.com/vibed-project/hiveD/internal/gateway"
 	"github.com/vibed-project/hiveD/internal/identity"
 	"github.com/vibed-project/hiveD/internal/memory"
 	"github.com/vibed-project/hiveD/internal/store"
@@ -24,6 +30,99 @@ type schedulingPlan struct {
 	issuer *identity.Issuer
 	// memory is nil when no mindD is configured.
 	memory *memoryPlan
+	// models is nil when no model provider is configured.
+	models *modelPlan
+	// cellURL is how a Cell reaches the Keeper.
+	cellURL string
+}
+
+type modelPlan struct {
+	config gateway.Config
+}
+
+// providers lists the configured provider names, or nil without any.
+func (p *schedulingPlan) providers() []string {
+	if p.models == nil {
+		return nil
+	}
+	return slices.Sorted(maps.Keys(p.models.config.Providers))
+}
+
+const fakeProvider = "fake"
+
+func modelsConfigured(cfg config.Config) bool {
+	return cfg.ModelBaseURL != "" || cfg.ModelProvider != "" || cfg.ModelAPIKeyFile != "" ||
+		cfg.ModelMaxTokensField != "" || cfg.ModelFake || cfg.ModelFakeScript != ""
+}
+
+// planModels returns nil when no HIVED_MODEL_* variable is set.
+func planModels(cfg config.Config) (*modelPlan, error) {
+	if !modelsConfigured(cfg) {
+		return nil, nil
+	}
+	out := &modelPlan{config: gateway.Config{Providers: map[string]gateway.Provider{}, MaxTokensField: cfg.ModelMaxTokensField}}
+	switch cfg.ModelMaxTokensField {
+	case "", "max_tokens", "max_completion_tokens":
+	default:
+		return nil, errors.New("HIVED_MODEL_MAX_TOKENS_FIELD must be max_tokens or max_completion_tokens")
+	}
+	if cfg.ModelFakeScript != "" && !cfg.ModelFake {
+		return nil, errors.New("HIVED_MODEL_FAKE_SCRIPT needs HIVED_MODEL_FAKE=true")
+	}
+	if cfg.ModelFake {
+		fake := &gateway.Fake{}
+		if cfg.ModelFakeScript != "" {
+			script, err := gateway.LoadFakeScript(cfg.ModelFakeScript)
+			if err != nil {
+				return nil, fmt.Errorf("HIVED_MODEL_FAKE_SCRIPT: %w", err)
+			}
+			fake.Script = script
+		}
+		out.config.Providers[fakeProvider] = fake
+	}
+	if cfg.ModelBaseURL == "" {
+		if cfg.ModelProvider != "" || cfg.ModelAPIKeyFile != "" {
+			return nil, errors.New("HIVED_MODEL_PROVIDER and HIVED_MODEL_API_KEY_FILE need HIVED_MODEL_BASE_URL")
+		}
+		if len(out.config.Providers) == 0 {
+			return nil, errors.New("no model provider: set HIVED_MODEL_BASE_URL or HIVED_MODEL_FAKE=true")
+		}
+		return out, nil
+	}
+	name := cfg.ModelProvider
+	if name == "" {
+		name = "openai"
+	}
+	if name == fakeProvider {
+		return nil, errors.New(`HIVED_MODEL_PROVIDER cannot be "fake", which names the built-in fake provider`)
+	}
+	var key string
+	if cfg.ModelAPIKeyFile != "" {
+		b, err := os.ReadFile(cfg.ModelAPIKeyFile) //nolint:gosec // path is the operator's own configuration
+		if err != nil {
+			return nil, fmt.Errorf("HIVED_MODEL_API_KEY_FILE: %w", err)
+		}
+		if key = strings.TrimSpace(string(b)); key == "" {
+			return nil, errors.New("HIVED_MODEL_API_KEY_FILE is empty")
+		}
+	}
+	provider, err := gateway.NewOpenAI(cfg.ModelBaseURL, key)
+	if err != nil {
+		return nil, fmt.Errorf("HIVED_MODEL_BASE_URL: %w", err)
+	}
+	out.config.Providers[name] = provider
+	return out, nil
+}
+
+// modelGateway builds the Model Gateway this plan serves, or nil.
+func (p *schedulingPlan) modelGateway(verifier identity.Verifier, rs store.ResourceStore, usage store.UsageStore,
+	logger *slog.Logger,
+) (http.Handler, error) {
+	if p.models == nil {
+		logger.Warn("no model provider configured: Drones get no Model Gateway")
+		return nil, nil
+	}
+	return gateway.New(p.models.config, verifier, rs, usage, logger)
 }
 
 type memoryPlan struct {
@@ -77,6 +176,9 @@ func planScheduling(cfg config.Config) (*schedulingPlan, error) {
 		if mindConfigured(cfg) {
 			return nil, errors.New("HIVED_MIND_* has no effect without HIVED_EXECUTOR")
 		}
+		if modelsConfigured(cfg) {
+			return nil, errors.New("HIVED_MODEL_* has no effect without HIVED_EXECUTOR")
+		}
 		return nil, nil
 	case executorLocalDocker:
 	default:
@@ -122,7 +224,13 @@ func planScheduling(cfg config.Config) (*schedulingPlan, error) {
 		}
 		peers = append(peers, *mindPeer)
 	}
+	models, err := planModels(cfg)
+	if err != nil {
+		return nil, err
+	}
 	return &schedulingPlan{
+		models:  models,
+		cellURL: strings.TrimSuffix(cfg.CellKeeperURL, "/"),
 		engine: localdocker.Config{
 			Socket:          cfg.EngineSocket,
 			HiveName:        cfg.HiveName,
@@ -137,6 +245,9 @@ func planScheduling(cfg config.Config) (*schedulingPlan, error) {
 // droneService builds the DroneService this plan serves.
 func (p *schedulingPlan) droneService(s store.ResourceStore, logger *slog.Logger) *api.DroneHandler {
 	h := api.NewDroneHandler(s, p.issuer, nil)
+	if p.models != nil {
+		h.WithModelGateway(p.cellURL + gateway.BasePath)
+	}
 	if p.memory == nil {
 		logger.Warn("no memory configured: Drones get no mindD access and cannot resume from a checkpoint")
 		return h

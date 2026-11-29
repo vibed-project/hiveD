@@ -57,6 +57,22 @@ type Config struct {
 	// mindD's configuration. Empty takes hiveD's defaults.
 	MindKVNamespace       string
 	MindEpisodicNamespace string
+
+	// ModelBaseURL is an OpenAI-compatible API the Model Gateway calls, such
+	// as https://api.openai.com/v1. AgentVersions select it by ModelProvider.
+	ModelBaseURL string
+	// ModelProvider is the name of that API in spec.model.provider.
+	ModelProvider string
+	// ModelAPIKeyFile holds its API key. Empty means none is sent. The key is
+	// read from a file so that it does not show up in the environment.
+	ModelAPIKeyFile string
+	// ModelMaxTokensField is the field that caps a reply: "max_tokens" or
+	// "max_completion_tokens".
+	ModelMaxTokensField string
+	// ModelFake enables the provider "fake", which calls no model.
+	ModelFake bool
+	// ModelFakeScript optionally scripts the fake provider's replies.
+	ModelFakeScript string
 }
 
 // FromEnv reads HIVED_* environment variables, applying the defaults
@@ -85,6 +101,19 @@ func FromEnv() (Config, error) {
 		MindContainer:         os.Getenv("HIVED_MIND_CONTAINER"),
 		MindKVNamespace:       os.Getenv("HIVED_MIND_KV_NAMESPACE"),
 		MindEpisodicNamespace: os.Getenv("HIVED_MIND_EPISODIC_NAMESPACE"),
+
+		ModelBaseURL:        os.Getenv("HIVED_MODEL_BASE_URL"),
+		ModelProvider:       os.Getenv("HIVED_MODEL_PROVIDER"),
+		ModelAPIKeyFile:     os.Getenv("HIVED_MODEL_API_KEY_FILE"),
+		ModelMaxTokensField: os.Getenv("HIVED_MODEL_MAX_TOKENS_FIELD"),
+		ModelFakeScript:     os.Getenv("HIVED_MODEL_FAKE_SCRIPT"),
+	}
+	if v := os.Getenv("HIVED_MODEL_FAKE"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("config: HIVED_MODEL_FAKE: %w", err)
+		}
+		c.ModelFake = b
 	}
 	if v := os.Getenv("HIVED_ENGINE_ALLOW_HOST_ACCESS"); v != "" {
 		b, err := strconv.ParseBool(v)

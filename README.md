@@ -6,8 +6,8 @@ observes AI agents, running them inside isolated sandboxes (vibeD by default)
 and giving them durable memory (mindD by default).
 
 The resource API and the `hived` CLI work. On `main`, a Keeper with an
-executor configured also schedules Runs into Cells, and can give them access
-to mindD. The Drone, the program
+executor configured also schedules Runs into Cells, can give them access to
+mindD, and can serve them models. The Drone, the program
 that does an agent's work inside a Cell, is not built yet, so no agent runs
 end to end.
 
@@ -78,7 +78,8 @@ PASETO tokens now and does not start without a signing key, unless
 The Keeper never executes agent logic. The Drone never makes policy
 decisions. Only the Keeper (control plane) and its Postgres-backed
 resource API exist in M0 — the Cell, Drone, Executors, and Model Gateway
-are M1+. A `local-docker` Executor is in the code, but nothing calls it yet.
+are M1+. On `main`, the Keeper can run Cells with `local-docker` and serve
+them the Model Gateway; the Drone is not built yet.
 
 ## Repository layout
 

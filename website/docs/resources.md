@@ -179,8 +179,8 @@ change an agent, create a new version.
 | Field | Type | Meaning |
 |---|---|---|
 | `maxSteps` | int64 | |
-| `maxTokens` | int64 | |
-| `maxCost` | string | Decimal string. |
+| `maxTokens` | int64 | Total model tokens for a Run, over all attempts. Enforced by the [Model Gateway](./architecture.md#model-gateway) on `main`. `0` means no limit. |
+| `maxCost` | string | Decimal string. Refused on `main` (unreleased, since v0.1.0): there is no price table to enforce it with. |
 | `timeout` | duration | Run wall clock, for example `300s`. |
 
 `spec.io` (IOSpec):

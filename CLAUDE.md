@@ -92,6 +92,7 @@ internal/runs/     Run status reads and version-conditional writes
 internal/events/   constructors for the Keeper-emitted Events (ADR-0005)
 internal/scheduler/ drives Runs: Cells, attempts, cancel, timeouts
 internal/memory/   mindD client, and a Run's memory layout and token grant
+internal/gateway/  Model Gateway: request checks, budget, providers (ADR-0006)
 internal/obs/      slog + Prometheus + OTel wiring
 internal/version/  ldflags-injected version info
 proto/hived/v1alpha1/  resource + service definitions — source of truth

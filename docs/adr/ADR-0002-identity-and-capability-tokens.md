@@ -54,8 +54,8 @@ build in M1.
   The interceptor confines bootstrap and run tokens to their own Colony, Run
   and attempt, and refuses them every streaming RPC. Checking that the
   attempt is still the Run's current one needs the stored Run, so it belongs
-  to the handlers: `DroneService` and `EventService/Append` do it, and the
-  Tool Broker and Model Gateway must when they are built.
+  to the handlers: `DroneService`, `EventService/Append` and the Model Gateway
+  (ADR-0006) do it, and the Tool Broker must when it is built.
 - **Cell token lifetimes.** A bootstrap token outlives the bootstrap timeout
   (2 minutes) by one minute. A Run token lasts one hour, and `Heartbeat`
   returns a new one once less than half of that is left. Replacing an attempt

@@ -31,11 +31,12 @@ Of that picture, v0.1.0 implements the Keeper box and its Postgres-backed
 resource API. The Cell, the Drone, the Executors, the Model Gateway and the
 Tool Broker are not built. The Drone and Tool Broker wire contracts are
 defined in `proto/hived/v1alpha1` so that building them does not require a
-breaking API change. The Model Gateway has no proto contract; it is planned
-as OpenAI-compatible in and out.
+breaking API change. The Model Gateway has no proto contract: it is plain
+OpenAI-compatible HTTP.
 
 Since v0.1.0, `main` has gained the `Executor` interface, the `local-docker`
-Executor, a Scheduler and `DroneService`. The Drone is still not built. See
+Executor, a Scheduler, `DroneService` and the [Model Gateway](#model-gateway).
+The Drone is still not built. See
 [How a Run is scheduled](#how-a-run-is-scheduled).
 
 ## The Keeper / Drone split
@@ -151,6 +152,34 @@ when it returns. A Drone must retry calls that fail while the Keeper is away.
 
 **One replica.** Run one Keeper per hive. Each pass reads every Run, which is
 adequate for development and not for large histories.
+
+## Model Gateway
+
+On `main`, unreleased since v0.1.0. A Drone calls its model at
+`POST <modelGatewayUrl>/chat/completions`, with its Run token, as it would call
+OpenAI's API. Responses are not streamed. The provider's key stays in the
+Keeper (ADR-0006).
+
+**What is allowed.** Only the AgentVersion's `model.name`, only while the
+token's attempt is running, and only listed request fields: messages, function
+tools, tool choice, sampling settings, output limits, `stop`,
+`response_format` and `reasoning_effort`. `model.params` override the Drone's
+values. Images must be inline `data:` URLs. Replies sent back as history may
+keep provider extras such as `reasoning`; those are removed.
+
+**Budget.** `limits.maxTokens` counts every call of the Run. One call runs at a
+time, and each reply is capped at what is left, so a Run can pass its budget
+only by the input of its last call. A Drone's own token counts are ignored.
+
+| Status | Code | Meaning |
+|---|---|---|
+| 403 | `run_token_budget_exhausted` | The budget is spent. Retrying cannot help. |
+| 403 | `model_not_allowed` | Not the AgentVersion's model. |
+| 403 | `attempt_not_current` or `run_cancelled` | This Drone should stop. |
+| 429 | `call_in_progress` | The Run already has a call running. |
+| 429 | from the provider | Rate limited by the provider; `Retry-After` is passed on. |
+| 400 | `invalid_request` | A field or value that is not allowed; the message names it. |
+| 502 | `provider_unavailable` | The provider failed. The Keeper's log says why. |
 
 ## How the store works
 

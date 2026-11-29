@@ -56,6 +56,8 @@ type DroneHandler struct {
 	now      func() time.Time
 	// memory is nil when the Keeper has no mindD configured.
 	memory *droneMemory
+	// modelGatewayURL is empty when the Keeper serves no Model Gateway.
+	modelGatewayURL string
 }
 
 // NewDroneHandler returns a DroneHandler. now may be nil.
@@ -73,6 +75,23 @@ func NewDroneHandler(s store.ResourceStore, issuer RunTokenIssuer, now func() ti
 func (h *DroneHandler) WithMemory(issuer MemoryTokenIssuer, layout memory.Layout) *DroneHandler {
 	h.memory = &droneMemory{issuer: issuer, layout: layout}
 	return h
+}
+
+// WithModelGateway makes Bootstrap tell each Drone where its Model Gateway
+// is. The gateway then counts tokens, so the counts a Drone reports are
+// ignored.
+func (h *DroneHandler) WithModelGateway(url string) *DroneHandler {
+	h.modelGatewayURL = url
+	return h
+}
+
+// record applies a Drone's progress report.
+func (h *DroneHandler) record(s *v1alpha1.RunStatus, p progress) {
+	tokens := s.Tokens
+	record(s, p)
+	if h.modelGatewayURL != "" {
+		s.Tokens = tokens
+	}
 }
 
 // memoryToken returns "" when no memory is configured.
@@ -194,8 +213,9 @@ func (h *DroneHandler) Bootstrap(ctx context.Context, req *connect.Request[v1alp
 	}
 
 	manifest := &v1alpha1.RunManifest{
-		Run:          &v1alpha1.Run{Metadata: toObjectMeta(r.Resource), Spec: r.Spec, Status: r.Status},
-		AgentVersion: av,
+		Run:             &v1alpha1.Run{Metadata: toObjectMeta(r.Resource), Spec: r.Spec, Status: r.Status},
+		AgentVersion:    av,
+		ModelGatewayUrl: h.modelGatewayURL,
 	}
 	if h.memory != nil {
 		manifest.Memory = h.memory.layout.Config(r.Resource.UID)
@@ -249,7 +269,7 @@ func (h *DroneHandler) Heartbeat(ctx context.Context, req *connect.Request[v1alp
 		if err := requireRunningAttempt(r, m.GetAttempt()); err != nil {
 			return err
 		}
-		record(r.Status, m)
+		h.record(r.Status, m)
 		r.Status.LastHeartbeatAt = timestamppb.New(h.now())
 		return nil
 	})
@@ -309,7 +329,7 @@ func (h *DroneHandler) Finish(ctx context.Context, req *connect.Request[v1alpha1
 		if err := requireRunningAttempt(r, m.GetAttempt()); err != nil {
 			return err
 		}
-		record(r.Status, m)
+		h.record(r.Status, m)
 		now := h.now()
 		r.Status.Phase = m.GetPhase()
 		r.Status.Result = m.GetResult()
