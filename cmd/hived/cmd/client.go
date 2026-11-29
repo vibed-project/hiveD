@@ -12,7 +12,7 @@ import (
 )
 
 // authInterceptor attaches --token as a bearer token on every outbound
-// request when set. An M0 Keeper's stub identity.Verifier ignores it.
+// request when set. A Keeper running with insecure dev auth ignores it.
 //
 // This implements connect.Interceptor rather than using
 // connect.UnaryInterceptorFunc: that helper's WrapStreamingClient is a no-op,

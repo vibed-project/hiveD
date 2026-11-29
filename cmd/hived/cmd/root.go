@@ -33,7 +33,7 @@ func Root() *cobra.Command {
 
 	root.PersistentFlags().StringVar(&flags.server, "server", "http://localhost:8080", "hiveD Keeper base URL")
 	root.PersistentFlags().StringVar(&flags.colony, "colony", "", "colony to scope colony-scoped commands to")
-	root.PersistentFlags().StringVar(&flags.token, "token", "", "bearer token (ignored by an M0 Keeper's stub auth, but the flag is wired for M1)")
+	root.PersistentFlags().StringVar(&flags.token, "token", "", "operator token (see hived-keeper token issue); not needed with insecure dev auth")
 	root.PersistentFlags().StringVarP(&flags.output, "output", "o", "table", "output format: table, json, or yaml")
 	root.PersistentFlags().DurationVar(&flags.timeout, "timeout", 30*time.Second,
 		"per-request timeout; 0 disables it. Streaming commands (watch) are not bounded by this, only their initial response.")

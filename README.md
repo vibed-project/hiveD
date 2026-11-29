@@ -42,7 +42,10 @@ stays `PENDING` forever; nothing executes it.
 
 Unreleased on `main` since v0.1.0: Colony scoping is enforced (colony-scoped
 commands need `--colony`), writes check that the referenced Colony, Agent or
-Run exists, and names must be DNS-1123 subdomains. See
+Run exists, and names must be DNS-1123 subdomains. The Keeper also verifies
+PASETO tokens now and does not start without a signing key, unless
+`HIVED_INSECURE_DEV_AUTH=true` is set, as the compose dev stack does (see the
+[Quickstart](website/docs/quickstart.md#authentication)). See
 [CHANGELOG.md](CHANGELOG.md). See
 [CLAUDE.md](CLAUDE.md) for the full scope/out-of-scope list and
 [docs/PROJECT.md](docs/PROJECT.md) for the design brief behind it.
@@ -81,7 +84,7 @@ cmd/keeper/        hived-keeper binary (control plane API server)
 cmd/hived/          hived CLI
 internal/store/     Postgres-backed resource store
 internal/api/       Keeper API handlers (connect-go)
-internal/identity/  token issuance (stub in M0)
+internal/identity/  PASETO issuance and verification
 proto/hived/v1alpha1/  resource + service definitions (source of truth)
 gen/                generated Go code from proto/ — do not hand-edit
 deploy/compose/     local dev docker-compose stack

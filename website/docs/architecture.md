@@ -174,17 +174,18 @@ HTTP/JSON from the same handlers. `proto/hived/v1alpha1` is the source of
 truth and `gen/` is generated and checked in; CI fails on drift, and nothing
 under `gen/` is ever hand-edited.
 
-One server interceptor covers every service: it authenticates, recovers panics
-as `CodeInternal`, logs, and records the `hived_keeper_rpc_total` metric.
-Authentication in v0.1.0 is `identity.StubVerifier`, which accepts any token
-and returns a fixed dev principal with no Colony. On `main` (unreleased, since
-v0.1.0) every colony-scoped handler resolves its colony through one check,
-`internal/api/scope.go`, which reads `Principal.Colony`: a colony-bound
-principal is confined to its Colony, and an unscoped one, such as the stub,
-must name a colony explicitly. Once real tokens carry a colony claim
-(ADR-0002), tenant isolation is enforced without further handler changes. `/healthz` and `/readyz` are on the API
-port; `/metrics` is on a separate port so scraping never shares a listener
-with application traffic.
+One server interceptor covers every service: it authenticates, authorizes,
+recovers panics as `CodeInternal`, logs, and records the
+`hived_keeper_rpc_total` metric. v0.1.0 accepts any token. On `main`
+(unreleased, since v0.1.0) the Keeper verifies PASETO tokens, and every RPC
+needs an explicit authorization rule (`internal/api/authz.go`), which also
+confines Cell tokens to their own Run (ADR-0002). Colony scoping is a second,
+separate check in `internal/api/scope.go`: a colony-bound principal is
+confined to its Colony, and an unscoped one, such as a hive-wide operator,
+must name a colony explicitly. `/healthz`, `/readyz` and the public key set
+at `/.well-known/hived-keys.json` are on the API port without
+authentication; `/metrics` is on a separate port so scraping never shares a
+listener with application traffic.
 
 ## Relationship to vibeD and mindD
 
@@ -221,11 +222,11 @@ profile-gated placeholder, and no Executor exists at all.
 ## Repository layout
 
 ```text
-cmd/keeper/            hived-keeper binary: serve | migrate | version
+cmd/keeper/            hived-keeper binary: serve | migrate | key | token | version
 cmd/hived/             hived CLI (Cobra)
 internal/store/        Postgres resource store: apply/get/list/watch, migrations
 internal/api/          Keeper API handlers (connect-go), one file per kind
-internal/identity/     token issuance, stub only today
+internal/identity/     PASETO issuance and verification
 internal/config/       env-driven Keeper config
 internal/obs/          slog + Prometheus wiring
 internal/version/      ldflags-injected build info

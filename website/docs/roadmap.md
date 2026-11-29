@@ -53,10 +53,14 @@ breaking API change.
 Landed on `main` since v0.1.0, not yet in a tagged release. See the
 `[Unreleased]` section of `CHANGELOG.md`.
 
+- **Real authentication.** PASETO v4.public tokens, default-deny
+  authorization and operator token issuance. The Keeper no longer starts
+  without a signing key unless insecure dev auth is switched on. Nothing
+  issues Cell or mindD tokens until the Scheduler exists.
 - **Colony scoping is enforced.** `List` and `Watch` no longer return every
   Colony's resources when no colony is given. A colony-bound principal is
   confined to its own Colony (`PermissionDenied` otherwise); an unscoped
-  principal, such as today's stub, must name a colony (`InvalidArgument`
+  principal, such as a hive-wide operator, must name a colony (`InvalidArgument`
   otherwise). `hived get <colony-scoped kind>` now requires `--colony`.
 - **Writes validate their references.** A missing Colony, Agent or Run is
   `FailedPrecondition`.
@@ -75,7 +79,6 @@ and does not exist in v0.1.0.
 | `hived-drone` binary | The per-Cell runtime: the default agent loop, checkpoint and resume, and the Drone side of `DroneService`. |
 | Model Gateway | OpenAI-compatible in, OpenAI-compatible out, plus a `fake` provider for tests. |
 | Tool Broker implementation | The proto contract exists; the broker, one MCP server and the built-in `spawn_run` do not. |
-| Real PASETO tokens | ADR-0002's v4.public issuance and verification. `internal/identity` is a no-op stub today. |
 | Real mindD integration | kv and episodic through a vendored proto and a hand-written connect client, per ADR-0004. |
 | `hived logs --follow` | The flag parses; the command fails. |
 | `examples/hello-agent` | No examples directory exists. |
@@ -133,9 +136,10 @@ restart.
 ## Security posture
 
 A v0.1.0 Keeper accepts any bearer token, including none, and returns a fixed
-dev principal. `main` still does: Colony scoping is now enforced, but the
-stub principal is unscoped and can name any colony, so it only becomes a
-tenant boundary once real tokens carry a colony claim. hiveD does not sandbox anything itself; that is the Executor's
+dev principal. `main` verifies tokens and denies by default, but does not
+terminate TLS and has no per-token revocation. With
+`HIVED_INSECURE_DEV_AUTH=true`, which the compose dev stack sets, it accepts
+every request. hiveD does not sandbox anything itself; that is the Executor's
 job, and no Executor ships. ADR-0004 records a further accepted gap for when
 mindD integration lands: mindD scopes tokens by a flat tenant claim plus
 admin-predeclared namespace globs, so under the interim mapping a compromised

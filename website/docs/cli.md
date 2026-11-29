@@ -21,7 +21,7 @@ These are accepted by every subcommand.
 |---|---|---|---|
 | `--server` | string | `http://localhost:8080` | hiveD Keeper base URL. |
 | `--colony` | string | `""` | Colony to scope colony-scoped commands to. |
-| `--token` | string | `""` | Bearer token, sent as `Authorization: Bearer <token>` on unary **and** streaming requests. A v0.1.0 Keeper's stub verifier ignores it. |
+| `--token` | string | `""` | Bearer token, sent as `Authorization: Bearer <token>` on unary **and** streaming requests. On `main`, an operator token from `hived-keeper token issue`; unnecessary with insecure dev auth. v0.1.0 ignores it. |
 | `-o`, `--output` | string | `table` | Output format: `table`, `json` or `yaml`. Validated before the command runs, so a bogus value fails rather than printing nothing. |
 | `--timeout` | duration | `30s` | Per-request timeout. `0` disables it. |
 

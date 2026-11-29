@@ -52,21 +52,31 @@ returned every Colony's resources, and `Principal.Colony` was not read
 anywhere. On `main` every colony-scoped RPC resolves its colony from the
 caller's Principal (see CHANGELOG, Unreleased). A colony-bound principal
 cannot read or write another Colony, and no request can list across
-colonies. Authentication itself is still a no-op stub until real PASETO
-tokens land in M1, so the stub principal can still name any colony
-explicitly. Treat the Keeper as single-tenant and do not expose it to
-untrusted callers until then.
+colonies. v0.1.0 also has no authentication at all: do not expose a v0.1.0
+Keeper to untrusted callers. `main` verifies tokens, described below.
 
 ## Security Model
 
 ### Identity and capability tokens
 
-hiveD's design (ADR-0002) is built around PASETO v4.public tokens, issued
-solely by the Keeper, scoped to a `hive`/`colony`/`agent`/`agentVersion`/
-`run`/`session`/`parentRun` claim set. **In M0 this is drafted but not
-issued** — `internal/identity` ships as a no-op stub; every request is
-accepted with a fixed dev principal. Do not expose an M0 Keeper on an
-untrusted network.
+The Keeper is the sole issuer of PASETO v4.public tokens (ADR-0002). On
+`main`, every RPC needs an explicit authorization rule, operator tokens are
+confined to one Colony unless issued for all, and Cell tokens are confined to
+their own Run and attempt. The Keeper does not start without a signing key
+unless `HIVED_INSECURE_DEV_AUTH=true`, which accepts every request and is for
+local development only. The compose dev stack turns it on and publishes the
+Keeper on loopback only. v0.1.0 accepts every request.
+
+Limits of the current implementation:
+
+- The Keeper does not terminate TLS. Put TLS in front of it before sending
+  tokens over any network.
+- There is no per-token revocation. Removing a signing key from the trusted
+  set, followed by a restart, invalidates every token it signed.
+- Anyone who can read the signing key can issue any token. Protect it like an
+  administrator password.
+- Nothing issues Cell tokens yet. Rejecting a superseded attempt against the
+  stored Run, and single use of bootstrap tokens, arrive with the Scheduler.
 
 ### Keeper / Drone split
 
@@ -103,8 +113,7 @@ internals.
 - hiveD does not sandbox anything itself; sandboxing is the Executor's job.
   Treat hiveD's own configuration, secrets, and database credentials as
   trusted inputs.
-- Reports about missing hardening in explicitly-stubbed M0 paths (no-op
-  identity, unauthenticated dev Keeper) are useful for tracking, but note
-  these are intended to be replaced before any production exposure.
+- A Keeper running with insecure dev auth is unauthenticated by design. A way
+  to reach that mode without setting it explicitly is a vulnerability.
 
 Thank you for helping keep hiveD and its users safe.
