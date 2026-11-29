@@ -23,6 +23,8 @@ type MemoryStore struct {
 
 	events   []Event
 	eventSeq map[string]int64 // "colony/run" -> next seq
+
+	usage map[string]Usage // by Run UID
 }
 
 type resKey struct {

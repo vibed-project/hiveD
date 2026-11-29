@@ -64,6 +64,9 @@ type Config struct {
 	KeeperURL string
 	// DefaultImage runs Agents whose AgentVersion names no image.
 	DefaultImage string
+	// ModelProviders are the model providers the Keeper serves. Nil means it
+	// serves no Model Gateway, so nothing is checked.
+	ModelProviders []string
 
 	// Interval is the time between passes.
 	Interval time.Duration
@@ -452,6 +455,22 @@ func (s *Scheduler) image(av *v1alpha1.AgentVersionSpec) string {
 func (s *Scheduler) checkRunnable(av *v1alpha1.AgentVersionSpec) error {
 	if s.image(av) == "" {
 		return permanentf("no Cell image: set spec.runtime.image on the AgentVersion or configure a default")
+	}
+	// AgentVersions stored before these were refused at apply.
+	if av.GetLimits().GetMaxCost() != "" {
+		return permanentf("limits.max_cost is not supported: there is no price table to enforce it with")
+	}
+	if av.GetLimits().GetMaxTokens() < 0 {
+		return permanentf("limits.max_tokens must not be negative")
+	}
+	// Fail now, not after a Cell has been started for it.
+	if m := av.GetModel(); s.cfg.ModelProviders != nil && (m.GetName() != "" || m.GetProvider() != "") {
+		if m.GetName() == "" {
+			return permanentf("spec.model.name is required with a model provider")
+		}
+		if !slices.Contains(s.cfg.ModelProviders, m.GetProvider()) {
+			return permanentf("model provider %q is not configured on this Keeper", m.GetProvider())
+		}
 	}
 	for name := range av.GetRuntime().GetEnv() {
 		if strings.HasPrefix(strings.ToUpper(name), envPrefix) {

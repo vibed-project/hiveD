@@ -85,3 +85,7 @@ func TestPostgresStore_EventStoreConformance(t *testing.T) {
 		return NewPostgresStore(pool)
 	})
 }
+
+func TestPostgresStore_UsageStoreConformance(t *testing.T) {
+	runUsageStoreConformance(t, NewPostgresStore(setupPostgres(t)))
+}

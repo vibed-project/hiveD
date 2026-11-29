@@ -18,6 +18,14 @@ between minor versions.
   insecure dev auth. Enabling it schedules Runs already `PENDING`. The Drone
   is not built yet.
 - `RunStatus.agentVersionRef` and `RunStatus.bootstrappedAttempt`.
+- The Model Gateway (ADR-0006): `POST /v1/chat/completions` for Drones,
+  non-streaming, when a provider is configured with `HIVED_MODEL_*`. It calls
+  an OpenAI-compatible API or the built-in `fake` provider, keeps the key in
+  the Keeper, allows only the AgentVersion's model and a listed set of request
+  fields, and enforces `limits.maxTokens` from a per-Run ledger. It adds a
+  database migration (`run_usage`). `RunStatus.tokens` then comes from the
+  gateway, not the Drone. Runs naming a model provider that is not configured
+  fail when scheduled.
 - mindD access for Drones (ADR-0004): a client generated from mindD `v0.1.0`'s
   vendored `kv` and `episodic` API, and, when the `HIVED_MIND_*` variables are
   set, a memory token and layout from `Bootstrap`, refreshed by `Heartbeat`.
@@ -81,6 +89,10 @@ between minor versions.
 
 ### Changed
 
+- **`limits.maxCost` is refused.** Applying an AgentVersion that sets it, or a
+  negative `limits.maxTokens`, fails with `InvalidArgument`, and a Run whose
+  stored version does fails when scheduled. **This is a breaking change** for
+  manifests that set it; it was never enforced.
 - **A Run's spec is frozen once it is created, except `spec.cancel`.**
   Applying any other spec change to an existing Run now fails with
   `FailedPrecondition`. **This is a breaking change** for clients that edited

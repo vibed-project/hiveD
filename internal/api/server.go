@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1alpha1connect "github.com/vibed-project/hiveD/gen/hived/v1alpha1/hivedv1alpha1connect"
+	"github.com/vibed-project/hiveD/internal/gateway"
 	"github.com/vibed-project/hiveD/internal/identity"
 	"github.com/vibed-project/hiveD/internal/store"
 )
@@ -20,7 +21,16 @@ type ReadyFunc func(ctx context.Context) error
 // Option adds an optional service to the Keeper's API.
 type Option func(*options)
 
-type options struct{ drone *DroneHandler }
+type options struct {
+	drone   *DroneHandler
+	gateway http.Handler
+}
+
+// WithModelGateway serves the Model Gateway. It authenticates and authorizes
+// its own requests: the interceptor covers only the connect services.
+func WithModelGateway(h http.Handler) Option {
+	return func(o *options) { o.gateway = h }
+}
 
 // WithDroneService serves DroneService. Only a Keeper that runs a Scheduler
 // has Cells to serve.
@@ -58,6 +68,10 @@ func NewHandler(rs store.ResourceStore, es store.EventStore, verifier identity.V
 
 	if o.drone != nil {
 		mux.Handle(v1alpha1connect.NewDroneServiceHandler(o.drone, interceptor, connect.WithReadMaxBytes(maxDroneRequestBytes)))
+	}
+
+	if o.gateway != nil {
+		mux.Handle(gateway.CompletionsPath, o.gateway)
 	}
 
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {

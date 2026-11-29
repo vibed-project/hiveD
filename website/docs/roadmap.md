@@ -63,6 +63,10 @@ Landed on `main` since v0.1.0, not yet in a tagged release. See the
 - **Real authentication.** PASETO v4.public tokens, default-deny
   authorization and operator token issuance. The Keeper no longer starts
   without a signing key unless insecure dev auth is switched on.
+- **Model Gateway.** An OpenAI-compatible endpoint for Drones that keeps
+  provider keys in the Keeper, allows only the AgentVersion's model and
+  enforces `limits.maxTokens`, with a `fake` provider. `limits.maxCost` is now
+  refused.
 - **mindD access for Drones.** A client generated from mindD's vendored `kv`
   and `episodic` API, per-Colony tokens handed out at `Bootstrap`, and a
   pinned mindD service in the compose `mind` profile. Runs of one Colony are
@@ -86,7 +90,6 @@ and does not exist in v0.1.0.
 |---|---|
 | Scheduler and `local-docker` | Built on `main`, not in v0.1.0. Not yet part of them: policy evaluation and a compose setup that runs Cells. |
 | `hived-drone` binary | The per-Cell runtime: the default agent loop, checkpoint and resume, and the Drone side of `DroneService`. |
-| Model Gateway | OpenAI-compatible in, OpenAI-compatible out, plus a `fake` provider for tests. |
 | Tool Broker implementation | The proto contract exists; the broker, one MCP server and the built-in `spawn_run` do not. |
 | Using memory | The client, tokens and compose service are on `main`. Nothing uses them until the Drone exists. |
 | `hived logs --follow` | The flag parses; the command fails. |

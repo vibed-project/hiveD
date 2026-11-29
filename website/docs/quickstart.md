@@ -120,6 +120,21 @@ socket. A Cell gets `HIVED_KEEPER_URL`, `HIVED_BOOTSTRAP_TOKEN`,
 `HIVED_COLONY`, `HIVED_RUN` and `HIVED_ATTEMPT`, plus the AgentVersion's
 `spec.runtime.env`, which may not use names starting `HIVED_`.
 
+To serve models, configure a provider. Drones then get the
+OpenAI-compatible Model Gateway, and an AgentVersion's `spec.model.provider`
+must name a configured provider.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HIVED_MODEL_BASE_URL` | none | An OpenAI-compatible API, such as `https://api.openai.com/v1` or `http://ollama:11434/v1`. The Keeper must be able to reach it; Cells never do. |
+| `HIVED_MODEL_PROVIDER` | `openai` | Name of that API in `spec.model.provider`. |
+| `HIVED_MODEL_API_KEY_FILE` | none | File holding its API key. Needs `https`, except to loopback. |
+| `HIVED_MODEL_MAX_TOKENS_FIELD` | `max_tokens` | Field used to cap replies. Some models need `max_completion_tokens`. |
+| `HIVED_MODEL_FAKE` | `false` | Adds the provider `fake`, which calls no model. For tests and demos. |
+| `HIVED_MODEL_FAKE_SCRIPT` | none | JSON list of scripted replies for `fake`, such as `[{"content":"hi"}]`. |
+
+See [Model Gateway](./architecture.md#model-gateway) for what it allows.
+
 To give Runs memory, set the first three of these together. Without them
 Drones get no mindD access.
 

@@ -105,12 +105,20 @@ func runServe() error {
 		options []api.Option
 	)
 	if plan != nil {
-		sched, err = scheduler.New(ctx, scheduler.Config{KeeperURL: cfg.CellKeeperURL, DefaultImage: cfg.DroneImage},
-			resourceStore, resourceStore, cells, plan.issuer, logger)
+		sched, err = scheduler.New(ctx, scheduler.Config{
+			KeeperURL: cfg.CellKeeperURL, DefaultImage: cfg.DroneImage, ModelProviders: plan.providers(),
+		}, resourceStore, resourceStore, cells, plan.issuer, logger)
 		if err != nil {
 			return err
 		}
 		options = append(options, api.WithDroneService(plan.droneService(resourceStore, logger)))
+		models, err := plan.modelGateway(verifier, resourceStore, resourceStore, logger)
+		if err != nil {
+			return err
+		}
+		if models != nil {
+			options = append(options, api.WithModelGateway(models))
+		}
 	}
 
 	handler := api.NewHandler(resourceStore, resourceStore, verifier, logger, ready, options...)

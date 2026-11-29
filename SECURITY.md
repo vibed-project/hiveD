@@ -154,6 +154,27 @@ unless refreshed.
   on. The compose configuration enables only gRPC.
 - The compose and test setups talk to mindD without TLS.
 
+### Model Gateway
+
+On `main`, a Keeper with a model provider configured serves the OpenAI-compatible
+Model Gateway (ADR-0006). It accepts only a running attempt's Run token, allows
+only the AgentVersion's model, and rebuilds each request from an allowed list of
+fields, so a Cell cannot choose a fallback model, use tools hosted by the
+provider or make the provider fetch a URL. The provider's API key stays in the
+Keeper.
+
+- **What a Cell sends goes to the provider.** The gateway checks the shape of a
+  request, not its content. A Cell can put anything it can read into a prompt,
+  so treat the provider as able to see all of it.
+- `limits.max_tokens` is the only spending limit. A Run can pass it by the
+  input of its last call, and only if the provider honours output limits. There
+  is no limit for a Run without it, and none across Runs, so set spending limits
+  at the provider too.
+- A call the Keeper does not finish, because it stops or restarts, is not
+  counted.
+- The budget assumes one Keeper replica.
+- The gateway shares the Keeper's API port, which has no TLS.
+
 ### Cross-repository boundary
 
 This module's `scripts/check-import-boundary.sh` (run in CI) asserts it

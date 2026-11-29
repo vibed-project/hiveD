@@ -71,11 +71,10 @@ What does not work yet:
 
 - **No agent runs end to end.** In v0.1.0 a Run stays `RUN_PHASE_PENDING`.
   On `main`, a Keeper with an [executor configured](./quickstart.md#running-cells)
-  creates Cells and tracks their Runs, and can issue them mindD tokens, but
-  the Drone that would work inside them does not exist, and nothing calls a
-  model.
-- The `hived-drone` binary does not exist. Neither does the Model Gateway or
-  the Tool Broker. The Drone and Tool Broker proto contracts are defined; the
+  creates Cells and tracks their Runs, can issue them mindD tokens and can
+  serve them models through its gateway, but the Drone that would work inside
+  them does not exist.
+- The `hived-drone` binary does not exist, and neither does the Tool Broker. The Drone and Tool Broker proto contracts are defined; the
   implementations are not.
 - In v0.1.0, authentication is a no-op: every request is accepted. `main`
   verifies tokens (see the [Quickstart](./quickstart.md#authentication)). In

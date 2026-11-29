@@ -147,6 +147,13 @@ func agentVersionToResource(av *v1alpha1.AgentVersion) (store.Resource, error) {
 	if av.GetSpec().GetAgent() == "" {
 		return store.Resource{}, invalidArgument("api: spec.agent is required")
 	}
+	// Refused rather than stored and silently not enforced.
+	if av.GetSpec().GetLimits().GetMaxCost() != "" {
+		return store.Resource{}, invalidArgument("api: spec.limits.max_cost is not supported: there is no price table to enforce it with; use max_tokens")
+	}
+	if av.GetSpec().GetLimits().GetMaxTokens() < 0 {
+		return store.Resource{}, invalidArgument("api: spec.limits.max_tokens must not be negative")
+	}
 	spec, err := marshalSpec(av.GetSpec())
 	if err != nil {
 		return store.Resource{}, err
