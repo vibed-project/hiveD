@@ -71,6 +71,8 @@ Limits of the current implementation:
 
 - The Keeper does not terminate TLS. Put TLS in front of it before sending
   tokens over any network.
+- Operator tokens last at most 7 days, and the Keeper rejects any issued for
+  longer.
 - There is no per-token revocation. Removing a signing key from the trusted
   set, followed by a restart, invalidates every token it signed.
 - Anyone who can read the signing key can issue any token. Protect it like an

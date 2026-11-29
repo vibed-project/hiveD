@@ -70,7 +70,7 @@ func runKey(args []string, out io.Writer) error {
 }
 
 //nolint:gosec // a usage message, not a credential
-const tokenUsage = "usage: hived-keeper token issue --subject <name> (--colony <name> | --all-colonies) [--ttl 8h]"
+const tokenUsage = "usage: hived-keeper token issue --subject <name> (--colony <name> | --all-colonies) [--ttl 8h, at most 168h]"
 
 // runToken issues operator tokens only. Cell tokens come from the Scheduler.
 // It reads the signing key directly, so whoever can run it holds the Keeper's
@@ -88,7 +88,7 @@ func runToken(args []string, out io.Writer) error {
 	fs.StringVar(&g.Subject, "subject", "", "who the token is for")
 	fs.StringVar(&g.Colony, "colony", "", "the one Colony the token may manage")
 	fs.BoolVar(&g.AllColonies, "all-colonies", false, "allow the token to manage every Colony in the hive")
-	fs.DurationVar(&g.TTL, "ttl", identity.DefaultOperatorTTL, "token lifetime")
+	fs.DurationVar(&g.TTL, "ttl", identity.DefaultOperatorTTL, "token lifetime, at most 168h (7 days)")
 	keyFile := fs.String("key", cfg.SigningKeyFile, "signing key file (default $HIVED_SIGNING_KEY_FILE)")
 	hive := fs.String("hive", cfg.HiveName, "hive name; must match the Keeper (default $HIVED_HIVE_NAME)")
 	if err := fs.Parse(args[1:]); err != nil {

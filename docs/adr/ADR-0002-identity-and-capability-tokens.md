@@ -41,7 +41,8 @@ build in M1.
   claims are incoherent for its `use`, or whose `hive` is not its own.
 - **Operator tokens** manage resources and cannot act as a Drone. Each is
   confined to one Colony unless issued explicitly for all of them. The
-  default lifetime is 8 hours. `hived-keeper token issue` signs them with the
+  default lifetime is 8 hours and the longest is 7 days, which verification
+  enforces as well as issuance. `hived-keeper token issue` signs them with the
   signing key itself, so access to that key is full authority over the hive.
 - **Bootstrap tokens** (at most 15 minutes) may only call
   `DroneService/Bootstrap`. Single use per attempt is enforced by that

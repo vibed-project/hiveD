@@ -340,7 +340,8 @@ hived --token "$HIVED_TOKEN" --colony acme get agents
 ```
 
 `--all-colonies` issues a hive-wide token, which is needed to create a new
-Colony. `--ttl` changes the lifetime, and `--hive` must match the Keeper's
+Colony. `--ttl` changes the lifetime, up to `168h` (7 days; on `main`,
+unreleased since v0.1.0), and `--hive` must match the Keeper's
 `HIVED_HIVE_NAME`. Whoever can read the key can issue any token. There is no
 per-token revocation: to cut access early, replace the signing key and restart.
 To rotate without cutting access, also list the old public key in
