@@ -5,8 +5,8 @@ standalone, open-source control plane that defines, schedules, governs, and
 observes AI agents, running them inside isolated sandboxes (vibeD by default)
 and giving them durable memory (mindD by default).
 
-The resource API and the `hived` CLI work. There is no Scheduler or Executor
-yet, so a Run is created and stays `PENDING`.
+The resource API and the `hived` CLI work. There is no Scheduler yet, so a Run
+is created and stays `PENDING`.
 
 > vibeD builds the cells, mindD keeps the memory, hiveD runs the colony.
 
@@ -75,7 +75,7 @@ PASETO tokens now and does not start without a signing key, unless
 The Keeper never executes agent logic. The Drone never makes policy
 decisions. Only the Keeper (control plane) and its Postgres-backed
 resource API exist in M0 — the Cell, Drone, Executors, and Model Gateway
-are M1+.
+are M1+. A `local-docker` Executor is in the code, but nothing calls it yet.
 
 ## Repository layout
 
