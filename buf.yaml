@@ -1,6 +1,15 @@
 version: v2
 modules:
   - path: proto
+  # Vendored from mindD, see third_party/mindd/README.md. It is another
+  # project's API, so hiveD's lint and breaking rules do not apply to it.
+  - path: third_party/mindd/proto
+    lint:
+      ignore:
+        - third_party/mindd/proto
+    breaking:
+      ignore:
+        - third_party/mindd/proto
 lint:
   use:
     - STANDARD

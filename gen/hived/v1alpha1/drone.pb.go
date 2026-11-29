@@ -315,8 +315,10 @@ type MemoryConfig struct {
 	KvNamespace       string                 `protobuf:"bytes,2,opt,name=kv_namespace,json=kvNamespace,proto3" json:"kv_namespace,omitempty"`
 	EpisodicNamespace string                 `protobuf:"bytes,3,opt,name=episodic_namespace,json=episodicNamespace,proto3" json:"episodic_namespace,omitempty"`
 	// KeyPrefix is the application-level prefix for this Run's keys
-	// (run/<uid>/). Per ADR-0004 this organizes data and is not an auth
-	// boundary until mindD#64 lands.
+	// (run/<uid>/). Every kv key and every episodic dedup_key must start with
+	// it: mindD scopes both to the namespace, which a Colony's Runs share. Per
+	// ADR-0004 this organizes data and is not an auth boundary until mindD#64
+	// lands.
 	KeyPrefix     string `protobuf:"bytes,4,opt,name=key_prefix,json=keyPrefix,proto3" json:"key_prefix,omitempty"`
 	SessionId     string `protobuf:"bytes,5,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	unknownFields protoimpl.UnknownFields

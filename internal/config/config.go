@@ -43,6 +43,20 @@ type Config struct {
 	CellKeeperURL string
 	// DroneImage runs Agents whose AgentVersion names no image.
 	DroneImage string
+
+	// MindEndpoint is how a Cell reaches mindD, such as http://mind:7777.
+	// Empty means Runs get no memory.
+	MindEndpoint string
+	// MindSigningKeyFile holds the key that signs mindD tokens. mindD trusts
+	// its public half. It must not be a key the Keeper itself trusts.
+	MindSigningKeyFile string
+	// MindContainer is the name of the mindD container, which is connected to
+	// each Cell's network. Cells can reach every port it listens on.
+	MindContainer string
+	// MindKVNamespace and MindEpisodicNamespace name namespaces declared in
+	// mindD's configuration. Empty takes hiveD's defaults.
+	MindKVNamespace       string
+	MindEpisodicNamespace string
 }
 
 // FromEnv reads HIVED_* environment variables, applying the defaults
@@ -65,6 +79,12 @@ func FromEnv() (Config, error) {
 		KeeperContainer: os.Getenv("HIVED_KEEPER_CONTAINER"),
 		CellKeeperURL:   os.Getenv("HIVED_CELL_KEEPER_URL"),
 		DroneImage:      os.Getenv("HIVED_DRONE_IMAGE"),
+
+		MindEndpoint:          os.Getenv("HIVED_MIND_ENDPOINT"),
+		MindSigningKeyFile:    os.Getenv("HIVED_MIND_SIGNING_KEY_FILE"),
+		MindContainer:         os.Getenv("HIVED_MIND_CONTAINER"),
+		MindKVNamespace:       os.Getenv("HIVED_MIND_KV_NAMESPACE"),
+		MindEpisodicNamespace: os.Getenv("HIVED_MIND_EPISODIC_NAMESPACE"),
 	}
 	if v := os.Getenv("HIVED_ENGINE_ALLOW_HOST_ACCESS"); v != "" {
 		b, err := strconv.ParseBool(v)

@@ -3,7 +3,8 @@
 ## Status
 Draft. Issuance, verification and API authorization are implemented in
 `internal/identity` and `internal/api` (M1). The Scheduler issues bootstrap
-tokens and `DroneService` issues Run tokens. Nothing issues mindD tokens yet.
+tokens, and `DroneService` issues Run tokens and, when mindD is configured,
+mindD tokens (ADR-0004).
 
 ## Context
 

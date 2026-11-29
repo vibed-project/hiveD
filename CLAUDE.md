@@ -91,10 +91,12 @@ internal/executor/ Executor interface, contract tests, fake and local-docker
 internal/runs/     Run status reads and version-conditional writes
 internal/events/   constructors for the Keeper-emitted Events (ADR-0005)
 internal/scheduler/ drives Runs: Cells, attempts, cancel, timeouts
+internal/memory/   mindD client, and a Run's memory layout and token grant
 internal/obs/      slog + Prometheus + OTel wiring
 internal/version/  ldflags-injected version info
 proto/hived/v1alpha1/  resource + service definitions — source of truth
 gen/               generated Go code from proto/ — never hand-edit
+third_party/mindd/ mindD's kv and episodic protos, vendored unmodified
 scripts/           check-import-boundary.sh, go-in-podman.sh,
                    buf-in-podman.sh, goreleaser-in-podman.sh
 deploy/compose/    local dev docker-compose stack

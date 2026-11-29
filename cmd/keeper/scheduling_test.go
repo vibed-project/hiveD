@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -62,6 +63,71 @@ func TestPlanScheduling(t *testing.T) {
 					plan.engine.AllowHostAccess || plan.engine.HiveName != "h" || plan.engine.Socket != "/run/engine.sock" {
 					t.Fatalf("engine = %+v", plan.engine)
 				}
+			}
+		})
+	}
+}
+
+func TestPlanMemory(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name string) (string, identity.PublicKey) {
+		k := identity.GenerateSigningKey()
+		path := filepath.Join(dir, name)
+		if err := k.WriteFile(path); err != nil {
+			t.Fatal(err)
+		}
+		return path, k.Public()
+	}
+	keeperKey, _ := write("keeper")
+	mindKey, _ := write("mind")
+	oldKey, oldPublic := write("old")
+	trusted := filepath.Join(dir, "trusted")
+	if err := os.WriteFile(trusted, []byte(oldPublic.Hex+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	valid := config.Config{
+		HiveName: "h", SigningKeyFile: keeperKey, TrustedKeysFile: trusted, Executor: "local-docker",
+		KeeperContainer: "keeper-1", CellKeeperURL: "http://keeper:8080",
+		MindEndpoint: "http://mind:7777", MindSigningKeyFile: mindKey, MindContainer: "mind-1",
+	}
+	change := func(f func(*config.Config)) config.Config {
+		c := valid
+		f(&c)
+		return c
+	}
+	for _, tc := range []struct {
+		name    string
+		cfg     config.Config
+		wantErr string
+	}{
+		{name: "valid", cfg: valid},
+		{name: "no endpoint", cfg: change(func(c *config.Config) { c.MindEndpoint = "" }), wantErr: "needs all of"},
+		{name: "no key", cfg: change(func(c *config.Config) { c.MindSigningKeyFile = "" }), wantErr: "needs all of"},
+		{name: "no container", cfg: change(func(c *config.Config) { c.MindContainer = "" }), wantErr: "needs all of"},
+		{name: "only a namespace", cfg: change(func(c *config.Config) {
+			c.MindEndpoint, c.MindSigningKeyFile, c.MindContainer, c.MindKVNamespace = "", "", "", "x"
+		}), wantErr: "needs all of"},
+		{name: "bad endpoint", cfg: change(func(c *config.Config) { c.MindEndpoint = "mind:7777" }), wantErr: "endpoint"},
+		{name: "wildcard namespace", cfg: change(func(c *config.Config) { c.MindEpisodicNamespace = "*" }), wantErr: "namespace"},
+		{name: "keeper's own key", cfg: change(func(c *config.Config) { c.MindSigningKeyFile = keeperKey }), wantErr: "different key"},
+		{name: "a trusted old key", cfg: change(func(c *config.Config) { c.MindSigningKeyFile = oldKey }), wantErr: "different key"},
+		{name: "same host name", cfg: change(func(c *config.Config) { c.MindEndpoint = "http://keeper:7777" }), wantErr: "different host names"},
+		{name: "without an executor", cfg: change(func(c *config.Config) { c.Executor = "" }), wantErr: "without HIVED_EXECUTOR"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			plan, err := planScheduling(tc.cfg)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("err = %v, want %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			p := plan.engine.Peers
+			if plan.memory == nil || len(p) != 2 || p[1].Container != "mind-1" || p[1].Alias != "mind" {
+				t.Fatalf("memory %v, peers %+v", plan.memory, p)
 			}
 		})
 	}

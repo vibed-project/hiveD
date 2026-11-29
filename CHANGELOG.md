@@ -18,6 +18,12 @@ between minor versions.
   insecure dev auth. Enabling it schedules Runs already `PENDING`. The Drone
   is not built yet.
 - `RunStatus.agentVersionRef` and `RunStatus.bootstrappedAttempt`.
+- mindD access for Drones (ADR-0004): a client generated from mindD `v0.1.0`'s
+  vendored `kv` and `episodic` API, and, when the `HIVED_MIND_*` variables are
+  set, a memory token and layout from `Bootstrap`, refreshed by `Heartbeat`.
+  The compose `mind` profile now runs a pinned mindD release with
+  `tenant_isolation: true` instead of a placeholder. `make test-mind` and a CI
+  job test against it. Runs of one Colony are not isolated from each other.
 - The `Executor` interface, an in-memory fake, and the `local-docker`
   Executor, which runs each Cell as a hardened container on its own internal
   network (ADR-0003). With Podman, or Docker older than 28, a Cell could reach

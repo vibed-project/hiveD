@@ -75,8 +75,10 @@ message MemoryConfig {
   string kv_namespace = 2;
   string episodic_namespace = 3;
   // KeyPrefix is the application-level prefix for this Run's keys
-  // (run/<uid>/). Per ADR-0004 this organizes data and is not an auth
-  // boundary until mindD#64 lands.
+  // (run/<uid>/). Every kv key and every episodic dedup_key must start with
+  // it: mindD scopes both to the namespace, which a Colony's Runs share. Per
+  // ADR-0004 this organizes data and is not an auth boundary until mindD#64
+  // lands.
   string key_prefix = 4;
   string session_id = 5;
 }

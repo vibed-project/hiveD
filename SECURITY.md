@@ -134,11 +134,23 @@ of v0.1.0. On `main` the Keeper can use the `local-docker` Executor.
 
 ### Memory scoping
 
-hiveD delegates durable memory to mindD. ADR-0004 records a
-known gap: mindD's capability tokens today scope by a flat tenant string
-plus admin-predeclared namespace globs, not by hiveD's `run`-level path
-scheme — until that is resolved, a compromised Run token can reach sibling
-Runs' memory within the same colony. No mindD integration ships in M0.
+hiveD delegates durable memory to mindD (ADR-0004). On `main`, a Keeper with
+mindD configured gives each Drone a token for two namespaces, limited to
+reading and writing keys and to appending to and reading event history. It is
+signed with a key separate from the Keeper's own and lasts at most one hour
+unless refreshed.
+
+- **Runs of one Colony are not isolated from each other.** A Run's token can
+  read and write any key and any history in the Colony. The `run/<uid>/` prefix
+  only organizes data. Put Runs that do not trust each other in different
+  Colonies.
+- **Colonies are separated only if mindD runs with `tenant_isolation: true`.**
+  hiveD cannot check this. The configuration in `deploy/compose` sets it.
+- A mind token cannot be revoked, and mindD does not know that an attempt was
+  replaced. The Scheduler removes the old Cell before it creates the next one.
+- Code in a Cell can read the token, and can reach every port mindD listens
+  on. The compose configuration enables only gRPC.
+- The compose and test setups talk to mindD without TLS.
 
 ### Cross-repository boundary
 
