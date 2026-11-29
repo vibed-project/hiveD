@@ -11,15 +11,28 @@ between minor versions.
 
 ### Added
 
+- A Scheduler and `DroneService`. With `HIVED_EXECUTOR=local-docker` the
+  Keeper creates a Cell for each Run, replaces lost Cells up to three
+  attempts, enforces cancel and `limits.timeout`, and removes Cells that are
+  no longer needed. It is off by default, needs a signing key and refuses
+  insecure dev auth. Enabling it schedules Runs already `PENDING`. The Drone
+  is not built yet.
+- `RunStatus.agentVersionRef` and `RunStatus.bootstrappedAttempt`.
 - The `Executor` interface, an in-memory fake, and the `local-docker`
   Executor, which runs each Cell as a hardened container on its own internal
-  network (ADR-0003). The Keeper does not use it yet. With Podman, or Docker
-  older than 28, a Cell could reach services on the engine host, so both are
-  refused unless host access is explicitly allowed.
+  network (ADR-0003). With Podman, or Docker older than 28, a Cell could reach
+  services on the engine host, so both are refused unless host access is
+  explicitly allowed.
 - `make test-executor` and a CI job that run it against a real engine.
 
 ### Security
 
+- Every API request is now limited to 4 MiB, and Drone requests to 1 MiB.
+  Before, a request was read in full whatever its size, even without a valid
+  token.
+- A Run token can append Events only while its attempt is the Run's current
+  one and running (`RunFinished` once `Finish` was accepted), and `Bootstrap`
+  succeeds once per attempt.
 - **Authentication is real, and the Keeper no longer starts open.** Requests
   need a PASETO v4.public token (ADR-0002). `serve` fails unless
   `HIVED_SIGNING_KEY_FILE` is set, or `HIVED_INSECURE_DEV_AUTH=true` is set

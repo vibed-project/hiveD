@@ -79,4 +79,11 @@ message RunStatus {
   int32 attempt = 14;
   int64 observed_generation = 15;
   google.protobuf.Timestamp last_heartbeat_at = 16;
+  // AgentVersionRef names the AgentVersion resource chosen when the Run was
+  // scheduled. AgentVersion specs are immutable, so this freezes what every
+  // attempt of the Run executes.
+  string agent_version_ref = 17;
+  // BootstrappedAttempt is the latest attempt whose Drone has bootstrapped.
+  // It makes DroneService.Bootstrap succeed at most once per attempt.
+  int32 bootstrapped_attempt = 18;
 }

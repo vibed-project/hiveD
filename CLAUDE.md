@@ -88,6 +88,9 @@ internal/api/      Keeper API handlers (connect-go), one file per resource kind
 internal/identity/ PASETO issuance and verification (ADR-0002)
 internal/config/   env-driven Keeper config
 internal/executor/ Executor interface, contract tests, fake and local-docker
+internal/runs/     Run status reads and version-conditional writes
+internal/events/   constructors for the Keeper-emitted Events (ADR-0005)
+internal/scheduler/ drives Runs: Cells, attempts, cancel, timeouts
 internal/obs/      slog + Prometheus + OTel wiring
 internal/version/  ldflags-injected version info
 proto/hived/v1alpha1/  resource + service definitions — source of truth

@@ -180,8 +180,10 @@ Create a Run for an Agent. Requires `--colony`.
 | `--name` | string | `""` | Name for the new Run. Required; Run names must be unique within a colony. |
 | `--input` | string | `""` | JSON object passed as the Run's input. Must parse as JSON. |
 
-The Run is created in `RUN_PHASE_PENDING` and stays there. The command prints
-a warning to stderr saying so, then prints the created object per `--output`.
+The Run is created in `RUN_PHASE_PENDING` and the object is printed per
+`--output`. It stays there unless the Keeper has an
+[executor configured](./quickstart.md#running-cells). A v0.1.0 CLI also prints
+a warning to stderr.
 
 ```bash
 hived --colony acme run greeter --name run-1 --input '{"question":"hi"}'
@@ -198,8 +200,8 @@ hived logs <run>
 | `--follow` | bool | `false` | Reserved. The flag is parsed; the command fails regardless. |
 
 **Always exits non-zero** with a "not implemented" message. Streaming a Cell's
-output requires the Keeper to run Cells, which it does not do yet. The Keeper's
-`RunService.Logs` RPC likewise returns `CodeUnimplemented`.
+output through the Keeper is not built yet. The Keeper's `RunService.Logs` RPC
+likewise returns `CodeUnimplemented`.
 
 ### `hived approve`
 
@@ -254,4 +256,5 @@ There is also no delete, at any layer. The Keeper's services expose only
 `Apply`, `Get`, `List` and `Watch` (plus `Logs` on Run), the store interface
 has no delete method, and although the schema carries a `deletedAt` column and
 `Watch` knows how to classify a `DELETED` event, nothing ever sets it.
-`Run.spec.cancel` is settable but nothing acts on it.
+To cancel a Run, apply it again with `spec.cancel: true`. Only a Keeper that
+schedules Runs acts on it (unreleased, since v0.1.0).

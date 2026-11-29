@@ -188,6 +188,15 @@ func TestHandler_RealTokens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// run-1 has a running first attempt, which is what its Drone's Events need.
+	r, err := s.Get(context.Background(), "Run", "acme", "run-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Status = []byte(`{"phase":"RUN_PHASE_RUNNING","attempt":1,"bootstrappedAttempt":1}`)
+	if _, err := s.ApplyStatus(context.Background(), r, r.ResourceVersion); err != nil {
+		t.Fatal(err)
+	}
 	runTok, err := issuer.Run(identity.RunGrant{Colony: "acme", Run: "run-1", Attempt: 1, TTL: time.Hour})
 	if err != nil {
 		t.Fatal(err)

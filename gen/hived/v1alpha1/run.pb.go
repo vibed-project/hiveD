@@ -340,8 +340,15 @@ type RunStatus struct {
 	Attempt            int32                  `protobuf:"varint,14,opt,name=attempt,proto3" json:"attempt,omitempty"`
 	ObservedGeneration int64                  `protobuf:"varint,15,opt,name=observed_generation,json=observedGeneration,proto3" json:"observed_generation,omitempty"`
 	LastHeartbeatAt    *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=last_heartbeat_at,json=lastHeartbeatAt,proto3" json:"last_heartbeat_at,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// AgentVersionRef names the AgentVersion resource chosen when the Run was
+	// scheduled. AgentVersion specs are immutable, so this freezes what every
+	// attempt of the Run executes.
+	AgentVersionRef string `protobuf:"bytes,17,opt,name=agent_version_ref,json=agentVersionRef,proto3" json:"agent_version_ref,omitempty"`
+	// BootstrappedAttempt is the latest attempt whose Drone has bootstrapped.
+	// It makes DroneService.Bootstrap succeed at most once per attempt.
+	BootstrappedAttempt int32 `protobuf:"varint,18,opt,name=bootstrapped_attempt,json=bootstrappedAttempt,proto3" json:"bootstrapped_attempt,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *RunStatus) Reset() {
@@ -486,6 +493,20 @@ func (x *RunStatus) GetLastHeartbeatAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *RunStatus) GetAgentVersionRef() string {
+	if x != nil {
+		return x.AgentVersionRef
+	}
+	return ""
+}
+
+func (x *RunStatus) GetBootstrappedAttempt() int32 {
+	if x != nil {
+		return x.BootstrappedAttempt
+	}
+	return 0
+}
+
 var File_hived_v1alpha1_run_proto protoreflect.FileDescriptor
 
 const file_hived_v1alpha1_run_proto_rawDesc = "" +
@@ -508,7 +529,7 @@ const file_hived_v1alpha1_run_proto_rawDesc = "" +
 	"sessionRef\x12$\n" +
 	"\x0eparent_run_ref\x18\x05 \x01(\tR\fparentRunRef\x12#\n" +
 	"\rexecutor_hint\x18\x06 \x01(\tR\fexecutorHint\x12\x16\n" +
-	"\x06cancel\x18\a \x01(\bR\x06cancel\"\x9d\x05\n" +
+	"\x06cancel\x18\a \x01(\bR\x06cancel\"\xfc\x05\n" +
 	"\tRunStatus\x12.\n" +
 	"\x05phase\x18\x01 \x01(\x0e2\x18.hived.v1alpha1.RunPhaseR\x05phase\x12\x19\n" +
 	"\bcell_ref\x18\x02 \x01(\tR\acellRef\x12\x1a\n" +
@@ -532,7 +553,9 @@ const file_hived_v1alpha1_run_proto_rawDesc = "" +
 	"conditions\x12\x18\n" +
 	"\aattempt\x18\x0e \x01(\x05R\aattempt\x12/\n" +
 	"\x13observed_generation\x18\x0f \x01(\x03R\x12observedGeneration\x12F\n" +
-	"\x11last_heartbeat_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x0flastHeartbeatAt*\xe4\x01\n" +
+	"\x11last_heartbeat_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x0flastHeartbeatAt\x12*\n" +
+	"\x11agent_version_ref\x18\x11 \x01(\tR\x0fagentVersionRef\x121\n" +
+	"\x14bootstrapped_attempt\x18\x12 \x01(\x05R\x13bootstrappedAttempt*\xe4\x01\n" +
 	"\bRunPhase\x12\x19\n" +
 	"\x15RUN_PHASE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11RUN_PHASE_PENDING\x10\x01\x12\x18\n" +

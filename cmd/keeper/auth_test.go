@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vibed-project/hiveD/internal/config"
 	"github.com/vibed-project/hiveD/internal/identity"
@@ -96,6 +97,10 @@ func TestKeyGenerateThenIssue(t *testing.T) {
 		t.Fatalf("Verify: %v", err)
 	}
 	want := identity.Principal{Kind: identity.KindOperator, Subject: "alice", Colony: "acme"}
+	if p.ExpiresAt.IsZero() {
+		t.Fatal("principal has no expiry")
+	}
+	p.ExpiresAt = time.Time{}
 	if p != want {
 		t.Fatalf("Principal = %+v, want %+v", p, want)
 	}

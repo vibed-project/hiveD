@@ -18,7 +18,9 @@ import (
 
 	"github.com/vibed-project/hiveD/internal/api"
 	"github.com/vibed-project/hiveD/internal/config"
+	"github.com/vibed-project/hiveD/internal/executor"
 	"github.com/vibed-project/hiveD/internal/obs"
+	"github.com/vibed-project/hiveD/internal/scheduler"
 	"github.com/vibed-project/hiveD/internal/store"
 	"github.com/vibed-project/hiveD/internal/version"
 )
@@ -61,8 +63,20 @@ func runServe() error {
 		return err
 	}
 
+	plan, err := planScheduling(cfg)
+	if err != nil {
+		return err
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	var cells executor.Executor
+	if plan != nil {
+		if cells, err = plan.connect(ctx, logger); err != nil {
+			return err
+		}
+	}
 
 	if cfg.AutoMigrate {
 		db, err := sql.Open("pgx", cfg.PGDSN)
@@ -86,7 +100,20 @@ func runServe() error {
 	resourceStore := store.NewPostgresStore(pool)
 	ready := func(ctx context.Context) error { return pool.Ping(ctx) }
 
-	handler := api.NewHandler(resourceStore, resourceStore, verifier, logger, ready)
+	var (
+		sched   *scheduler.Scheduler
+		options []api.Option
+	)
+	if plan != nil {
+		sched, err = scheduler.New(ctx, scheduler.Config{KeeperURL: cfg.CellKeeperURL, DefaultImage: cfg.DroneImage},
+			resourceStore, resourceStore, cells, plan.issuer, logger)
+		if err != nil {
+			return err
+		}
+		options = append(options, api.WithDroneService(api.NewDroneHandler(resourceStore, plan.issuer, nil)))
+	}
+
+	handler := api.NewHandler(resourceStore, resourceStore, verifier, logger, ready, options...)
 
 	// connect-go serves gRPC, which needs HTTP/2. Enabling unencrypted HTTP/2
 	// via Protocols (rather than the deprecated golang.org/x/net/http2/h2c
@@ -120,6 +147,23 @@ func runServe() error {
 			errCh <- fmt.Errorf("metrics server: %w", err)
 		}
 	}()
+
+	// Stopped and waited for before the database pool closes. Cells keep
+	// running; the next Keeper takes them over.
+	if sched != nil {
+		schedCtx, stopScheduler := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			sched.Run(schedCtx)
+		}()
+		defer func() {
+			stopScheduler()
+			<-done
+		}()
+	} else {
+		logger.Info("no executor configured: Runs stay PENDING")
+	}
 
 	select {
 	case err := <-errCh:

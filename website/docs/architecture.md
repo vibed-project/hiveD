@@ -34,8 +34,9 @@ defined in `proto/hived/v1alpha1` so that building them does not require a
 breaking API change. The Model Gateway has no proto contract; it is planned
 as OpenAI-compatible in and out.
 
-Since v0.1.0, `main` has gained the `Executor` interface and the
-`local-docker` Executor. The Keeper does not call them yet.
+Since v0.1.0, `main` has gained the `Executor` interface, the `local-docker`
+Executor, a Scheduler and `DroneService`. The Drone is still not built. See
+[How a Run is scheduled](#how-a-run-is-scheduled).
 
 ## The Keeper / Drone split
 
@@ -46,7 +47,7 @@ hiveD is two binaries with one hard line between them.
 | Where it runs | Control plane, alongside Postgres | Inside every Cell |
 | Owns | Resources, scheduling, identity, policy, budgets, audit | The agent loop, checkpoints, tool and model calls |
 | Never does | Executes agent logic | Makes a policy decision |
-| Status | Implemented | Not built yet |
+| Status | Implemented, with the Scheduler on `main` | Not built yet |
 
 The reason for the split is that agent code is untrusted. It is arbitrary
 user code, often driven by model output, running in a sandbox. If the
@@ -109,6 +110,47 @@ not check that the referenced Colony or Agent exists, so a typo creates an
 orphaned resource. On `main` (unreleased, since v0.1.0) they are: a missing
 Colony, Agent or Run is rejected with `FailedPrecondition`. Field-level
 detail is in the [resource reference](./resources.md).
+
+## How a Run is scheduled
+
+This is on `main`, unreleased since v0.1.0, and only happens when the Keeper
+has an [executor configured](./quickstart.md#running-cells).
+
+| Phase | What moves it on |
+|---|---|
+| `PENDING` | The Scheduler picks the AgentVersion, records attempt 1 and creates its Cell. |
+| `SCHEDULING` | The Drone calls `Bootstrap`. |
+| `RUNNING` | The Drone sends `Heartbeat` and then `Finish`, which ends the Run as `SUCCEEDED` or `FAILED`. |
+
+**Picking the AgentVersion.** `spec.version` on the Run matches a version's
+`spec.version`, or its resource name. Without it, the Scheduler takes the
+Agent's `status.current`, or the Agent's only version. It does not choose
+between several. The choice is recorded in `status.agentVersionRef`.
+
+**Lost Cells.** An attempt is lost when its Cell exits or disappears without
+`Finish`, when the Drone has not bootstrapped within 2 minutes, or when it
+sends no heartbeat for 1 minute. The Run gets a new attempt, up to 3, and
+then fails. If the Executor cannot report on a Cell, that alone loses nothing.
+
+**No two Cells.** The new attempt is recorded first, which locks the old
+Cell's tokens out. Its Cell is created only once the Executor has confirmed
+that the old one is gone.
+
+**One winner.** Every status write is conditional on the version it was
+computed from. If a Drone finishes just as the Scheduler decides its Cell is
+lost, exactly one of the two is recorded.
+
+**Cancel and time limits.** A Run with no Drone yet is cancelled at once. A
+running Drone gets `CONTROL_SIGNAL_CANCEL` and 30 seconds to exit; a result
+it reports first stands. `limits.timeout` counts wall clock time from the
+first `Bootstrap`, across all attempts.
+
+**Restarts.** The Scheduler keeps nothing a restart needs. Cells keep running
+while the Keeper is down, and the heartbeat and bootstrap timeouts start over
+when it returns. A Drone must retry calls that fail while the Keeper is away.
+
+**One replica.** Run one Keeper per hive. Each pass reads every Run, which is
+adequate for development and not for large histories.
 
 ## How the store works
 
