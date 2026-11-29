@@ -1,5 +1,6 @@
 // Command hived-keeper is the control plane binary: serve runs the API
-// server, migrate manages the Postgres schema, version prints build info.
+// server, migrate manages the Postgres schema, key and token manage
+// authentication, version prints build info.
 package main
 
 import (
@@ -17,7 +18,6 @@ import (
 
 	"github.com/vibed-project/hiveD/internal/api"
 	"github.com/vibed-project/hiveD/internal/config"
-	"github.com/vibed-project/hiveD/internal/identity"
 	"github.com/vibed-project/hiveD/internal/obs"
 	"github.com/vibed-project/hiveD/internal/store"
 	"github.com/vibed-project/hiveD/internal/version"
@@ -25,7 +25,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fatalf("usage: hived-keeper <serve|migrate|version> ...")
+		fatalf("usage: hived-keeper <serve|migrate|key|token|version> ...")
 	}
 
 	var err error
@@ -34,10 +34,14 @@ func main() {
 		err = runServe()
 	case "migrate":
 		err = runMigrate(os.Args[2:])
+	case "key":
+		err = runKey(os.Args[2:], os.Stdout)
+	case "token":
+		err = runToken(os.Args[2:], os.Stdout)
 	case "version":
 		fmt.Printf("hived-keeper %s (commit %s, built %s)\n", version.Version, version.Commit, version.BuildDate)
 	default:
-		fatalf("unknown subcommand %q; usage: hived-keeper <serve|migrate|version> ...", os.Args[1])
+		fatalf("unknown subcommand %q; usage: hived-keeper <serve|migrate|key|token|version> ...", os.Args[1])
 	}
 	if err != nil {
 		fatalf("%v", err)
@@ -50,6 +54,12 @@ func runServe() error {
 		return err
 	}
 	logger := obs.NewLogger(cfg.LogFormat, cfg.LogLevel)
+
+	// Before touching the database, so a misconfigured Keeper changes nothing.
+	verifier, err := newVerifier(cfg, logger)
+	if err != nil {
+		return err
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -76,7 +86,7 @@ func runServe() error {
 	resourceStore := store.NewPostgresStore(pool)
 	ready := func(ctx context.Context) error { return pool.Ping(ctx) }
 
-	handler := api.NewHandler(resourceStore, resourceStore, identity.StubVerifier{}, logger, ready)
+	handler := api.NewHandler(resourceStore, resourceStore, verifier, logger, ready)
 
 	// connect-go serves gRPC, which needs HTTP/2. Enabling unencrypted HTTP/2
 	// via Protocols (rather than the deprecated golang.org/x/net/http2/h2c

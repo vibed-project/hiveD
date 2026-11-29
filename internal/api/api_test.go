@@ -14,9 +14,9 @@ import (
 )
 
 // devCtx is a request context carrying the unscoped dev Principal the
-// interceptor attaches via identity.StubVerifier.
+// interceptor attaches via identity.InsecureDevVerifier.
 func devCtx() context.Context {
-	return identity.WithPrincipal(context.Background(), identity.Principal{Subject: "dev"})
+	return identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.KindInsecureDev, Subject: "dev"})
 }
 
 // seed creates the Colonies and Agents a test's writes reference, since

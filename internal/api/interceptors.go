@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -20,8 +21,8 @@ var rpcTotal = promauto.NewCounterVec(prometheus.CounterOpts{
 }, []string{"procedure", "code"})
 
 // serverInterceptor is the single connect.Interceptor mounted on every
-// Keeper service: it authenticates (via the stub identity.Verifier in
-// M0 — see internal/identity), recovers panics as CodeInternal instead of
+// Keeper service: it authenticates (identity.Verifier), authorizes (see
+// authz.go), recovers panics as CodeInternal instead of
 // crashing the process, logs, and records the hived_keeper_rpc_total
 // metric. One implementation covers unary and streaming RPCs so this
 // logic exists exactly once.
@@ -34,13 +35,26 @@ func newServerInterceptor(logger *slog.Logger, verifier identity.Verifier) *serv
 	return &serverInterceptor{logger: logger, verifier: verifier}
 }
 
-func (si *serverInterceptor) authenticate(ctx context.Context, authHeader string) (context.Context, error) {
-	token := strings.TrimPrefix(authHeader, "Bearer ")
-	principal, err := si.verifier.Verify(ctx, token)
+func (si *serverInterceptor) authenticate(ctx context.Context, procedure, authHeader string) (context.Context, identity.Principal, error) {
+	principal, err := si.verifier.Verify(ctx, bearerToken(authHeader))
 	if err != nil {
-		return ctx, connect.NewError(connect.CodeUnauthenticated, err)
+		// The reason stays in the Keeper's log: an unauthenticated caller
+		// learns nothing about why its token was refused.
+		si.logger.Info("authentication failed", "procedure", procedure, "error", err)
+		return ctx, identity.Principal{}, connect.NewError(connect.CodeUnauthenticated,
+			errors.New("api: missing or invalid bearer token"))
 	}
-	return identity.WithPrincipal(ctx, principal), nil
+	return identity.WithPrincipal(ctx, principal), principal, nil
+}
+
+// bearerToken returns the credential from an Authorization header, or "" if
+// the header does not use the Bearer scheme.
+func bearerToken(header string) string {
+	scheme, token, ok := strings.Cut(header, " ")
+	if !ok || !strings.EqualFold(scheme, "Bearer") {
+		return ""
+	}
+	return strings.TrimSpace(token)
 }
 
 func (si *serverInterceptor) observe(procedure string, err error) {
@@ -62,9 +76,12 @@ func (si *serverInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc
 			si.observe(procedure, err)
 		}()
 
-		ctx, authErr := si.authenticate(ctx, req.Header().Get("Authorization"))
+		ctx, principal, authErr := si.authenticate(ctx, procedure, req.Header().Get("Authorization"))
 		if authErr != nil {
 			return nil, authErr
+		}
+		if err := authorizeUnary(principal, procedure, req.Any()); err != nil {
+			return nil, err
 		}
 
 		start := time.Now()
@@ -89,9 +106,12 @@ func (si *serverInterceptor) WrapStreamingHandler(next connect.StreamingHandlerF
 			si.observe(procedure, err)
 		}()
 
-		ctx, authErr := si.authenticate(ctx, conn.RequestHeader().Get("Authorization"))
+		ctx, principal, authErr := si.authenticate(ctx, procedure, conn.RequestHeader().Get("Authorization"))
 		if authErr != nil {
 			return authErr
+		}
+		if err := authorizeStream(principal, procedure); err != nil {
+			return err
 		}
 
 		start := time.Now()

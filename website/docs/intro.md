@@ -75,13 +75,13 @@ What does not work yet:
 - The `hived-drone` binary does not exist. Neither does the Model Gateway or
   the Tool Broker. The Drone and Tool Broker proto contracts are defined; the
   implementations are not.
-- Authentication is a no-op stub. Every request is accepted with a fixed dev
-  principal. In v0.1.0, `List` returns every Colony's resources when no colony
+- In v0.1.0, authentication is a no-op: every request is accepted. `main`
+  verifies tokens (see the [Quickstart](./quickstart.md#authentication)). In
+  v0.1.0, `List` returns every Colony's resources when no colony
   is given. On `main` (unreleased, since v0.1.0) Colony scoping is enforced:
   colony-scoped requests must name a colony, writes check that the Colony and
   any referenced Agent or Run exist, and names must be DNS-1123 subdomains.
-  The stub principal can still name any colony, so do not expose a Keeper to
-  untrusted callers.
+  Do not expose a v0.1.0 Keeper to untrusted callers.
 - Policy is stored but never evaluated. `Tool.spec.riskClass` is recorded and
   not enforced.
 - `hived logs` and `hived approve` exit non-zero on purpose.

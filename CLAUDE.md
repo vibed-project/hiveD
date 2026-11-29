@@ -85,7 +85,7 @@ cmd/keeper/       hived-keeper binary: serve | migrate | version
 cmd/hived/         hived CLI (Cobra)
 internal/store/    Postgres resource store: apply/get/list/watch, migrations
 internal/api/      Keeper API handlers (connect-go), one file per resource kind
-internal/identity/ token issuance — stub only in M0
+internal/identity/ PASETO issuance and verification (ADR-0002)
 internal/config/   env-driven Keeper config
 internal/obs/      slog + Prometheus + OTel wiring
 internal/version/  ldflags-injected version info

@@ -94,8 +94,13 @@ The Keeper is configured entirely through environment variables.
 | `HIVED_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `HIVED_LOG_FORMAT` | `json` | `json` or `text` |
 | `HIVED_AUTO_MIGRATE` | `true` | Run schema migrations on startup |
+| `HIVED_SIGNING_KEY_FILE` | none | Secret signing key. Required unless insecure dev auth is on (unreleased, since v0.1.0) |
+| `HIVED_TRUSTED_KEYS_FILE` | none | More public keys to accept, one hex key per line, for rotation (unreleased) |
+| `HIVED_HIVE_NAME` | `default` | Written into every token and checked on verification (unreleased) |
+| `HIVED_INSECURE_DEV_AUTH` | `false` | Accept every request without a token. Local development only; the compose stack sets it (unreleased) |
 
-`hived-keeper` has three subcommands: `serve`, `migrate <up|down|status>` and
+On `main`, `hived-keeper` also has `key` and `token` (see
+[Authentication](#authentication)). v0.1.0 has three subcommands: `serve`, `migrate <up|down|status>` and
 `version`.
 
 ## Apply a Colony
@@ -277,7 +282,35 @@ hived --server https://keeper.example.internal --token "$HIVED_TOKEN" get coloni
 ```
 
 `--token` is sent as a bearer token on every request, including streams. A
-v0.1.0 Keeper's stub verifier accepts anything, including no token at all.
+v0.1.0 Keeper accepts anything, including no token at all.
+
+## Authentication
+
+Unreleased, since v0.1.0. The compose stack runs with
+`HIVED_INSECURE_DEV_AUTH=true`, so the commands above need no token, and it
+publishes the Keeper on `127.0.0.1` only. To run a Keeper that verifies
+tokens, create a signing key once:
+
+```bash
+hived-keeper key generate --out keeper.key   # mode 0600, never overwrites
+HIVED_SIGNING_KEY_FILE=keeper.key hived-keeper serve
+```
+
+Then issue operator tokens wherever the key is available:
+
+```bash
+export HIVED_TOKEN=$(hived-keeper token issue --key keeper.key \
+  --subject alice --colony acme)             # one Colony, 8h
+hived --token "$HIVED_TOKEN" --colony acme get agents
+```
+
+`--all-colonies` issues a hive-wide token, which is needed to create a new
+Colony. `--ttl` changes the lifetime, and `--hive` must match the Keeper's
+`HIVED_HIVE_NAME`. Whoever can read the key can issue any token. There is no
+per-token revocation: to cut access early, replace the signing key and restart.
+To rotate without cutting access, also list the old public key in
+`HIVED_TRUSTED_KEYS_FILE` until its tokens expire. The Keeper does not
+terminate TLS, so put TLS in front of it before sending tokens over a network.
 
 ## Next
 

@@ -11,6 +11,20 @@ between minor versions.
 
 ### Security
 
+- **Authentication is real, and the Keeper no longer starts open.** Requests
+  need a PASETO v4.public token (ADR-0002). `serve` fails unless
+  `HIVED_SIGNING_KEY_FILE` is set, or `HIVED_INSECURE_DEV_AUTH=true` is set
+  for local development. **This is a breaking change** for anyone running the
+  Keeper without configuration. The compose dev stack sets the insecure flag
+  and now publishes the Keeper's ports on `127.0.0.1` only.
+- **Authorization is default deny.** Operator tokens manage resources and
+  cannot append Events or act as a Drone. Run and bootstrap tokens are
+  confined to their own Run and attempt, and a Run may only append
+  Drone-emitted Event types.
+- New: `hived-keeper key generate`, `hived-keeper token issue`,
+  `HIVED_HIVE_NAME`, `HIVED_TRUSTED_KEYS_FILE` for key rotation, and the
+  public key set at `/.well-known/hived-keys.json`.
+
 - **Colony scoping is enforced on every colony-scoped RPC.** `List` and
   `Watch` no longer return every Colony's resources when `options.colony` is
   empty. All Agent, AgentVersion, Run, Tool and Event reads and writes now

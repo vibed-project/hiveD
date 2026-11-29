@@ -49,8 +49,20 @@ func NewHandler(rs store.ResourceStore, es store.EventStore, verifier identity.V
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
 	})
 
+	// Only public halves are served, so verifiers can follow a key rotation.
+	if p, ok := verifier.(keyPublisher); ok {
+		mux.HandleFunc("GET "+KeysPath, func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusOK, map[string][]identity.PublicKey{"keys": p.PublicKeys()})
+		})
+	}
+
 	return mux
 }
+
+// KeysPath serves the Keeper's trusted public keys without authentication.
+const KeysPath = "/.well-known/hived-keys.json"
+
+type keyPublisher interface{ PublicKeys() []identity.PublicKey }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")

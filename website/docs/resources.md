@@ -223,7 +223,7 @@ Colony-scoped. One running instance of an Agent, a "Worker" in prose.
 | `phase` | RunPhase | See below. |
 | `cellRef` | string | The Cell this attempt runs in. |
 | `executor` | string | Which Executor provisioned it. |
-| `identity` | string | Opaque reference to the Run's issued token. Never populated today; `internal/identity` is a stub. See ADR-0002. |
+| `identity` | string | Opaque reference to the Run's issued token. Never populated today: nothing issues Run tokens until the Scheduler exists. See ADR-0002. |
 | `startedAt` / `finishedAt` | timestamp | |
 | `steps` | int64 | |
 | `tokens` | TokenUsage | `input`, `output`, `total`. |
@@ -395,8 +395,8 @@ read and write resolves its colony through one check
   and gets `PermissionDenied` for any other. Colony `Get` and `Apply` are
   limited to its own Colony, and Colony `List` and `Watch` return only that
   Colony.
-- An unscoped principal, which is what the current stub authentication
-  returns for every request, must name a colony explicitly. An empty colony is
+- An unscoped principal (a hive-wide operator, or every request under
+  insecure dev auth) must name a colony explicitly. An empty colony is
   `InvalidArgument`.
 - A request with no principal is `Unauthenticated`.
 
