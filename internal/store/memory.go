@@ -72,8 +72,9 @@ func (m *MemoryStore) Apply(_ context.Context, r Resource, ifResourceVersion *in
 		return Resource{}, fmt.Errorf("%w: %s/%s/%s", ErrImmutable, r.Kind, r.Colony, r.Name)
 	}
 
-	if ifResourceVersion != nil {
-		if !exists || existing.ResourceVersion != *ifResourceVersion {
+	if want := ifResourceVersion; want != nil {
+		// 0 expects no resource; anything else expects that exact version.
+		if (*want == 0 && exists) || (*want != 0 && (!exists || existing.ResourceVersion != *want)) {
 			return Resource{}, fmt.Errorf("%w: %s/%s/%s", ErrConflict, r.Kind, r.Colony, r.Name)
 		}
 	}
@@ -102,9 +103,7 @@ func (m *MemoryStore) Apply(_ context.Context, r Resource, ifResourceVersion *in
 		} else {
 			out.Generation = existing.Generation + 1
 		}
-		if out.Status == nil {
-			out.Status = existing.Status
-		}
+		out.Status = existing.Status
 		if changed {
 			out.ResourceVersion = m.nextSeq()
 			out.UpdatedAt = now
@@ -196,7 +195,7 @@ func matchesLabels(labels, selector map[string]string) bool {
 	return true
 }
 
-func (m *MemoryStore) ApplyStatus(_ context.Context, r Resource) (Resource, error) {
+func (m *MemoryStore) ApplyStatus(_ context.Context, r Resource, ifResourceVersion int64) (Resource, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -204,6 +203,10 @@ func (m *MemoryStore) ApplyStatus(_ context.Context, r Resource) (Resource, erro
 	existing, ok := m.resources[key]
 	if !ok || existing.DeletedAt != nil {
 		return Resource{}, fmt.Errorf("%w: %s/%s/%s", ErrNotFound, r.Kind, r.Colony, r.Name)
+	}
+
+	if existing.ResourceVersion != ifResourceVersion {
+		return Resource{}, fmt.Errorf("%w: %s/%s/%s", ErrConflict, r.Kind, r.Colony, r.Name)
 	}
 
 	existing.Status = slices.Clone(r.Status)

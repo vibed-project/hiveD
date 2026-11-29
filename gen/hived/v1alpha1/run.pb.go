@@ -228,8 +228,10 @@ type RunSpec struct {
 	// breaking proto change.
 	ExecutorHint string `protobuf:"bytes,6,opt,name=executor_hint,json=executorHint,proto3" json:"executor_hint,omitempty"`
 	// Cancel is desired state, Kubernetes style: setting it asks the
-	// Scheduler to stop the Run and move it to RUN_PHASE_CANCELLED. Clearing
-	// it has no effect once the Run is terminal.
+	// Scheduler to stop the Run and move it to RUN_PHASE_CANCELLED. It has no
+	// effect on a Run that is already terminal. It is the only spec field that
+	// can change after the Run is created, and once set it cannot be cleared:
+	// to run again, create a new Run.
 	Cancel        bool `protobuf:"varint,7,opt,name=cancel,proto3" json:"cancel,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

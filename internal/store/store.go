@@ -73,8 +73,14 @@ type ResourceStore interface {
 	// (AgentVersion), an update whose spec differs from the stored spec
 	// returns ErrImmutable; an identical re-apply is a no-op success. For
 	// all other kinds, generation increments only when spec changes.
-	// ifResourceVersion, if non-nil, enforces optimistic concurrency
-	// against an existing row and returns ErrConflict on mismatch.
+	// Apply sets Status only when it creates the resource; an update keeps
+	// the stored status.
+	//
+	// ifResourceVersion, if non-nil, is a precondition that returns
+	// ErrConflict when it does not hold: 0 means the resource must not
+	// exist yet, any other value means it must exist at that version. An
+	// identical re-apply of an immutable kind that already exists succeeds
+	// whatever the value.
 	Apply(ctx context.Context, r Resource, ifResourceVersion *int64) (Resource, error)
 	Get(ctx context.Context, kind, colony, name string) (Resource, error)
 	List(ctx context.Context, kind string, opts ListOptions) (ListResult, error)
@@ -83,8 +89,12 @@ type ResourceStore interface {
 	// done or the store is closed.
 	Watch(ctx context.Context, kind string, opts ListOptions, since int64) (<-chan WatchEvent, error)
 	// ApplyStatus writes only the status subresource; it never changes
-	// generation.
-	ApplyStatus(ctx context.Context, r Resource) (Resource, error)
+	// generation. The write happens only if the resource is still at
+	// ifResourceVersion, the version the new status was computed from, and
+	// returns ErrConflict otherwise. Any write, to spec or status, changes
+	// the version, so a writer cannot overwrite something it has not seen.
+	// There is no unconditional form.
+	ApplyStatus(ctx context.Context, r Resource, ifResourceVersion int64) (Resource, error)
 }
 
 // Event is a single append-only fact about a Run.

@@ -101,7 +101,7 @@ Colony (hive-scoped)
 | Agent | Colony | Mutable |
 | AgentVersion | Colony | Spec immutable |
 | Tool | Colony | Mutable |
-| Run | Colony | Spec mutable (`cancel`); status written by the Scheduler |
+| Run | Colony | Only `spec.cancel` mutable, and it cannot be cleared (unreleased, since v0.1.0); status written by the Scheduler |
 | Event | Colony + Run | Append-only |
 
 Relationships are by name. In v0.1.0 they are **not** validated: writes do
@@ -129,7 +129,13 @@ the optimistic-concurrency token.
 
 **Optimistic concurrency.** `Apply` takes an optional `ifResourceVersion`. If
 it is set and does not match the stored value, the write is rejected with
-`CodeAborted`.
+`CodeAborted`. On `main` (unreleased, since v0.1.0), `0` means the resource
+must not exist yet, and any other value never creates it; an identical
+re-apply of an existing AgentVersion succeeds whatever the value. Status writes
+inside the Keeper have no unconditional form: each names the version it was
+computed from, so a writer working from old data is refused instead of
+overwriting a newer status. `Apply` sets status only when it creates a
+resource.
 
 **No-op applies stay no-ops.** Only a real change to spec, labels or
 annotations advances `resourceVersion`. Re-applying an identical manifest does

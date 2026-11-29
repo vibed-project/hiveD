@@ -26,7 +26,10 @@ type ApplyColonyRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Object *Colony                `protobuf:"bytes,1,opt,name=object,proto3" json:"object,omitempty"`
 	// IfResourceVersion enables optimistic concurrency: if set and the stored
-	// resource_version does not match, Apply is rejected with CodeAborted.
+	// resource_version does not match, Apply is rejected with CodeAborted. The
+	// value 0 means the resource must not exist yet. Every Apply request's
+	// field of this name behaves the same way. An identical re-apply of an
+	// existing AgentVersion succeeds whatever the value.
 	IfResourceVersion *int64 `protobuf:"varint,2,opt,name=if_resource_version,json=ifResourceVersion,proto3,oneof" json:"if_resource_version,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
