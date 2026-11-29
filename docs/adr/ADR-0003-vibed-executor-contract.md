@@ -93,8 +93,8 @@ success comes from `DroneService.Finish`, never from an exit code.
 - **Bootstrap token.** There is no secret store to resolve a reference from,
   so the token travels in the Cell's environment. This departs from the
   by-reference rule above for this development Executor only. It relies on
-  the token being short-lived (at most 15 minutes) and single-use; single-use
-  has to be enforced by `DroneService.Bootstrap`, which is not built yet.
+  the token being short-lived (at most 15 minutes) and single-use, which
+  `DroneService.Bootstrap` enforces per attempt.
 - **Limits.** Replacing a control plane container leaves running Cells unable
   to reach the new one. Each Cell uses one network, so the engine's address
   pools bound how many can exist. One process per hive is supported.

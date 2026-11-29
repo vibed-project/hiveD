@@ -3,7 +3,6 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 
 	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
@@ -16,7 +15,7 @@ func newRunCmd() *cobra.Command {
 	var name, input string
 	c := &cobra.Command{
 		Use:   "run <agent>",
-		Short: "Create a Run for an Agent. It will stay PENDING: there is no Scheduler until M1.",
+		Short: "Create a Run for an Agent. It stays PENDING unless the Keeper has an executor configured.",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if flags.colony == "" {
@@ -50,7 +49,6 @@ func newRunCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintln(os.Stderr, "warning: Run created as PENDING but nothing will schedule it — there is no Scheduler until M1")
 			return printObject(resp.Msg)
 		},
 	}

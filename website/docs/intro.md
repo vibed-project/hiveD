@@ -69,10 +69,10 @@ What works:
 
 What does not work yet:
 
-- **There is no Scheduler.** A Run you create is persisted in
-  `RUN_PHASE_PENDING` and stays there forever. Nothing picks it up, nothing
-  provisions a Cell, nothing calls a model. `main` contains a `local-docker`
-  Executor, but nothing calls it yet.
+- **No agent runs end to end.** In v0.1.0 a Run stays `RUN_PHASE_PENDING`.
+  On `main`, a Keeper with an [executor configured](./quickstart.md#running-cells)
+  creates Cells and tracks their Runs, but the Drone that would work inside
+  them does not exist, and nothing calls a model.
 - The `hived-drone` binary does not exist. Neither does the Model Gateway or
   the Tool Broker. The Drone and Tool Broker proto contracts are defined; the
   implementations are not.

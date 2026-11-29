@@ -75,8 +75,27 @@ Limits of the current implementation:
   set, followed by a restart, invalidates every token it signed.
 - Anyone who can read the signing key can issue any token. Protect it like an
   administrator password.
-- Nothing issues Cell tokens yet. Rejecting a superseded attempt against the
-  stored Run, and single use of bootstrap tokens, arrive with the Scheduler.
+- Bootstrap succeeds once per attempt, and the Drone service and Event
+  appends refuse an attempt that is no longer the Run's current one. The Event
+  check and the write are not one transaction, so an Event sent just as an
+  attempt ends can still be stored.
+
+### Running Cells
+
+On `main` the Keeper runs Cells only when `HIVED_EXECUTOR` is set. It is unset
+by default.
+
+- It refuses to start with an executor and insecure dev auth together: code in
+  a Cell can reach the Keeper's API and would have full access.
+- Code in a Cell can read the Cell's tokens. They are limited to its own Run
+  and attempt.
+- Every request is limited to 4 MiB, and Drone requests to 1 MiB. The limit
+  applies before authentication, which needs the request to be read. There is
+  no rate limit, so a Cell can still load the Keeper with many requests, and a
+  Run token can append any number of Events to its own Run.
+- Run one Keeper per hive. The Keeper removes every Cell of its hive that its
+  database does not expect, so two Keepers with the same hive name on one
+  engine, or a Keeper pointed at the wrong database, remove running Cells.
 
 ### Keeper / Drone split
 
@@ -90,8 +109,7 @@ ADR-0001. **The Drone does not exist yet in M0.**
 Cell isolation and egress control are the responsibility of the pluggable
 Executor (vibeD, local-docker, ...), never the Drone — see ADR-0003 for the
 vibeD executor contract (drafted, not yet implemented). No Executor is part
-of v0.1.0. On `main` the `local-docker` Executor exists, but the Keeper does
-not use it yet.
+of v0.1.0. On `main` the Keeper can use the `local-docker` Executor.
 
 `local-docker` is for development and CI:
 
@@ -111,7 +129,7 @@ not use it yet.
   older Docker, unless host access is explicitly allowed.
 - Podman keeps a small settings file on the engine host for each Cell network
   until that host restarts (ADR-0003).
-- The bootstrap token will reach the Cell as an environment variable, which
+- The bootstrap token reaches the Cell as an environment variable, which
   anyone with engine access can read (ADR-0003).
 
 ### Memory scoping

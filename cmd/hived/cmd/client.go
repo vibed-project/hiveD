@@ -104,5 +104,5 @@ func eventClient() v1alpha1connect.EventServiceClient {
 }
 
 func notImplementedM1(what string) error {
-	return fmt.Errorf("%s is not implemented until M1 (no Scheduler yet) — see CLAUDE.md for the current milestone scope", what)
+	return fmt.Errorf("%s is not implemented yet; see CLAUDE.md for the current milestone scope", what)
 }

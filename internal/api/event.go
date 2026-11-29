@@ -7,6 +7,9 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
+	"github.com/vibed-project/hiveD/internal/events"
+	"github.com/vibed-project/hiveD/internal/identity"
+	"github.com/vibed-project/hiveD/internal/runs"
 	"github.com/vibed-project/hiveD/internal/store"
 )
 
@@ -71,6 +74,9 @@ func (h *EventHandler) Append(ctx context.Context, req *connect.Request[v1alpha1
 	if err := requireExists(ctx, h.runs, "Run", e.Colony, e.Run, "run"); err != nil {
 		return nil, err
 	}
+	if err := h.checkAttempt(ctx, e); err != nil {
+		return nil, err
+	}
 	saved, err := h.store.Append(ctx, e)
 	if err != nil {
 		return nil, mapStoreErr(err)
@@ -80,6 +86,31 @@ func (h *EventHandler) Append(ctx context.Context, req *connect.Request[v1alpha1
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(out), nil
+}
+
+// checkAttempt stops a replaced Cell from writing to its Run's log. A Run
+// credential may append while its attempt is running, and RunFinished once
+// its Finish was accepted. The check and the append are not one transaction,
+// so an Event sent as the attempt ends can still land just after.
+func (h *EventHandler) checkAttempt(ctx context.Context, e store.Event) error {
+	p, _ := identity.PrincipalFromContext(ctx)
+	if p.Kind != identity.KindRun {
+		return nil
+	}
+	r, err := runs.Get(ctx, h.runs, e.Colony, e.Run)
+	if err != nil {
+		return mapStoreErr(err)
+	}
+	if e.Type != events.TypeRunFinished {
+		return requireRunningAttempt(r, p.Attempt)
+	}
+	if r.Status.Attempt != p.Attempt {
+		return errStaleAttempt
+	}
+	if runs.Condition(r.Status, runs.ConditionFinished) == nil {
+		return failedPrecondition("api: RunFinished follows an accepted Finish")
+	}
+	return nil
 }
 
 func (h *EventHandler) List(ctx context.Context, req *connect.Request[v1alpha1.ListEventsRequest]) (*connect.Response[v1alpha1.ListEventsResponse], error) {

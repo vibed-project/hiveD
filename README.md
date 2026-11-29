@@ -5,8 +5,10 @@ standalone, open-source control plane that defines, schedules, governs, and
 observes AI agents, running them inside isolated sandboxes (vibeD by default)
 and giving them durable memory (mindD by default).
 
-The resource API and the `hived` CLI work. There is no Scheduler yet, so a Run
-is created and stays `PENDING`.
+The resource API and the `hived` CLI work. On `main`, a Keeper with an
+executor configured also schedules Runs into Cells. The Drone, the program
+that does an agent's work inside a Cell, is not built yet, so no agent runs
+end to end.
 
 > vibeD builds the cells, mindD keeps the memory, hiveD runs the colony.
 
@@ -37,8 +39,8 @@ v0.1.0 ships the M0 foundations: repo scaffold, ADRs, the resource proto
 Keeper's `apply/get/list/watch` API, a `hived` CLI skeleton, and a
 docker-compose dev loop. It also carries the first M1 contracts: the `Tool`
 resource and the Drone and Tool Broker proto services, with no
-implementation behind them. **There is no Scheduler yet**: a `Run` you apply
-stays `PENDING` forever; nothing executes it.
+implementation behind them. v0.1.0 has no Scheduler: a `Run` you apply to it
+stays `PENDING`; nothing executes it.
 
 Unreleased on `main` since v0.1.0: Colony scoping is enforced (colony-scoped
 commands need `--colony`), writes check that the referenced Colony, Agent or
@@ -162,8 +164,8 @@ EOF
 ```bash
 ./bin/hived --colony acme run greeter --name run-1 --input '{"question":"hi"}'
 ./bin/hived --colony acme get runs
-# PHASE is RUN_PHASE_PENDING and stays that way — there is no Scheduler
-# until M1, so nothing ever picks the Run up.
+# PHASE is RUN_PHASE_PENDING and stays that way: the compose stack
+# configures no executor.
 ```
 
 `./bin/hived logs run-1` and `./bin/hived approve run-1` exit non-zero with

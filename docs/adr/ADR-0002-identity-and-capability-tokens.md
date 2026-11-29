@@ -2,8 +2,8 @@
 
 ## Status
 Draft. Issuance, verification and API authorization are implemented in
-`internal/identity` and `internal/api` (M1). No M1 component hands out Cell
-or mindD tokens yet; the Scheduler will.
+`internal/identity` and `internal/api` (M1). The Scheduler issues bootstrap
+tokens and `DroneService` issues Run tokens. Nothing issues mindD tokens yet.
 
 ## Context
 
@@ -52,7 +52,12 @@ build in M1.
   The interceptor confines bootstrap and run tokens to their own Colony, Run
   and attempt, and refuses them every streaming RPC. Checking that the
   attempt is still the Run's current one needs the stored Run, so it belongs
-  to the handlers.
+  to the handlers: `DroneService` and `EventService/Append` do it, and the
+  Tool Broker and Model Gateway must when they are built.
+- **Cell token lifetimes.** A bootstrap token outlives the bootstrap timeout
+  (2 minutes) by one minute. A Run token lasts one hour, and `Heartbeat`
+  returns a new one once less than half of that is left. Replacing an attempt
+  does not revoke its tokens: the attempt check is what stops them.
 - **mindD capability tokens** list exact `block/name` namespaces and exact
   `block.verb` operations. Wildcards, bare verbs and `admin.*` are refused at
   issuance, so a token never covers a namespace or operation nobody listed.
@@ -72,7 +77,7 @@ build in M1.
 ## Consequences
 
 - The proto's `Run.status.identity` field stays an opaque string. Nothing
-  populates it until the Scheduler issues Run tokens.
+  populates it: Run tokens are bearer secrets and are not stored.
 - Because verification only needs a public key, the Tool Broker and mindD can
   verify tokens without calling the Keeper on every request.
 - Bearer tokens are only as safe as the transport. The Keeper does not

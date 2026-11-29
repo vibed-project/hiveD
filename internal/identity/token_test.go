@@ -53,6 +53,10 @@ func TestIssueAndVerify(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Verify: %v", err)
 			}
+			if left := time.Until(got.ExpiresAt); left <= 0 || left > time.Hour {
+				t.Fatalf("expires in %s", left)
+			}
+			got.ExpiresAt = time.Time{}
 			if got != tc.want {
 				t.Fatalf("Principal = %+v, want %+v", got, tc.want)
 			}

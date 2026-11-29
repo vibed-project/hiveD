@@ -46,6 +46,12 @@ claims, so a Drone can only write its own Run's log):
 
 Rules:
 
+- A Run token may append only while its attempt is the Run's current one and
+  running. `RunFinished` is accepted only after `Finish` was.
+- The Scheduler writes an Event after the status change it describes, not in
+  the same transaction. A crash in between loses the Event, so the Run status
+  is authoritative. A Run that fails has no Event of its own: its status
+  message says why, and a final `CellLost` precedes it when attempts ran out.
 - Payloads are summaries, never transcripts. Prompt text, tool arguments
   and tool results live in mindD's episodic block (ADR-0004); Events carry
   identifiers and counts so the Postgres event log stays small and free

@@ -99,6 +99,27 @@ The Keeper is configured entirely through environment variables.
 | `HIVED_HIVE_NAME` | `default` | Written into every token and checked on verification (unreleased) |
 | `HIVED_INSECURE_DEV_AUTH` | `false` | Accept every request without a token. Local development only; the compose stack sets it (unreleased) |
 
+### Running Cells
+
+Unreleased, on `main` since v0.1.0. By default the Keeper runs nothing. The
+Drone is not built yet, so this is only useful to someone writing a program
+that speaks `DroneService`. The compose stack does not configure it.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HIVED_EXECUTOR` | none | `local-docker` turns the Scheduler on. Needs `HIVED_SIGNING_KEY_FILE` and cannot be combined with insecure dev auth. |
+| `HIVED_ENGINE_SOCKET` | `/var/run/docker.sock` | Docker or Podman socket. **Access to it is equivalent to root on the engine host.** |
+| `HIVED_KEEPER_CONTAINER` | none | Name of the Keeper's own container. The Keeper must run as a container on that engine. |
+| `HIVED_CELL_KEEPER_URL` | none | How a Cell reaches the Keeper, such as `http://keeper:8080`. The host name becomes the Keeper's name on Cell networks. |
+| `HIVED_DRONE_IMAGE` | none | Image for AgentVersions without `spec.runtime.image`. Images must already be on the engine. |
+| `HIVED_ENGINE_ALLOW_HOST_ACCESS` | `false` | Accept Podman, or Docker older than 28, where **Cells can reach services on the engine host**. |
+
+Turning the Scheduler on also schedules every Run already `PENDING`. The
+released image runs as an unprivileged user, which needs permission to use the
+socket. A Cell gets `HIVED_KEEPER_URL`, `HIVED_BOOTSTRAP_TOKEN`,
+`HIVED_COLONY`, `HIVED_RUN` and `HIVED_ATTEMPT`, plus the AgentVersion's
+`spec.runtime.env`, which may not use names starting `HIVED_`.
+
 On `main`, `hived-keeper` also has `key` and `token` (see
 [Authentication](#authentication)). v0.1.0 has three subcommands: `serve`, `migrate <up|down|status>` and
 `version`.
@@ -237,17 +258,17 @@ hived --colony acme run greeter --name run-1 --input '{"question":"hi"}'
 hived --colony acme get runs
 ```
 
-The CLI prints a warning to stderr, and the Run's phase is
-`RUN_PHASE_PENDING`:
+The Run's phase is `RUN_PHASE_PENDING` (a v0.1.0 CLI also prints a warning
+to stderr):
 
 ```
 COLONY  NAME   AGENT    PHASE
 acme    run-1  greeter  RUN_PHASE_PENDING
 ```
 
-It stays there. `RunService.Apply` always persists a Run as `PENDING` with
-`attempt` 0, and the Scheduler that owns every later transition does not
-exist yet.
+It stays there. `RunService.Apply` always persists a new Run as `PENDING`
+with `attempt` 0. v0.1.0 has no Scheduler, and the compose stack on `main`
+configures no [executor](#running-cells).
 
 `--name` and `--colony` are both required. `--input` must be a JSON object.
 
@@ -257,11 +278,10 @@ exist yet.
 hived --colony acme events run-1
 ```
 
-The event log is append-only and per Run. In v0.1.0 nothing emits into it: the
-two emitters, the Scheduler and the Drone, are not built. The API accepts
-`EventService.Append` from a client, but the CLI has no command to write one,
-so this list is empty unless you appended events yourself. The vocabulary the
-emitters will use is fixed in ADR-0005.
+The event log is append-only and per Run. In v0.1.0 nothing emits into it. On
+`main` the Scheduler records its decisions there when an
+[executor](#running-cells) is configured. The CLI has no command to write an
+Event. The vocabulary is fixed in ADR-0005.
 
 ## What deliberately fails
 
@@ -270,10 +290,10 @@ hived logs run-1
 hived approve run-1
 ```
 
-Both exit non-zero with a "not implemented until M1" message. `logs` needs an
-Executor to read a Cell's output; `approve` needs the Policy engine, an
-Approval resource and the Tool Broker. None of those exist. The Keeper's
-`RunService.Logs` RPC likewise returns `CodeUnimplemented`.
+Both exit non-zero with a "not implemented" message. Streaming a Cell's logs
+through the Keeper is not built; `approve` needs the Policy engine, an
+Approval resource and the Tool Broker. The Keeper's `RunService.Logs` RPC
+likewise returns `CodeUnimplemented`.
 
 ## Pointing the CLI elsewhere
 

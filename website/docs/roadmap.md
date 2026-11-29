@@ -55,12 +55,15 @@ Landed on `main` since v0.1.0, not yet in a tagged release. See the
 
 - **Executor interface and `local-docker`.** Each Cell is a hardened
   container on its own internal network. Podman and Docker older than 28 are
-  refused unless you allow Cells to reach the engine host. Nothing calls the
-  Executor until the Scheduler exists.
+  refused unless you allow Cells to reach the engine host.
+- **Scheduler and `DroneService`.** Off unless an executor is configured.
+  Cells are created, lost ones replaced up to a limit, and cancel and time
+  limits enforced. See
+  [How a Run is scheduled](./architecture.md#how-a-run-is-scheduled).
 - **Real authentication.** PASETO v4.public tokens, default-deny
   authorization and operator token issuance. The Keeper no longer starts
   without a signing key unless insecure dev auth is switched on. Nothing
-  issues Cell or mindD tokens until the Scheduler exists.
+  issues mindD tokens yet.
 - **Colony scoping is enforced.** `List` and `Watch` no longer return every
   Colony's resources when no colony is given. A colony-bound principal is
   confined to its own Colony (`PermissionDenied` otherwise); an unscoped
@@ -78,8 +81,7 @@ and does not exist in v0.1.0.
 
 | Not built | What it will do |
 |---|---|
-| Scheduler | Reconcile Run objects: resolve the AgentVersion, evaluate policy, mint tokens, build the Cell artifact, select an Executor, track lifecycle, handle resume. Without it a Run stays `PENDING`. |
-| Executor interface and `local-docker` | Provision a Cell. `local-docker` speaks the raw Engine API over a unix socket and works on podman and docker. Built on `main`, not yet used by the Keeper. |
+| Scheduler and `local-docker` | Built on `main`, not in v0.1.0. Not yet part of them: policy evaluation, mindD tokens, and a compose setup that runs Cells. |
 | `hived-drone` binary | The per-Cell runtime: the default agent loop, checkpoint and resume, and the Drone side of `DroneService`. |
 | Model Gateway | OpenAI-compatible in, OpenAI-compatible out, plus a `fake` provider for tests. |
 | Tool Broker implementation | The proto contract exists; the broker, one MCP server and the built-in `spawn_run` do not. |
@@ -122,7 +124,7 @@ not close this by itself. Do not expose a v0.1.0 Keeper to untrusted callers.
 Treat it as single-tenant. See `SECURITY.md`. Fixed on `main` (unreleased),
 see [above](#unreleased-on-main).
 
-**No Scheduler or Executor exists**, so a Run is created and stays `PENDING`.
+**v0.1.0 has no Scheduler or Executor**, so a Run is created and stays `PENDING`.
 `hived logs` and `hived approve` exit non-zero by design.
 
 **Writes do not check that the referenced Colony or Agent exists**, so a typo

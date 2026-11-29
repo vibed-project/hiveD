@@ -25,6 +25,24 @@ type Config struct {
 	TrustedKeysFile string
 	// InsecureDevAuth accepts every request without a token. Off by default.
 	InsecureDevAuth bool
+
+	// Executor names the backend that runs Cells. Empty, the default, means
+	// the Keeper schedules nothing; "local-docker" is the only other value.
+	Executor string
+	// EngineSocket is the Docker or Podman socket local-docker uses. Access to
+	// it is equivalent to root on the engine host.
+	EngineSocket string
+	// EngineAllowHostAccess accepts an engine on which Cells can reach
+	// services on the engine host. Insecure and off by default.
+	EngineAllowHostAccess bool
+	// KeeperContainer is the name of the Keeper's own container, which is
+	// connected to each Cell's network.
+	KeeperContainer string
+	// CellKeeperURL is how a Cell reaches the Keeper. Its host name is the
+	// name the Keeper's container gets on Cell networks.
+	CellKeeperURL string
+	// DroneImage runs Agents whose AgentVersion names no image.
+	DroneImage string
 }
 
 // FromEnv reads HIVED_* environment variables, applying the defaults
@@ -41,6 +59,19 @@ func FromEnv() (Config, error) {
 		HiveName:        getenv("HIVED_HIVE_NAME", "default"),
 		SigningKeyFile:  os.Getenv("HIVED_SIGNING_KEY_FILE"),
 		TrustedKeysFile: os.Getenv("HIVED_TRUSTED_KEYS_FILE"),
+
+		Executor:        os.Getenv("HIVED_EXECUTOR"),
+		EngineSocket:    getenv("HIVED_ENGINE_SOCKET", "/var/run/docker.sock"),
+		KeeperContainer: os.Getenv("HIVED_KEEPER_CONTAINER"),
+		CellKeeperURL:   os.Getenv("HIVED_CELL_KEEPER_URL"),
+		DroneImage:      os.Getenv("HIVED_DRONE_IMAGE"),
+	}
+	if v := os.Getenv("HIVED_ENGINE_ALLOW_HOST_ACCESS"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("config: HIVED_ENGINE_ALLOW_HOST_ACCESS: %w", err)
+		}
+		c.EngineAllowHostAccess = b
 	}
 	if v := os.Getenv("HIVED_INSECURE_DEV_AUTH"); v != "" {
 		b, err := strconv.ParseBool(v)

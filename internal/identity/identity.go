@@ -3,7 +3,10 @@
 // caller may use is decided by internal/api.
 package identity
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // Kind says what sort of caller a Principal is. The zero value is not a
 // valid kind and is authorized for nothing.
@@ -33,6 +36,9 @@ type Principal struct {
 	// Run and Attempt are set for KindBootstrap and KindRun only.
 	Run     string
 	Attempt int32
+	// ExpiresAt is when the credential stops working. It is zero for insecure
+	// dev auth.
+	ExpiresAt time.Time
 }
 
 type principalKey struct{}

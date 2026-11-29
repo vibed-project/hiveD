@@ -51,7 +51,9 @@ type DroneServiceClient interface {
 	// Drone calls it on a fixed interval and after every step.
 	Heartbeat(context.Context, *connect.Request[v1alpha1.HeartbeatRequest]) (*connect.Response[v1alpha1.HeartbeatResponse], error)
 	// Finish reports the terminal outcome. Finish is authoritative: a Cell
-	// that exits 0 without calling Finish is treated as lost.
+	// that exits 0 without calling Finish is treated as lost. Repeating an
+	// accepted Finish succeeds. A Drone that obeys CONTROL_SIGNAL_CANCEL exits
+	// without calling Finish, and the Keeper records the Run as cancelled.
 	Finish(context.Context, *connect.Request[v1alpha1.FinishRequest]) (*connect.Response[v1alpha1.FinishResponse], error)
 }
 
@@ -119,7 +121,9 @@ type DroneServiceHandler interface {
 	// Drone calls it on a fixed interval and after every step.
 	Heartbeat(context.Context, *connect.Request[v1alpha1.HeartbeatRequest]) (*connect.Response[v1alpha1.HeartbeatResponse], error)
 	// Finish reports the terminal outcome. Finish is authoritative: a Cell
-	// that exits 0 without calling Finish is treated as lost.
+	// that exits 0 without calling Finish is treated as lost. Repeating an
+	// accepted Finish succeeds. A Drone that obeys CONTROL_SIGNAL_CANCEL exits
+	// without calling Finish, and the Keeper records the Run as cancelled.
 	Finish(context.Context, *connect.Request[v1alpha1.FinishRequest]) (*connect.Response[v1alpha1.FinishResponse], error)
 }
 

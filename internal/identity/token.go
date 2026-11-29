@@ -243,7 +243,11 @@ func (v *TokenVerifier) Verify(_ context.Context, token string) (Principal, erro
 	if err != nil || subject == "" {
 		return Principal{}, errors.New("identity: token has no subject")
 	}
-	return Principal{Kind: c.Use, Subject: subject, Colony: c.Colony, Run: c.Run, Attempt: c.Attempt}, nil
+	expires, err := tok.GetExpiration()
+	if err != nil {
+		return Principal{}, errors.New("identity: token has no expiry")
+	}
+	return Principal{Kind: c.Use, Subject: subject, Colony: c.Colony, Run: c.Run, Attempt: c.Attempt, ExpiresAt: expires}, nil
 }
 
 var _ Verifier = (*TokenVerifier)(nil)

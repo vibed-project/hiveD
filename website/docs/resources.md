@@ -208,14 +208,16 @@ annotations can still change, and re-applying never resets the status.
 Cancellation is permanent: once `cancel` is set, applying a manifest without
 `cancel: true` is rejected with `FailedPrecondition`, so re-applying an older
 file cannot withdraw it by accident. The Scheduler owns every later transition and is the only writer of
-`status`. Since there is no Scheduler, a Run stays `PENDING`.
+`status`; the Drone reports through `DroneService`. Without an executor
+configured, and always in v0.1.0, a Run stays `PENDING`. See
+[How a Run is scheduled](./architecture.md#how-a-run-is-scheduled).
 
 `spec`:
 
 | Field | Type | Meaning |
 |---|---|---|
 | `agentRef` | string | Agent to run. Must name an existing Agent in the same Colony (unreleased, on `main` since v0.1.0). |
-| `version` | string | AgentVersion to pin. Not checked against existing AgentVersions. |
+| `version` | string | AgentVersion to pin, by its `spec.version` or resource name. Checked when the Run is scheduled, not when it is applied. |
 | `input` | struct | Arbitrary JSON object passed to the Run. |
 | `sessionRef` | string | Session grouping. Session is not a resource yet. |
 | `parentRunRef` | string | Set when a Run was spawned by another Run. |
@@ -229,7 +231,7 @@ file cannot withdraw it by accident. The Scheduler owns every later transition a
 | `phase` | RunPhase | See below. |
 | `cellRef` | string | The Cell this attempt runs in. |
 | `executor` | string | Which Executor provisioned it. |
-| `identity` | string | Opaque reference to the Run's issued token. Never populated today: nothing issues Run tokens until the Scheduler exists. See ADR-0002. |
+| `identity` | string | Opaque reference to the Run's issued token. Not populated. See ADR-0002. |
 | `startedAt` / `finishedAt` | timestamp | |
 | `steps` | int64 | |
 | `tokens` | TokenUsage | `input`, `output`, `total`. |
@@ -241,6 +243,8 @@ file cannot withdraw it by accident. The Scheduler owns every later transition a
 | `attempt` | int32 | Counts Cell incarnations. 0 until the first Cell is provisioned, incremented each time the Scheduler re-provisions after a lost Cell. Drone reports carry the attempt they belong to, so a stale Cell cannot overwrite its successor's status. |
 | `observedGeneration` | int64 | |
 | `lastHeartbeatAt` | timestamp | |
+| `agentVersionRef` | string | Resource name of the AgentVersion every attempt executes (unreleased). |
+| `bootstrappedAttempt` | int32 | Latest attempt whose Drone bootstrapped (unreleased). |
 
 `RunPhase`:
 

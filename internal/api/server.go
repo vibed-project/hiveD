@@ -17,6 +17,17 @@ import (
 // database pool is reachable). Returning an error fails /readyz.
 type ReadyFunc func(ctx context.Context) error
 
+// Option adds an optional service to the Keeper's API.
+type Option func(*options)
+
+type options struct{ drone *DroneHandler }
+
+// WithDroneService serves DroneService. Only a Keeper that runs a Scheduler
+// has Cells to serve.
+func WithDroneService(h *DroneHandler) Option {
+	return func(o *options) { o.drone = h }
+}
+
 // NewHandler builds the Keeper's API mux: the six resource connect-go
 // services plus /healthz and /readyz. /metrics is intentionally not mounted here —
 // see internal/obs and cmd/keeper, which serve it on a separate port so
@@ -25,8 +36,17 @@ type ReadyFunc func(ctx context.Context) error
 // The returned handler expects to be served by an *http.Server with its
 // Protocols field configured for unencrypted HTTP/2 (see cmd/keeper), so
 // gRPC works without TLS in the compose dev stack.
-func NewHandler(rs store.ResourceStore, es store.EventStore, verifier identity.Verifier, logger *slog.Logger, ready ReadyFunc) http.Handler {
-	interceptor := connect.WithInterceptors(newServerInterceptor(logger, verifier))
+func NewHandler(rs store.ResourceStore, es store.EventStore, verifier identity.Verifier, logger *slog.Logger, ready ReadyFunc, opts ...Option) http.Handler {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
+	interceptor := connect.WithHandlerOptions(
+		connect.WithInterceptors(newServerInterceptor(logger, verifier)),
+		// Applies before authentication, which only runs once a request has
+		// been read.
+		connect.WithReadMaxBytes(maxRequestBytes),
+	)
 
 	mux := http.NewServeMux()
 	mux.Handle(v1alpha1connect.NewColonyServiceHandler(NewColonyHandler(rs), interceptor))
@@ -35,6 +55,10 @@ func NewHandler(rs store.ResourceStore, es store.EventStore, verifier identity.V
 	mux.Handle(v1alpha1connect.NewRunServiceHandler(NewRunHandler(rs), interceptor))
 	mux.Handle(v1alpha1connect.NewToolServiceHandler(NewToolHandler(rs), interceptor))
 	mux.Handle(v1alpha1connect.NewEventServiceHandler(NewEventHandler(es, rs), interceptor))
+
+	if o.drone != nil {
+		mux.Handle(v1alpha1connect.NewDroneServiceHandler(o.drone, interceptor, connect.WithReadMaxBytes(maxDroneRequestBytes)))
+	}
 
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -58,6 +82,9 @@ func NewHandler(rs store.ResourceStore, es store.EventStore, verifier identity.V
 
 	return mux
 }
+
+// maxRequestBytes bounds one request message on every resource service.
+const maxRequestBytes = 4 << 20
 
 // KeysPath serves the Keeper's trusted public keys without authentication.
 const KeysPath = "/.well-known/hived-keys.json"
