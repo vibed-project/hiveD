@@ -18,12 +18,19 @@ const (
 	// DefaultOperatorTTL is the lifetime of an operator token unless the
 	// issuer asks for another.
 	DefaultOperatorTTL = 8 * time.Hour
+	// MaxOperatorTTL bounds an operator token. There is no per-token
+	// revocation, so this also bounds how long a leaked one stays usable
+	// short of removing its signing key. Verification enforces it too.
+	MaxOperatorTTL = 7 * 24 * time.Hour
 	// MaxBootstrapTTL bounds how long an unused bootstrap token stays valid.
 	MaxBootstrapTTL = 15 * time.Minute
 	// MaxRunTTL bounds a Run token. Longer Runs get refreshed tokens.
 	MaxRunTTL = 24 * time.Hour
 
 	maxTokenBytes = 8 << 10
+	// clockSkew is how far ahead of the verifier an issuer's clock may be
+	// before a longest-lived operator token is refused.
+	clockSkew = time.Minute
 )
 
 // claims are hiveD's custom PASETO claims.
@@ -87,6 +94,9 @@ type OperatorGrant struct {
 
 // Operator issues an operator token.
 func (i *Issuer) Operator(g OperatorGrant) (string, error) {
+	if g.TTL > MaxOperatorTTL {
+		return "", fmt.Errorf("identity: operator ttl %s exceeds %s", g.TTL, MaxOperatorTTL)
+	}
 	return i.sign(g.Subject, g.TTL, claims{Use: KindOperator, Colony: g.Colony, AllColonies: g.AllColonies})
 }
 
@@ -157,6 +167,20 @@ func (i *Issuer) sign(subject string, ttl time.Duration, c claims) (string, erro
 	tok.SetExpiration(now.Add(ttl))
 	tok.SetJti(newTokenID())
 	return tok.V4Sign(i.key.secret, nil), nil
+}
+
+// checkOperatorLifetime refuses an operator token issued for longer than
+// MaxOperatorTTL, such as one from before the cap. The time left is checked as
+// well, so that a later issue time cannot hide how long a token still works.
+func checkOperatorLifetime(tok *paseto.Token, expires time.Time) error {
+	issued, err := tok.GetIssuedAt()
+	if err != nil {
+		return errors.New("identity: operator token has no issue time")
+	}
+	if expires.Sub(issued) > MaxOperatorTTL || time.Until(expires) > MaxOperatorTTL+clockSkew {
+		return fmt.Errorf("identity: operator token lifetime exceeds %s", MaxOperatorTTL)
+	}
+	return nil
 }
 
 type tokenFooter struct {
@@ -246,6 +270,11 @@ func (v *TokenVerifier) Verify(_ context.Context, token string) (Principal, erro
 	expires, err := tok.GetExpiration()
 	if err != nil {
 		return Principal{}, errors.New("identity: token has no expiry")
+	}
+	if c.Use == KindOperator {
+		if err := checkOperatorLifetime(tok, expires); err != nil {
+			return Principal{}, err
+		}
 	}
 	return Principal{Kind: c.Use, Subject: subject, Colony: c.Colony, Run: c.Run, Attempt: c.Attempt, ExpiresAt: expires}, nil
 }

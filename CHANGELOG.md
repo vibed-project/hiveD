@@ -33,6 +33,10 @@ between minor versions.
 
 ### Security
 
+- **Operator tokens last at most 7 days.** `hived-keeper token issue` refuses
+  a longer `--ttl`, and the Keeper rejects operator tokens issued for longer.
+  **This is a breaking change** if you issued one from an earlier build of
+  `main`: issue a new one.
 - Every API request is now limited to 4 MiB, and Drone requests to 1 MiB.
   Before, a request was read in full whatever its size, even without a valid
   token.
