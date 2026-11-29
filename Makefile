@@ -44,6 +44,21 @@ test-integration:
 	HIVED_TEST_PG_DSN="$(HIVED_TEST_PG_DSN)" HIVED_REQUIRE_PG=1 \
 		$(GO) test -tags=integration -count=1 ./internal/store/...
 
+# Runs the local-docker executor against a real engine (Docker 28+ or Podman).
+# The test binary is built in the toolchain container for this machine and run
+# here, where the engine socket is. For Podman, point the socket variable at
+# `podman machine inspect --format '{{.ConnectionInfo.PodmanSocket.Path}}'`.
+HIVED_TEST_ENGINE_SOCKET ?= /var/run/docker.sock
+HOST_OS   = $(shell uname -s | tr '[:upper:]' '[:lower:]')
+HOST_ARCH = $(shell uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
+
+.PHONY: test-executor
+test-executor:
+	./scripts/go-in-podman.sh env CGO_ENABLED=0 GOOS=$(HOST_OS) GOARCH=$(HOST_ARCH) \
+		go test -c -tags=engine -o bin/executor.test ./internal/executor/localdocker
+	HIVED_TEST_ENGINE_SOCKET="$(HIVED_TEST_ENGINE_SOCKET)" HIVED_REQUIRE_ENGINE=1 \
+		./bin/executor.test -test.v -test.timeout=9m
+
 .PHONY: lint boundary
 lint: boundary
 	$(GO) run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run ./...

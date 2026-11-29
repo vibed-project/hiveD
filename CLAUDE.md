@@ -87,6 +87,7 @@ internal/store/    Postgres resource store: apply/get/list/watch, migrations
 internal/api/      Keeper API handlers (connect-go), one file per resource kind
 internal/identity/ PASETO issuance and verification (ADR-0002)
 internal/config/   env-driven Keeper config
+internal/executor/ Executor interface, contract tests, fake and local-docker
 internal/obs/      slog + Prometheus + OTel wiring
 internal/version/  ldflags-injected version info
 proto/hived/v1alpha1/  resource + service definitions — source of truth

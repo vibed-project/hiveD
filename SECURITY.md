@@ -89,8 +89,30 @@ ADR-0001. **The Drone does not exist yet in M0.**
 
 Cell isolation and egress control are the responsibility of the pluggable
 Executor (vibeD, local-docker, ...), never the Drone — see ADR-0003 for the
-vibeD executor contract (drafted, not yet implemented). No Executor ships in
-M0.
+vibeD executor contract (drafted, not yet implemented). No Executor is part
+of v0.1.0. On `main` the `local-docker` Executor exists, but the Keeper does
+not use it yet.
+
+`local-docker` is for development and CI:
+
+- **Access to the engine socket is equivalent to root on the engine host.**
+  Whatever process uses this Executor holds that power. Cells never get the
+  socket.
+- Cells are containers that share the host kernel. They run as an
+  unprivileged user with all capabilities dropped, `no-new-privileges`, a
+  read-only root filesystem, a non-executable scratch `/tmp`, and CPU,
+  memory and PID limits.
+- Each Cell has its own internal network, shared only with the configured
+  control plane containers. A Cell can reach **every port** those containers
+  listen on, including the Keeper's metrics port.
+- With Docker Engine 28 or later, the host has no address on that network.
+- **Podman cannot do this:** a Cell can reach services on the engine host
+  (the virtual machine, on macOS). The Executor therefore refuses Podman, and
+  older Docker, unless host access is explicitly allowed.
+- Podman keeps a small settings file on the engine host for each Cell network
+  until that host restarts (ADR-0003).
+- The bootstrap token will reach the Cell as an environment variable, which
+  anyone with engine access can read (ADR-0003).
 
 ### Memory scoping
 

@@ -53,6 +53,10 @@ breaking API change.
 Landed on `main` since v0.1.0, not yet in a tagged release. See the
 `[Unreleased]` section of `CHANGELOG.md`.
 
+- **Executor interface and `local-docker`.** Each Cell is a hardened
+  container on its own internal network. Podman and Docker older than 28 are
+  refused unless you allow Cells to reach the engine host. Nothing calls the
+  Executor until the Scheduler exists.
 - **Real authentication.** PASETO v4.public tokens, default-deny
   authorization and operator token issuance. The Keeper no longer starts
   without a signing key unless insecure dev auth is switched on. Nothing
@@ -75,7 +79,7 @@ and does not exist in v0.1.0.
 | Not built | What it will do |
 |---|---|
 | Scheduler | Reconcile Run objects: resolve the AgentVersion, evaluate policy, mint tokens, build the Cell artifact, select an Executor, track lifecycle, handle resume. Without it a Run stays `PENDING`. |
-| Executor interface and `local-docker` | Provision a Cell. `local-docker` speaks the raw Engine API over a unix socket and works on podman and docker. |
+| Executor interface and `local-docker` | Provision a Cell. `local-docker` speaks the raw Engine API over a unix socket and works on podman and docker. Built on `main`, not yet used by the Keeper. |
 | `hived-drone` binary | The per-Cell runtime: the default agent loop, checkpoint and resume, and the Drone side of `DroneService`. |
 | Model Gateway | OpenAI-compatible in, OpenAI-compatible out, plus a `fake` provider for tests. |
 | Tool Broker implementation | The proto contract exists; the broker, one MCP server and the built-in `spawn_run` do not. |
@@ -140,7 +144,7 @@ dev principal. `main` verifies tokens and denies by default, but does not
 terminate TLS and has no per-token revocation. With
 `HIVED_INSECURE_DEV_AUTH=true`, which the compose dev stack sets, it accepts
 every request. hiveD does not sandbox anything itself; that is the Executor's
-job, and no Executor ships. ADR-0004 records a further accepted gap for when
+job. v0.1.0 ships no Executor, and `main` does not use `local-docker` yet. ADR-0004 records a further accepted gap for when
 mindD integration lands: mindD scopes tokens by a flat tenant claim plus
 admin-predeclared namespace globs, so under the interim mapping a compromised
 Run token could reach sibling Runs' memory within the same colony. The

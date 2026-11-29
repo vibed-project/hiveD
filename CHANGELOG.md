@@ -9,6 +9,15 @@ between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- The `Executor` interface, an in-memory fake, and the `local-docker`
+  Executor, which runs each Cell as a hardened container on its own internal
+  network (ADR-0003). The Keeper does not use it yet. With Podman, or Docker
+  older than 28, a Cell could reach services on the engine host, so both are
+  refused unless host access is explicitly allowed.
+- `make test-executor` and a CI job that run it against a real engine.
+
 ### Security
 
 - **Authentication is real, and the Keeper no longer starts open.** Requests

@@ -69,9 +69,10 @@ What works:
 
 What does not work yet:
 
-- **There is no Scheduler and no Executor.** A Run you create is persisted in
+- **There is no Scheduler.** A Run you create is persisted in
   `RUN_PHASE_PENDING` and stays there forever. Nothing picks it up, nothing
-  provisions a Cell, nothing calls a model.
+  provisions a Cell, nothing calls a model. `main` contains a `local-docker`
+  Executor, but nothing calls it yet.
 - The `hived-drone` binary does not exist. Neither does the Model Gateway or
   the Tool Broker. The Drone and Tool Broker proto contracts are defined; the
   implementations are not.

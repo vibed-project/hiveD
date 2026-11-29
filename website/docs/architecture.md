@@ -34,6 +34,9 @@ defined in `proto/hived/v1alpha1` so that building them does not require a
 breaking API change. The Model Gateway has no proto contract; it is planned
 as OpenAI-compatible in and out.
 
+Since v0.1.0, `main` has gained the `Executor` interface and the
+`local-docker` Executor. The Keeper does not call them yet.
+
 ## The Keeper / Drone split
 
 hiveD is two binaries with one hard line between them.
@@ -217,7 +220,7 @@ means hiveD's dependency surface toward vibeD and mindD is something hiveD
 controls, rather than whatever those repos happen to expose.
 
 Neither integration ships in v0.1.0. The compose file's mindD service is a
-profile-gated placeholder, and no Executor exists at all.
+profile-gated placeholder, and v0.1.0 contains no Executor.
 
 ## Repository layout
 

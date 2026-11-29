@@ -198,7 +198,7 @@ hived logs <run>
 | `--follow` | bool | `false` | Reserved. The flag is parsed; the command fails regardless. |
 
 **Always exits non-zero** with a "not implemented" message. Streaming a Cell's
-output requires an Executor, and no Executor exists. The Keeper's
+output requires the Keeper to run Cells, which it does not do yet. The Keeper's
 `RunService.Logs` RPC likewise returns `CodeUnimplemented`.
 
 ### `hived approve`
