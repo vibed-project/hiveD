@@ -37,7 +37,7 @@ make build-all    # both
 ```bash
 make test              # unit tests (go test ./... -short)
 make test-race         # -race, ./internal/...
-make test-integration  # internal/store integration tests against Postgres (needs `make compose-up`)
+make test-integration  # store and API integration tests against Postgres (needs `make compose-up`)
 ```
 
 Please add or update tests alongside any behavior change.
