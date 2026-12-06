@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
+	"time"
 )
 
 type Config struct {
@@ -73,7 +75,21 @@ type Config struct {
 	ModelFake bool
 	// ModelFakeScript optionally scripts the fake provider's replies.
 	ModelFakeScript string
+
+	// ToolEndpoints lists the MCP servers the Tool Broker may contact: URLs
+	// such as http://tools:9000/mcp. A Tool whose endpoint is not inside one
+	// of them is never contacted. Empty allows none.
+	ToolEndpoints []string
+	// ToolCallTimeout bounds one tool call. Zero takes the Broker's default.
+	ToolCallTimeout time.Duration
+	// ToolCallRetention is how long call records, which hold tool arguments
+	// and results, are kept. Zero takes the default of 30 days.
+	ToolCallRetention time.Duration
 }
+
+// DefaultToolCallRetention is how long call records are kept unless
+// HIVED_TOOL_CALL_RETENTION says otherwise.
+const DefaultToolCallRetention = 30 * 24 * time.Hour
 
 // FromEnv reads HIVED_* environment variables, applying the defaults
 // documented in README.md / CONTRIBUTING.md.
@@ -107,6 +123,23 @@ func FromEnv() (Config, error) {
 		ModelAPIKeyFile:     os.Getenv("HIVED_MODEL_API_KEY_FILE"),
 		ModelMaxTokensField: os.Getenv("HIVED_MODEL_MAX_TOKENS_FIELD"),
 		ModelFakeScript:     os.Getenv("HIVED_MODEL_FAKE_SCRIPT"),
+	}
+	for _, e := range strings.Split(os.Getenv("HIVED_TOOL_ENDPOINTS"), ",") {
+		if e = strings.TrimSpace(e); e != "" {
+			c.ToolEndpoints = append(c.ToolEndpoints, e)
+		}
+	}
+	for name, dst := range map[string]*time.Duration{
+		"HIVED_TOOL_CALL_TIMEOUT":   &c.ToolCallTimeout,
+		"HIVED_TOOL_CALL_RETENTION": &c.ToolCallRetention,
+	} {
+		if v := os.Getenv(name); v != "" {
+			d, err := time.ParseDuration(v)
+			if err != nil || d <= 0 {
+				return Config{}, fmt.Errorf("config: %s must be a positive duration such as 90s or 720h", name)
+			}
+			*dst = d
+		}
 	}
 	if v := os.Getenv("HIVED_MODEL_FAKE"); v != "" {
 		b, err := strconv.ParseBool(v)

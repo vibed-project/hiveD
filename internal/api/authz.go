@@ -42,7 +42,6 @@ var droneEventTypes = map[string]bool{
 	"RunStarted":      true,
 	"RunResumed":      true,
 	"ModelCalled":     true,
-	"ToolCalled":      true,
 	"RunCheckpointed": true,
 	"RunFinished":     true,
 }

@@ -86,6 +86,7 @@ cmd/hived/         hived CLI (Cobra)
 internal/store/    Postgres resource store: apply/get/list/watch, migrations
 internal/api/      Keeper API handlers (connect-go), one file per resource kind
 internal/identity/ PASETO issuance and verification (ADR-0002)
+internal/broker/   Tool Broker: allowlist, call records, MCP client (ADR-0007)
 internal/config/   env-driven Keeper config
 internal/executor/ Executor interface, contract tests, fake and local-docker
 internal/runs/     Run status reads and version-conditional writes

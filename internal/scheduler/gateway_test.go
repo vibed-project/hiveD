@@ -79,3 +79,24 @@ func TestWithoutAGatewayNoURLIsGiven(t *testing.T) {
 		t.Fatalf("gateway url = %q", url)
 	}
 }
+
+func TestTheManifestSaysWhereTheToolBrokerIsAndListsNoTools(t *testing.T) {
+	h, d := started(t)
+	h.drones.WithToolBroker("http://keeper:8080")
+	boot := d.mustBootstrap()
+	if boot.Manifest.ToolBrokerUrl != "http://keeper:8080" {
+		t.Fatalf("tool broker url = %q", boot.Manifest.ToolBrokerUrl)
+	}
+	// Tools come from ListRunTools, which a Drone can repeat. Bootstrap
+	// succeeds once and must not depend on a tool server being up.
+	if len(boot.Manifest.Tools) != 0 {
+		t.Fatalf("tools = %v", boot.Manifest.Tools)
+	}
+}
+
+func TestWithoutABrokerNoToolURLIsGiven(t *testing.T) {
+	_, d := started(t)
+	if url := d.mustBootstrap().Manifest.ToolBrokerUrl; url != "" {
+		t.Fatalf("tool broker url = %q", url)
+	}
+}

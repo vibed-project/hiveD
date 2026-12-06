@@ -58,6 +58,8 @@ type DroneHandler struct {
 	memory *droneMemory
 	// modelGatewayURL is empty when the Keeper serves no Model Gateway.
 	modelGatewayURL string
+	// toolBrokerURL is empty when the Keeper serves no Tool Broker.
+	toolBrokerURL string
 }
 
 // NewDroneHandler returns a DroneHandler. now may be nil.
@@ -82,6 +84,15 @@ func (h *DroneHandler) WithMemory(issuer MemoryTokenIssuer, layout memory.Layout
 // ignored.
 func (h *DroneHandler) WithModelGateway(url string) *DroneHandler {
 	h.modelGatewayURL = url
+	return h
+}
+
+// WithToolBroker makes Bootstrap tell each Drone where its Tool Broker is.
+// The manifest lists no tools: a Drone asks for them with ListRunTools, which
+// it can repeat, while Bootstrap succeeds only once per attempt and must not
+// depend on a tool server being up.
+func (h *DroneHandler) WithToolBroker(url string) *DroneHandler {
+	h.toolBrokerURL = url
 	return h
 }
 
@@ -216,6 +227,7 @@ func (h *DroneHandler) Bootstrap(ctx context.Context, req *connect.Request[v1alp
 		Run:             &v1alpha1.Run{Metadata: toObjectMeta(r.Resource), Spec: r.Spec, Status: r.Status},
 		AgentVersion:    av,
 		ModelGatewayUrl: h.modelGatewayURL,
+		ToolBrokerUrl:   h.toolBrokerURL,
 	}
 	if h.memory != nil {
 		manifest.Memory = h.memory.layout.Config(r.Resource.UID)

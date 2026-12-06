@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -112,6 +113,7 @@ func runServe() error {
 			return err
 		}
 		options = append(options, api.WithDroneService(plan.droneService(resourceStore, logger)))
+		options = append(options, api.WithToolBroker(plan.toolBroker(resourceStore, resourceStore, resourceStore, logger)))
 		models, err := plan.modelGateway(verifier, resourceStore, resourceStore, logger)
 		if err != nil {
 			return err
@@ -173,6 +175,19 @@ func runServe() error {
 		logger.Info("no executor configured: Runs stay PENDING")
 	}
 
+	if plan != nil {
+		purgeCtx, stopPurge := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			purgeToolCalls(purgeCtx, resourceStore, plan.tools.retention, time.Hour, logger)
+		}()
+		defer func() {
+			stopPurge()
+			<-done
+		}()
+	}
+
 	select {
 	case err := <-errCh:
 		return err
@@ -206,4 +221,27 @@ func runMigrate(args []string) error {
 func fatalf(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, format+"\n", args...)
 	os.Exit(1)
+}
+
+// purgeToolCalls deletes call records older than retention, now and then,
+// until ctx ends. They hold tool arguments and results.
+func purgeToolCalls(ctx context.Context, calls store.ToolCallStore, retention, every time.Duration, logger *slog.Logger) {
+	tick := time.NewTicker(every)
+	defer tick.Stop()
+	for {
+		n, err := calls.PurgeToolCalls(ctx, time.Now().Add(-retention))
+		switch {
+		case ctx.Err() != nil:
+			return
+		case err != nil:
+			logger.Error("purge tool call records", "error", err)
+		case n > 0:
+			logger.Info("purged tool call records", "count", n, "older_than", retention.String())
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
 }

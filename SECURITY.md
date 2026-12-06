@@ -175,6 +175,29 @@ Keeper.
 - The budget assumes one Keeper replica.
 - The gateway shares the Keeper's API port, which has no TLS.
 
+### Tool Broker
+
+On `main`, a Keeper that runs Cells serves the Tool Broker (ADR-0007). A Run
+may call only the MCP tools its AgentVersion lists, and the Keeper contacts only
+servers inside a URL in `HIVED_TOOL_ENDPOINTS`. With that variable unset, no
+tool server is contacted.
+
+- **A call is sent at most once.** If the connection breaks after a call was
+  sent, the Broker reports an unknown outcome and does not send it again. The
+  tool may or may not have run.
+- **The Broker sends no credentials.** A tool server must accept the Keeper,
+  and should accept nothing else. Anyone who can reach the server can call its
+  tools as the Keeper does.
+- **Tool servers are not trusted.** Their descriptions and schemas are bounded
+  and reach the model, so a hostile server can still try to steer it. Allow only
+  servers whose tools you would let the agent use.
+- **Call records hold tool arguments and results** and are deleted after
+  `HIVED_TOOL_CALL_RETENTION` (30 days by default). Events carry no content.
+- Servers are reached over the URL you list, which may be plain http. The
+  check on the URL is made on the name, not on the address it resolves to.
+- The check for a call that is running is in memory, so it assumes one Keeper
+  replica.
+
 ### Cross-repository boundary
 
 This module's `scripts/check-import-boundary.sh` (run in CI) asserts it

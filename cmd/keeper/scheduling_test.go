@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vibed-project/hiveD/internal/config"
 	"github.com/vibed-project/hiveD/internal/identity"
@@ -222,5 +223,56 @@ func TestHostAccessIsOffByDefault(t *testing.T) {
 	}
 	if cfg.EngineAllowHostAccess || cfg.Executor != "" {
 		t.Fatalf("executor %q, host access %v: both must be off by default", cfg.Executor, cfg.EngineAllowHostAccess)
+	}
+}
+
+func TestPlanTools(t *testing.T) {
+	dir := t.TempDir()
+	keyFile := filepath.Join(dir, "key")
+	if err := identity.GenerateSigningKey().WriteFile(keyFile); err != nil {
+		t.Fatal(err)
+	}
+	base := config.Config{
+		HiveName: "h", SigningKeyFile: keyFile, Executor: "local-docker",
+		KeeperContainer: "keeper-1", CellKeeperURL: "http://keeper:8080/",
+	}
+	for _, tc := range []struct {
+		name      string
+		change    func(*config.Config)
+		allowed   []string
+		retention time.Duration
+		wantErr   string
+	}{
+		{name: "defaults allow no server", change: func(*config.Config) {}, retention: config.DefaultToolCallRetention},
+		{name: "one server", change: func(c *config.Config) { c.ToolEndpoints = []string{"http://tools:9000/mcp"} },
+			allowed: []string{"http://tools:9000/mcp"}, retention: config.DefaultToolCallRetention},
+		{name: "retention", change: func(c *config.Config) { c.ToolCallRetention = time.Hour }, retention: time.Hour},
+		{name: "bad endpoint", change: func(c *config.Config) { c.ToolEndpoints = []string{"tools:9000"} }, wantErr: "HIVED_TOOL_ENDPOINTS"},
+		{name: "credentials in an endpoint", change: func(c *config.Config) { c.ToolEndpoints = []string{"http://u:p@tools/mcp"} }, wantErr: "credentials"},
+		{name: "without an executor", change: func(c *config.Config) {
+			c.Executor, c.ToolEndpoints = "", []string{"http://tools:9000/mcp"}
+		}, wantErr: "HIVED_TOOL_* has no effect"},
+		{name: "retention without an executor", change: func(c *config.Config) { c.Executor, c.ToolCallRetention = "", time.Hour }, wantErr: "HIVED_TOOL_* has no effect"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := base
+			tc.change(&cfg)
+			plan, err := planScheduling(cfg)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("err = %v, want %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := plan.tools.endpoints.Entries(); !slices.Equal(got, tc.allowed) || (len(got) == 0) != (len(tc.allowed) == 0) {
+				t.Fatalf("allowed = %v, want %v", got, tc.allowed)
+			}
+			if plan.tools.retention != tc.retention {
+				t.Fatalf("retention = %v, want %v", plan.tools.retention, tc.retention)
+			}
+		})
 	}
 }

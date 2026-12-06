@@ -227,11 +227,14 @@ type RunManifest struct {
 	Run             *Run                   `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
 	AgentVersion    *AgentVersion          `protobuf:"bytes,2,opt,name=agent_version,json=agentVersion,proto3" json:"agent_version,omitempty"`
 	ModelGatewayUrl string                 `protobuf:"bytes,3,opt,name=model_gateway_url,json=modelGatewayUrl,proto3" json:"model_gateway_url,omitempty"`
-	ToolBrokerUrl   string                 `protobuf:"bytes,4,opt,name=tool_broker_url,json=toolBrokerUrl,proto3" json:"tool_broker_url,omitempty"`
-	Memory          *MemoryConfig          `protobuf:"bytes,5,opt,name=memory,proto3" json:"memory,omitempty"`
-	// Tools are the resolved, schema-bearing descriptors of every Tool the
-	// AgentVersion declares. The Drone presents these to the model; it
-	// never learns the Tool's endpoint.
+	// ToolBrokerUrl is the base URL of ToolBrokerService (ADR-0007). Empty when
+	// the Keeper serves no Tool Broker.
+	ToolBrokerUrl string        `protobuf:"bytes,4,opt,name=tool_broker_url,json=toolBrokerUrl,proto3" json:"tool_broker_url,omitempty"`
+	Memory        *MemoryConfig `protobuf:"bytes,5,opt,name=memory,proto3" json:"memory,omitempty"`
+	// Tools is empty in M1. A Drone gets the descriptors of the tools its
+	// AgentVersion allows from ToolBrokerService.ListRunTools, which it can
+	// repeat: Bootstrap succeeds once per attempt and must not depend on a tool
+	// server being up. The Drone never learns a Tool's endpoint.
 	Tools         []*ToolDescriptor `protobuf:"bytes,6,rep,name=tools,proto3" json:"tools,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

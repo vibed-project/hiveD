@@ -24,6 +24,13 @@ type Option func(*options)
 type options struct {
 	drone   *DroneHandler
 	gateway http.Handler
+	broker  v1alpha1connect.ToolBrokerServiceHandler
+}
+
+// WithToolBroker serves ToolBrokerService. Only a Cell's Run token may call
+// it (authz.go).
+func WithToolBroker(h v1alpha1connect.ToolBrokerServiceHandler) Option {
+	return func(o *options) { o.broker = h }
 }
 
 // WithModelGateway serves the Model Gateway. It authenticates and authorizes
@@ -68,6 +75,10 @@ func NewHandler(rs store.ResourceStore, es store.EventStore, verifier identity.V
 
 	if o.drone != nil {
 		mux.Handle(v1alpha1connect.NewDroneServiceHandler(o.drone, interceptor, connect.WithReadMaxBytes(maxDroneRequestBytes)))
+	}
+
+	if o.broker != nil {
+		mux.Handle(v1alpha1connect.NewToolBrokerServiceHandler(o.broker, interceptor, connect.WithReadMaxBytes(maxDroneRequestBytes)))
 	}
 
 	if o.gateway != nil {

@@ -135,6 +135,17 @@ must name a configured provider.
 
 See [Model Gateway](./architecture.md#model-gateway) for what it allows.
 
+To let Runs use MCP tools, name the servers the Keeper may contact. Without
+this no tool server is contacted.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HIVED_TOOL_ENDPOINTS` | none | Comma-separated URLs of MCP servers, such as `http://tools:9000/mcp`. A Tool whose endpoint is not inside one of them is never contacted. The Keeper sends no credentials, so the server must accept it, and only it. |
+| `HIVED_TOOL_CALL_TIMEOUT` | `60s` | How long one call may take. After it the outcome is unknown. |
+| `HIVED_TOOL_CALL_RETENTION` | `720h` | How long call records, which hold tool arguments and results, are kept. |
+
+See [Tool Broker](./architecture.md#tool-broker).
+
 To give Runs memory, set the first three of these together. Without them
 Drones get no mindD access.
 

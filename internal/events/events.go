@@ -16,6 +16,9 @@ const (
 	TypeCellLost        = "CellLost"
 	TypeRunTimedOut     = "RunTimedOut"
 	TypeRunCancelled    = "RunCancelled"
+	// TypeToolCalled is written by the Tool Broker, not by a Drone, so that a
+	// Cell cannot invent or hide tool calls in the log.
+	TypeToolCalled = "ToolCalled"
 )
 
 // Drone-emitted types. RunFinished is the only one accepted after a Run has
@@ -24,7 +27,6 @@ const (
 	TypeRunStarted      = "RunStarted"
 	TypeRunResumed      = "RunResumed"
 	TypeModelCalled     = "ModelCalled"
-	TypeToolCalled      = "ToolCalled"
 	TypeRunCheckpointed = "RunCheckpointed"
 	TypeRunFinished     = "RunFinished"
 )
@@ -58,6 +60,17 @@ func RunTimedOut(r Ref, attempt int32, step int64) store.Event {
 // RunCancelled records that spec.cancel was honoured.
 func RunCancelled(r Ref, attempt int32, step int64) store.Event {
 	return event(r, TypeRunCancelled, map[string]any{"attempt": attempt, "step": step})
+}
+
+// ToolCalled records that a Tool Broker call returned. outcome is completed
+// (the tool answered, perhaps with an error of its own), failed (the call was
+// not sent, or the server rejected it), unknown (it may have run) or denied.
+// Arguments and results are not in it (ADR-0005).
+func ToolCalled(r Ref, attempt int32, step int64, callID, tool, outcome string, isError, replayed bool, latencyMS int64) store.Event {
+	return event(r, TypeToolCalled, map[string]any{
+		"attempt": attempt, "step": step, "call_id": callID, "tool": tool, "outcome": outcome,
+		"is_error": isError, "replayed": replayed, "latency_ms": latencyMS,
+	})
 }
 
 func event(r Ref, kind string, payload map[string]any) store.Event {
