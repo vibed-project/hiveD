@@ -6,11 +6,11 @@ title: Quickstart
 # Quickstart
 
 This page takes you from nothing to a running Keeper with a Colony, an Agent
-and a Run. Everything here works against v0.1.0.
+and a Run. Everything here works against v0.2.0.
 
 Read the honest ending first: the Run you create at the end will sit in
-`RUN_PHASE_PENDING` and never execute, because v0.1.0 has no Scheduler and no
-Executor. See [Roadmap](./roadmap.md).
+`RUN_PHASE_PENDING` and never execute, because the compose stack configures
+no Executor and the Drone is not built yet. See [Roadmap](./roadmap.md).
 
 ## Prerequisites
 
@@ -45,7 +45,7 @@ make build       # produces bin/hived-keeper
 The Keeper ships as a container image:
 
 ```bash
-docker pull ghcr.io/vibed-project/hived-keeper:v0.1.0
+docker pull ghcr.io/vibed-project/hived-keeper:v0.2.0
 ```
 
 The image is multi-arch (linux amd64 and arm64).
@@ -94,14 +94,14 @@ The Keeper is configured entirely through environment variables.
 | `HIVED_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `HIVED_LOG_FORMAT` | `json` | `json` or `text` |
 | `HIVED_AUTO_MIGRATE` | `true` | Run schema migrations on startup |
-| `HIVED_SIGNING_KEY_FILE` | none | Secret signing key. Required unless insecure dev auth is on (unreleased, since v0.1.0) |
-| `HIVED_TRUSTED_KEYS_FILE` | none | More public keys to accept, one hex key per line, for rotation (unreleased) |
-| `HIVED_HIVE_NAME` | `default` | Written into every token and checked on verification (unreleased) |
-| `HIVED_INSECURE_DEV_AUTH` | `false` | Accept every request without a token. Local development only; the compose stack sets it (unreleased) |
+| `HIVED_SIGNING_KEY_FILE` | none | Secret signing key. Required unless insecure dev auth is on (since v0.2.0) |
+| `HIVED_TRUSTED_KEYS_FILE` | none | More public keys to accept, one hex key per line, for rotation (since v0.2.0) |
+| `HIVED_HIVE_NAME` | `default` | Written into every token and checked on verification (since v0.2.0) |
+| `HIVED_INSECURE_DEV_AUTH` | `false` | Accept every request without a token. Local development only; the compose stack sets it (since v0.2.0) |
 
 ### Running Cells
 
-Unreleased, on `main` since v0.1.0. By default the Keeper runs nothing. The
+New in v0.2.0. By default the Keeper runs nothing. The
 Drone is not built yet, so this is only useful to someone writing a program
 that speaks `DroneService`. The compose stack does not configure it.
 
@@ -161,9 +161,9 @@ mindD must run with `tenant_isolation: true`, or Colonies can read each
 other's memory. Even then, **Runs of one Colony can read and write each
 other's memory.** `deploy/compose/mind.yaml` is a working configuration.
 
-On `main`, `hived-keeper` also has `key` and `token` (see
-[Authentication](#authentication)). v0.1.0 has three subcommands: `serve`, `migrate <up|down|status>` and
-`version`.
+`hived-keeper` has five subcommands: `serve`, `migrate <up|down|status>`,
+`key`, `token` (see [Authentication](#authentication)) and `version`. `key`
+and `token` are new in v0.2.0.
 
 ## Apply a Colony
 
@@ -193,7 +193,7 @@ hived get colonies
 ```
 
 Colony is the only hive-scoped kind: it has no `metadata.colony` of its own.
-Quotas and policies are stored but not enforced in v0.1.0.
+Quotas and policies are stored but not enforced.
 
 ## Apply an Agent and an AgentVersion
 
@@ -238,7 +238,7 @@ hived apply -f agent.yaml
 so do `---` separators with trailing comments and the `...` end-of-document
 marker.
 
-The order matters on `main` (unreleased, since v0.1.0): the Keeper rejects
+The order matters since v0.2.0: the Keeper rejects
 an Agent whose Colony does not exist, and an AgentVersion or Run whose Agent
 does not exist, with `FailedPrecondition`. Apply the Colony first, and keep
 the Agent above its AgentVersion in a multi-document file. Names must be
@@ -267,9 +267,9 @@ Aliases work as you would expect: `co`, `colonies`, `ag`, `agents`, `av`,
 `agentversions`, `runs`, `tools`. The full list is in the
 [CLI reference](./cli.md#kind-aliases).
 
-Colony-scoped kinds need `--colony`. On `main` (unreleased, since v0.1.0),
-`hived get agents` without it fails with `InvalidArgument`. A v0.1.0 Keeper
-instead returns every Colony's resources, which is a known v0.1.0 limitation.
+Colony-scoped kinds need `--colony`. Since v0.2.0, `hived get agents`
+without it fails with `InvalidArgument`. A v0.1.0 Keeper instead returns every
+Colony's resources, which is a known v0.1.0 limitation.
 `hived get colonies` never needs it.
 
 ## Watch
@@ -308,8 +308,8 @@ acme    run-1  greeter  RUN_PHASE_PENDING
 ```
 
 It stays there. `RunService.Apply` always persists a new Run as `PENDING`
-with `attempt` 0. v0.1.0 has no Scheduler, and the compose stack on `main`
-configures no [executor](#running-cells).
+with `attempt` 0. The compose stack configures no
+[executor](#running-cells), so no Scheduler picks it up.
 
 `--name` and `--colony` are both required. `--input` must be a JSON object.
 
@@ -319,8 +319,8 @@ configures no [executor](#running-cells).
 hived --colony acme events run-1
 ```
 
-The event log is append-only and per Run. In v0.1.0 nothing emits into it. On
-`main` the Scheduler records its decisions there when an
+The event log is append-only and per Run. In v0.1.0 nothing emits into it. Since
+v0.2.0 the Scheduler records its decisions there when an
 [executor](#running-cells) is configured. The CLI has no command to write an
 Event. The vocabulary is fixed in ADR-0005.
 
@@ -343,11 +343,12 @@ hived --server https://keeper.example.internal --token "$HIVED_TOKEN" get coloni
 ```
 
 `--token` is sent as a bearer token on every request, including streams. A
-v0.1.0 Keeper accepts anything, including no token at all.
+v0.1.0 Keeper accepts anything, including no token at all. Since v0.2.0 the
+Keeper verifies it; see [Authentication](#authentication).
 
 ## Authentication
 
-Unreleased, since v0.1.0. The compose stack runs with
+New in v0.2.0. The compose stack runs with
 `HIVED_INSECURE_DEV_AUTH=true`, so the commands above need no token, and it
 publishes the Keeper on `127.0.0.1` only. To run a Keeper that verifies
 tokens, create a signing key once:
@@ -366,8 +367,7 @@ hived --token "$HIVED_TOKEN" --colony acme get agents
 ```
 
 `--all-colonies` issues a hive-wide token, which is needed to create a new
-Colony. `--ttl` changes the lifetime, up to `168h` (7 days; on `main`,
-unreleased since v0.1.0), and `--hive` must match the Keeper's
+Colony. `--ttl` changes the lifetime, up to `168h` (7 days), and `--hive` must match the Keeper's
 `HIVED_HIVE_NAME`. Whoever can read the key can issue any token. There is no
 per-token revocation: to cut access early, replace the signing key and restart.
 To rotate without cutting access, also list the old public key in

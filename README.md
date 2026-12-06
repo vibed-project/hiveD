@@ -1,13 +1,13 @@
 # hiveD
 
-**Status: pre-alpha. v0.1.0 released, M1 in progress.** hiveD is a
+**Status: pre-alpha. v0.2.0 released, M1 in progress.** hiveD is a
 standalone, open-source control plane that defines, schedules, governs, and
 observes AI agents, running them inside isolated sandboxes (vibeD by default)
 and giving them durable memory (mindD by default).
 
-The resource API and the `hived` CLI work. On `main`, a Keeper with an
-executor configured also schedules Runs into Cells, can give them access to
-mindD, and can serve them models. The Drone, the program
+The resource API and the `hived` CLI work. A Keeper with an executor
+configured also schedules Runs into Cells, can give them access to mindD,
+and can serve them models and MCP tools. The Drone, the program
 that does an agent's work inside a Cell, is not built yet, so no agent runs
 end to end.
 
@@ -33,23 +33,28 @@ See [docs/PROJECT.md](docs/PROJECT.md) for the full design brief and
 | Keeper | The hiveD control plane process itself (API server + controllers). Binary `hived-keeper`. |
 | Drone | The runtime binary injected into every Cell that executes the agent loop and talks to the Keeper. Binary `hived-drone`. Not built yet — see M1. |
 
-## What's in v0.1.0
+## What's in v0.2.0
 
-v0.1.0 ships the M0 foundations: repo scaffold, ADRs, the resource proto
-(Colony/Agent/AgentVersion/Run/Event), a Postgres-backed resource store, the
-Keeper's `apply/get/list/watch` API, a `hived` CLI skeleton, and a
-docker-compose dev loop. It also carries the first M1 contracts: the `Tool`
-resource and the Drone and Tool Broker proto services, with no
-implementation behind them. v0.1.0 has no Scheduler: a `Run` you apply to it
-stays `PENDING`; nothing executes it.
+v0.2.0 is the second tagged release and carries the first M1 work packages
+on top of the v0.1.0 foundations (resource proto and API, Postgres-backed
+store, `hived` CLI, docker-compose dev loop):
 
-Unreleased on `main` since v0.1.0: Colony scoping is enforced (colony-scoped
-commands need `--colony`), writes check that the referenced Colony, Agent or
-Run exists, and names must be DNS-1123 subdomains. The Keeper also verifies
-PASETO tokens now and does not start without a signing key, unless
-`HIVED_INSECURE_DEV_AUTH=true` is set, as the compose dev stack does (see the
-[Quickstart](website/docs/quickstart.md#authentication)). See
-[CHANGELOG.md](CHANGELOG.md). See
+- **Authentication and authorization.** The Keeper verifies PASETO tokens
+  (ADR-0002), is default deny, and does not start without a signing key
+  unless `HIVED_INSECURE_DEV_AUTH=true` is set, as the compose dev stack does
+  (see the [Quickstart](website/docs/quickstart.md#authentication)). Operator
+  tokens last at most 7 days, and request bodies are size-limited.
+- **Colony scoping.** Colony-scoped commands need `--colony`, writes check
+  that the referenced Colony, Agent or Run exists, and names must be DNS-1123
+  subdomains.
+- **Scheduler and `local-docker` Executor.** With `HIVED_EXECUTOR=local-docker`
+  the Keeper runs each Run as a hardened container (a Cell), retries lost
+  Cells, and enforces cancel and `limits.timeout`.
+- **Model Gateway, Tool Broker and mindD access** for Drones (ADR-0006,
+  ADR-0007, ADR-0004).
+
+The Drone is not built yet, so no agent runs end to end. Upgrading from
+v0.1.0 needs configuration changes: see [CHANGELOG.md](CHANGELOG.md). See
 [CLAUDE.md](CLAUDE.md) for the full scope/out-of-scope list and
 [docs/PROJECT.md](docs/PROJECT.md) for the design brief behind it.
 
@@ -78,8 +83,8 @@ PASETO tokens now and does not start without a signing key, unless
 The Keeper never executes agent logic. The Drone never makes policy
 decisions. Only the Keeper (control plane) and its Postgres-backed
 resource API exist in M0 — the Cell, Drone, Executors, and Model Gateway
-are M1+. On `main`, the Keeper can run Cells with `local-docker` and serve
-them the Model Gateway; the Drone is not built yet.
+are M1+. Since v0.2.0 the Keeper can run Cells with `local-docker` and serve
+them the Model Gateway and Tool Broker; the Drone is not built yet.
 
 ## Repository layout
 
@@ -108,7 +113,7 @@ go install github.com/vibed-project/hiveD/cmd/hived@latest
 The Keeper also ships as a container image:
 
 ```bash
-docker pull ghcr.io/vibed-project/hived-keeper:v0.1.0
+docker pull ghcr.io/vibed-project/hived-keeper:v0.2.0
 ```
 
 ## Quickstart

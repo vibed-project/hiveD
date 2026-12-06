@@ -3,10 +3,9 @@
 hiveD is a control plane for running AI agents with an explicit identity,
 policy, and audit model, see [docs/PROJECT.md](docs/PROJECT.md) sections 1 to 3.
 This document covers how to report a vulnerability and the security model
-the project is being built around. **hiveD is pre-alpha**: v0.1.0 is tagged
-and M1 is in progress, but most of the security-relevant machinery described
-below (real token issuance, policy enforcement, executor egress control) is
-not implemented yet. See [docs/adr/](docs/adr/) for what is drafted versus
+the project is being built around. **hiveD is pre-alpha**: v0.2.0 is the latest
+tag and M1 is in progress. Token issuance and verification are implemented;
+policy enforcement and vibeD executor egress control are not yet. See [docs/adr/](docs/adr/) for what is drafted versus
 built, and treat this document as a statement of intent as much as current
 behavior.
 
@@ -42,25 +41,25 @@ the next tagged release; there are no backports to earlier tags.
 | Version | Supported |
 |---------|-----------|
 | `main` | ✅ |
-| `v0.1.x` (latest tag) | ✅ |
+| `v0.2.x` (latest tag) | ✅ |
 | Older tags | ❌ |
 
-### Known gap in v0.1.0 (fixed on `main`)
+### Known gap in v0.1.0 (fixed in v0.2.0)
 
 In v0.1.0, `List` was not tenant-scoped when `options.colony` was empty: it
 returned every Colony's resources, and `Principal.Colony` was not read
-anywhere. On `main` every colony-scoped RPC resolves its colony from the
-caller's Principal (see CHANGELOG, Unreleased). A colony-bound principal
+anywhere. Since v0.2.0 every colony-scoped RPC resolves its colony from the
+caller's Principal (see CHANGELOG, 0.2.0). A colony-bound principal
 cannot read or write another Colony, and no request can list across
 colonies. v0.1.0 also has no authentication at all: do not expose a v0.1.0
-Keeper to untrusted callers. `main` verifies tokens, described below.
+Keeper to untrusted callers. v0.2.0 verifies tokens, described below.
 
 ## Security Model
 
 ### Identity and capability tokens
 
-The Keeper is the sole issuer of PASETO v4.public tokens (ADR-0002). On
-`main`, every RPC needs an explicit authorization rule, operator tokens are
+The Keeper is the sole issuer of PASETO v4.public tokens (ADR-0002). Since
+v0.2.0, every RPC needs an explicit authorization rule, operator tokens are
 confined to one Colony unless issued for all, and Cell tokens are confined to
 their own Run and attempt. The Keeper does not start without a signing key
 unless `HIVED_INSECURE_DEV_AUTH=true`, which accepts every request and is for
@@ -84,7 +83,7 @@ Limits of the current implementation:
 
 ### Running Cells
 
-On `main` the Keeper runs Cells only when `HIVED_EXECUTOR` is set. It is unset
+Since v0.2.0 the Keeper runs Cells only when `HIVED_EXECUTOR` is set. It is unset
 by default.
 
 - It refuses to start with an executor and insecure dev auth together: code in
@@ -111,7 +110,7 @@ ADR-0001. **The Drone does not exist yet in M0.**
 Cell isolation and egress control are the responsibility of the pluggable
 Executor (vibeD, local-docker, ...), never the Drone — see ADR-0003 for the
 vibeD executor contract (drafted, not yet implemented). No Executor is part
-of v0.1.0. On `main` the Keeper can use the `local-docker` Executor.
+of v0.1.0. Since v0.2.0 the Keeper can use the `local-docker` Executor.
 
 `local-docker` is for development and CI:
 
@@ -136,7 +135,7 @@ of v0.1.0. On `main` the Keeper can use the `local-docker` Executor.
 
 ### Memory scoping
 
-hiveD delegates durable memory to mindD (ADR-0004). On `main`, a Keeper with
+hiveD delegates durable memory to mindD (ADR-0004). Since v0.2.0, a Keeper with
 mindD configured gives each Drone a token for two namespaces, limited to
 reading and writing keys and to appending to and reading event history. It is
 signed with a key separate from the Keeper's own and lasts at most one hour
@@ -156,7 +155,7 @@ unless refreshed.
 
 ### Model Gateway
 
-On `main`, a Keeper with a model provider configured serves the OpenAI-compatible
+Since v0.2.0, a Keeper with a model provider configured serves the OpenAI-compatible
 Model Gateway (ADR-0006). It accepts only a running attempt's Run token, allows
 only the AgentVersion's model, and rebuilds each request from an allowed list of
 fields, so a Cell cannot choose a fallback model, use tools hosted by the
@@ -177,7 +176,7 @@ Keeper.
 
 ### Tool Broker
 
-On `main`, a Keeper that runs Cells serves the Tool Broker (ADR-0007). A Run
+Since v0.2.0, a Keeper that runs Cells serves the Tool Broker (ADR-0007). A Run
 may call only the MCP tools its AgentVersion lists, and the Keeper contacts only
 servers inside a URL in `HIVED_TOOL_ENDPOINTS`. With that variable unset, no
 tool server is contacted.

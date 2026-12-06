@@ -9,6 +9,38 @@ between minor versions.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
+Second tagged release, part of M1 (first colony). The Keeper now
+authenticates and authorizes every request, enforces Colony scoping, and can
+schedule Runs as Cells with the `local-docker` Executor. It also serves the
+Model Gateway, the Tool Broker and mindD access for Drones, but the Drone
+itself is not built yet, so no agent runs end to end.
+
+### Upgrading from 0.1.0
+
+- **The Keeper no longer starts open.** `serve` fails unless
+  `HIVED_SIGNING_KEY_FILE` is set (create a key with `hived-keeper key
+  generate`), or `HIVED_INSECURE_DEV_AUTH=true` is set for local development.
+  Clients need an operator token from `hived-keeper token issue`, passed with
+  `hived --token`.
+- Operator tokens last at most 7 days (`--ttl` up to `168h`). Re-issue them
+  before they expire.
+- This release adds the `run_usage` and `tool_calls` database migrations.
+  They run on startup with `HIVED_AUTO_MIGRATE` (the default); otherwise run
+  `hived-keeper migrate up`.
+- Requests are limited to 4 MiB (Drone requests to 1 MiB).
+- Colony-scoped reads need a colony: `hived get` and `hived watch` of a
+  colony-scoped kind need `--colony`, and an empty colony is
+  `InvalidArgument` instead of "all colonies".
+- Writes now require the referenced Colony and Agent to exist, and names must
+  be DNS-1123 subdomains. Existing resources with other names can be read but
+  not re-applied until renamed.
+- Manifests that set `limits.maxCost` are refused. Remove it.
+- A Run's spec is frozen once created, except `spec.cancel`, which cannot be
+  cleared once set. Create a new Run instead of editing one.
+- The compose dev stack publishes the Keeper's ports on `127.0.0.1` only.
+
 ### Added
 
 - A Scheduler and `DroneService`. With `HIVED_EXECUTOR=local-docker` the
@@ -52,8 +84,8 @@ between minor versions.
 
 - **Operator tokens last at most 7 days.** `hived-keeper token issue` refuses
   a longer `--ttl`, and the Keeper rejects operator tokens issued for longer.
-  **This is a breaking change** if you issued one from an earlier build of
-  `main`: issue a new one.
+  **This is a breaking change** if you issued a longer-lived one from an
+  earlier build: issue a new one.
 - Every API request is now limited to 4 MiB, and Drone requests to 1 MiB.
   Before, a request was read in full whatever its size, even without a valid
   token.
@@ -323,5 +355,6 @@ real PASETO token issuance, real mindD memory integration, the Python SDK,
 the Helm chart, and OpenAPI publication. See `CLAUDE.md` for the full
 scope and out-of-scope breakdown of the current milestone.
 
-[Unreleased]: https://github.com/vibed-project/hiveD/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/vibed-project/hiveD/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/vibed-project/hiveD/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/vibed-project/hiveD/releases/tag/v0.1.0

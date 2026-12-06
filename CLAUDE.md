@@ -27,7 +27,8 @@ use these words exactly, in code, docs, and UI, not synonyms:
 
 ## Current milestone: M1 (first colony)
 
-M0 (foundations) is complete and on `main`. M1 makes a Run actually
+M0 (foundations) shipped in v0.1.0, and v0.2.0 carries the first M1 work
+packages. M1 makes a Run actually
 execute, one work package at a time; each lands as its own PR and leaves
 `main` green and demoable.
 
