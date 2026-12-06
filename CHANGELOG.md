@@ -9,6 +9,13 @@ between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- Releases are signed with Sigstore cosign (keyless): the Keeper image (the
+  multi-arch index and every platform image, by digest; images from `main`
+  too) and `checksums.txt`, which covers every archive, with a
+  `checksums.txt.sigstore.json` bundle. See SECURITY.md, "Verifying releases".
+
 ## [0.2.0] - 2026-12-06
 
 Second tagged release, part of M1 (first colony). The Keeper now
