@@ -72,7 +72,7 @@ jobs:
       # Keep these versions in sync with go.mod's google.golang.org/protobuf
       # and connectrpc.com/connect requirements (see scripts/buf-in-podman.sh).
       - run: go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
-      - run: go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.20.0
+      - run: go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.21.1
       - run: buf lint
       - run: buf format --diff --exit-code
       - run: buf generate
