@@ -267,9 +267,10 @@ references Tools by name in `spec.tools`.
 
 The design point: the Tool Broker resolves those references and is the only
 component that ever contacts `spec.endpoint`. The Drone never sees a Tool's
-endpoint or credentials. On `main` the Broker serves `TOOL_TYPE_MCP` Tools
-(unreleased since v0.1.0). `TOOL_TYPE_BUILTIN` and `TOOL_TYPE_AGENT` Tools are
-stored, and not served yet.
+endpoint or credentials. On `main` the Broker serves `TOOL_TYPE_MCP` Tools,
+the built-ins `spawn_run` and `wait_run` (`TOOL_TYPE_BUILTIN`) and
+`TOOL_TYPE_AGENT` Tools (all unreleased since v0.1.0). A Run that has a
+`parentRunRef` is offered none of the last two kinds.
 
 `spec`:
 

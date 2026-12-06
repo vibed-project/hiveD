@@ -132,7 +132,12 @@ func newKeeper(t *testing.T, tools *sdkServer, ms Backing) *keeper {
 		}
 	}
 	apply("Tool", "calc", fmt.Sprintf(`{"type":"TOOL_TYPE_MCP","endpoint":%q}`, endpoint), "")
-	apply("AgentVersion", "av", `{"agent":"bot","tools":[{"name":"calc","config":{"tools":"add"}}]}`, "")
+	apply("Tool", "spawn", `{"type":"TOOL_TYPE_BUILTIN","builtin":"spawn_run"}`, "")
+	apply("Tool", "wait", `{"type":"TOOL_TYPE_BUILTIN","builtin":"wait_run"}`, "")
+	apply("Tool", "helper", `{"type":"TOOL_TYPE_AGENT","agentRef":"helper"}`, "")
+	apply("Agent", "helper", `{}`, "")
+	apply("AgentVersion", "av", `{"agent":"bot","tools":[{"name":"calc","config":{"tools":"add"}},
+		{"name":"spawn"},{"name":"wait"},{"name":"helper"}]}`, "")
 	apply("Run", "r1", `{"agentRef":"bot"}`, `{"phase":"RUN_PHASE_RUNNING","attempt":1,"bootstrappedAttempt":1,"agentVersionRef":"av"}`)
 	return &keeper{url: srv.URL, store: ms, token: token, client: v1alpha1connect.NewToolBrokerServiceClient(srv.Client(), srv.URL)}
 }
@@ -162,9 +167,15 @@ func againstARealMCPServer(t *testing.T, ms Backing) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(listed.Msg.Tools) != 1 || listed.Msg.Tools[0].Name != "calc__add" ||
-		listed.Msg.Tools[0].Description != "Adds two numbers." || listed.Msg.Tools[0].InputSchema.AsMap()["type"] != "object" {
-		t.Fatalf("tools = %v (the server also has \"secret\", which is not allowed)", listed.Msg.Tools)
+	var names []string
+	for _, d := range listed.Msg.Tools {
+		names = append(names, d.Name)
+		if d.Name == "calc__add" && (d.Description != "Adds two numbers." || d.InputSchema.AsMap()["type"] != "object") {
+			t.Fatalf("calc__add = %v", d)
+		}
+	}
+	if strings.Join(names, ",") != "calc__add,spawn,wait,helper" {
+		t.Fatalf("tools = %v (the server also has \"secret\", which is not allowed)", names)
 	}
 
 	res, err := k.call(t, 1, "call_1", "calc__add", map[string]any{"a": 2, "b": 3})
@@ -229,10 +240,62 @@ func aBrokenStreamAfterTheWorkIsDoneSendsOnce(t *testing.T, ms Backing) {
 	}
 }
 
+// A Run starts a child, waits for it, and cannot see or wait on anything else.
+// The child is read back from the store, so this runs the label query and the
+// create-if-absent write on whatever the storage is.
+func aRunStartsAndWaitsForAChild(t *testing.T, ms Backing) {
+	tools := newSDKServer(t)
+	k := newKeeper(t, tools, ms)
+
+	started, err := k.call(t, 1, "call_1", "spawn", map[string]any{"agent": "helper", "input": map[string]any{"goal": "x"}})
+	if err != nil || started.IsError {
+		t.Fatalf("%+v, %v", started, err)
+	}
+	child, _ := started.Content.AsMap()["run"].(string)
+	again, err := k.call(t, 1, "call_1", "spawn", map[string]any{"agent": "helper", "input": map[string]any{"goal": "x"}})
+	if err != nil || !again.Replayed || again.Content.AsMap()["run"] != child {
+		t.Fatalf("%+v, %v", again, err)
+	}
+	listed, err := ms.List(context.Background(), "Run", store.ListOptions{
+		Colony: "acme", LabelSelector: map[string]string{"hived.io/parent-run": "r1"},
+	})
+	if err != nil || len(listed.Items) != 1 || listed.Items[0].Name != child {
+		t.Fatalf("children = %v, %v, want only %q", listed.Items, err, child)
+	}
+
+	// Nothing has finished the child yet.
+	w, err := k.call(t, 2, "wait_1", "wait", map[string]any{"run": child, "timeout_seconds": 0})
+	if err != nil || w.IsError || w.Content.AsMap()["done"] != false {
+		t.Fatalf("%+v, %v", w, err)
+	}
+	r, err := ms.Get(context.Background(), "Run", "acme", child)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Status = []byte(`{"phase":"RUN_PHASE_SUCCEEDED","result":{"answer":42}}`)
+	if _, err := ms.ApplyStatus(context.Background(), r, r.ResourceVersion); err != nil {
+		t.Fatal(err)
+	}
+	w, err = k.call(t, 3, "wait_2", "wait", map[string]any{"run": child})
+	if err != nil || w.Content.AsMap()["done"] != true || w.Content.AsMap()["result"].(map[string]any)["answer"] != float64(42) {
+		t.Fatalf("%+v, %v", w, err)
+	}
+
+	// The parent itself is not its own child.
+	self, err := k.call(t, 4, "wait_3", "wait", map[string]any{"run": "r1"})
+	if err != nil || !self.IsError || self.Content.AsMap()["error"] != "not_your_child" {
+		t.Fatalf("%+v, %v", self, err)
+	}
+	if n := tools.executed.Load(); n != 0 {
+		t.Fatalf("a tool server ran %d calls for local tools", n)
+	}
+}
+
 // RunEndToEnd runs the end-to-end checks. newBacking returns empty storage for
 // each one.
 func RunEndToEnd(t *testing.T, newBacking func(t *testing.T) Backing) {
 	t.Run("a real MCP server", func(t *testing.T) { againstARealMCPServer(t, newBacking(t)) })
+	t.Run("a Run starts and waits for a child", func(t *testing.T) { aRunStartsAndWaitsForAChild(t, newBacking(t)) })
 	t.Run("a broken stream after the work is done", func(t *testing.T) {
 		aBrokenStreamAfterTheWorkIsDoneSendsOnce(t, newBacking(t))
 	})

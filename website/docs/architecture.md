@@ -211,8 +211,16 @@ not sent again. A server that answers with a tool error is a normal answer.
 | `FailedPrecondition` | Not the Run's current attempt, the Run is cancelled, or the server is not allowed. |
 
 Records hold tool arguments and results and are deleted after
-`HIVED_TOOL_CALL_RETENTION`. `spawn_run`, `wait_run` and `AGENT` Tools are not
-served yet.
+`HIVED_TOOL_CALL_RETENTION`.
+
+**Child Runs.** The Keeper serves `spawn_run`, `wait_run` and `AGENT` Tools
+itself. An `AGENT` Tool starts a child Run of its Agent; `spawn_run` does the
+same for any Agent an `AGENT` Tool of the AgentVersion names. A child is named
+from (Run, step, call id), so repeating the call never starts a second one. A
+Run may start 8 children, and a child may start none. `wait_run` returns the
+child's phase and, when it has ended, its result; it answers within 20 seconds
+and is repeated until `done` is true. A Run may wait only on its own children.
+A child is not stopped when its parent is.
 
 ## How the store works
 

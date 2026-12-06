@@ -90,7 +90,7 @@ and does not exist in v0.1.0.
 |---|---|
 | Scheduler and `local-docker` | Built on `main`, not in v0.1.0. Not yet part of them: policy evaluation and a compose setup that runs Cells. |
 | `hived-drone` binary | The per-Cell runtime: the default agent loop, checkpoint and resume, and the Drone side of `DroneService`. |
-| Tool Broker implementation | The proto contract exists; the broker, one MCP server and the built-in `spawn_run` do not. |
+| Tool Broker implementation | On `main`: one MCP server, `spawn_run`, `wait_run` and `AGENT` Tools. Not built: credentials for tool servers, risk classes, stopping children with their parent. |
 | Using memory | The client, tokens and compose service are on `main`. Nothing uses them until the Drone exists. |
 | `hived logs --follow` | The flag parses; the command fails. |
 | `examples/hello-agent` | No examples directory exists. |

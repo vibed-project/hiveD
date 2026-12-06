@@ -39,6 +39,13 @@ const (
 	DefaultListTimeout = 15 * time.Second
 	// DefaultMaxResultBytes bounds a tool's answer as it is returned and stored.
 	DefaultMaxResultBytes = 256 << 10
+	// DefaultMaxChildren is how many child Runs one Run may start in all.
+	DefaultMaxChildren = 8
+	// DefaultWaitMax bounds one wait_run call. The Cell asks again while it
+	// heartbeats, so a long wait is several calls.
+	DefaultWaitMax = 20 * time.Second
+	// DefaultWaitPoll is how often wait_run looks at the child.
+	DefaultWaitPoll = 500 * time.Millisecond
 
 	maxCallIDLen      = 128
 	maxToolNameLen    = 128
@@ -71,6 +78,11 @@ type Config struct {
 	CallTimeout    time.Duration
 	ListTimeout    time.Duration
 	MaxResultBytes int
+	// MaxChildren, WaitMax and WaitPoll tune spawn_run and wait_run and
+	// default to the constants above when zero.
+	MaxChildren int
+	WaitMax     time.Duration
+	WaitPoll    time.Duration
 	// Now may be nil.
 	Now func() time.Time
 }
@@ -86,6 +98,11 @@ type Broker struct {
 
 	mu       sync.Mutex
 	inFlight map[callKey]bool
+
+	// spawnMu makes "count the children, then create one" a single step, so
+	// that concurrent spawns cannot pass the cap. It assumes one Keeper
+	// replica, as the in-flight claims do.
+	spawnMu sync.Mutex
 }
 
 type callKey struct {
@@ -104,6 +121,15 @@ func New(cfg Config, resources store.ResourceStore, calls store.ToolCallStore, e
 	}
 	if cfg.MaxResultBytes <= 0 {
 		cfg.MaxResultBytes = DefaultMaxResultBytes
+	}
+	if cfg.MaxChildren <= 0 {
+		cfg.MaxChildren = DefaultMaxChildren
+	}
+	if cfg.WaitMax <= 0 {
+		cfg.WaitMax = DefaultWaitMax
+	}
+	if cfg.WaitPoll <= 0 {
+		cfg.WaitPoll = DefaultWaitPoll
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
@@ -157,20 +183,48 @@ func (b *Broker) activeRun(ctx context.Context, p identity.Principal) (*runs.Run
 	return r, nil
 }
 
+// grantKind says what serves a tool.
+type grantKind int
+
+const (
+	// grantMCP is a tool of an MCP server.
+	grantMCP grantKind = iota
+	// grantSpawn is the built-in spawn_run.
+	grantSpawn
+	// grantWait is the built-in wait_run.
+	grantWait
+	// grantAgent is an AGENT Tool: calling it starts a child Run of its Agent.
+	grantAgent
+)
+
+// local reports whether the Keeper serves the tool itself, without contacting
+// a tool server.
+func (k grantKind) local() bool { return k != grantMCP }
+
 // granted is one tool a Run may call.
 type granted struct {
 	// name is what the model calls it.
 	name string
+	kind grantKind
 	// tool is the registered Tool, and remote the tool's name on its server.
 	tool   *v1alpha1.Tool
 	remote string
+	// agent is the Agent an AGENT Tool starts.
+	agent string
 }
+
+// Names of the built-in tools, as spec.builtin of a BUILTIN Tool.
+const (
+	BuiltinSpawnRun = "spawn_run"
+	BuiltinWaitRun  = "wait_run"
+)
 
 var modelName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 // grants resolves the tools the Run's AgentVersion declares. The model-facing
-// name of an MCP tool is <tool>__<remote name>. Only MCP Tools are served so
-// far: the others are left out, and a call to them is denied.
+// name of an MCP tool is <tool>__<remote name>; a built-in or AGENT Tool is
+// called by the name of its Tool. A Run that is itself a child gets no tool
+// that starts or waits for Runs, which keeps the tree one level deep.
 func (b *Broker) grants(ctx context.Context, r *runs.Run) ([]granted, error) {
 	res, err := b.resources.Get(ctx, "AgentVersion", r.Resource.Colony, r.Status.AgentVersionRef)
 	if err != nil {
@@ -198,6 +252,11 @@ func (b *Broker) grants(ctx context.Context, r *runs.Run) ([]granted, error) {
 		}
 		tool.Metadata = &v1alpha1.ObjectMeta{Name: tr.Name, Colony: tr.Colony}
 		if tool.Spec.GetType() != v1alpha1.ToolType_TOOL_TYPE_MCP {
+			g, ok := b.localGrant(r, ref.GetName(), tool)
+			if ok && !seen[g.name] {
+				seen[g.name] = true
+				out = append(out, g)
+			}
 			continue
 		}
 		for _, remote := range strings.Split(ref.GetConfig()[ConfigTools], ",") {
@@ -214,10 +273,10 @@ func (b *Broker) grants(ctx context.Context, r *runs.Run) ([]granted, error) {
 				continue
 			}
 			seen[name] = true
-			out = append(out, granted{name: name, tool: tool, remote: remote})
+			out = append(out, granted{name: name, kind: grantMCP, tool: tool, remote: remote})
 		}
 	}
-	return out, nil
+	return dropUselessSpawn(out), nil
 }
 
 func (b *Broker) ListRunTools(ctx context.Context, req *connect.Request[v1alpha1.ListRunToolsRequest]) (*connect.Response[v1alpha1.ListRunToolsResponse], error) {
@@ -239,6 +298,10 @@ func (b *Broker) ListRunTools(ctx context.Context, req *connect.Request[v1alpha1
 	listed := map[string]map[string]ServerTool{}
 	var out []*v1alpha1.ToolDescriptor
 	for _, g := range gs {
+		if g.kind.local() {
+			out = append(out, localDescriptor(g, gs))
+			continue
+		}
 		endpoint := g.tool.GetSpec().GetEndpoint()
 		if !b.cfg.Endpoints.Allows(endpoint) {
 			return nil, connect.NewError(connect.CodeFailedPrecondition,
@@ -390,7 +453,12 @@ func (b *Broker) CallTool(ctx context.Context, req *connect.Request[v1alpha1.Cal
 		return nil, denied(fmt.Sprintf("this AgentVersion does not declare the tool %q", m.GetName()))
 	}
 	endpoint := g.tool.GetSpec().GetEndpoint()
-	if !b.cfg.Endpoints.Allows(endpoint) {
+	if g.kind.local() {
+		if msg := checkLocal(g, gs, args); msg != "" {
+			emit(outcomeDenied, true, false)
+			return nil, denied(msg)
+		}
+	} else if !b.cfg.Endpoints.Allows(endpoint) {
 		emit(outcomeDenied, true, false)
 		return nil, connect.NewError(connect.CodeFailedPrecondition,
 			fmt.Errorf("broker: the endpoint of Tool %q is not allowed on this Keeper", g.tool.GetMetadata().GetName()))
@@ -418,17 +486,43 @@ func (b *Broker) CallTool(ctx context.Context, req *connect.Request[v1alpha1.Cal
 		b.log.Error("tool broker: record call", "colony", p.Colony, "run", p.Run, "error", err)
 		return nil, connect.NewError(connect.CodeInternal, errors.New("broker: the call could not be recorded, so it was not sent"))
 	}
-	if !created {
+	// A call the Keeper serves itself can be run again after a stop between
+	// "started" and its answer, because it is idempotent: it names the child
+	// Run from the call, and waiting only reads. A tool server's call cannot.
+	rerun := g.kind.local() && !created && rec.State == store.ToolCallStarted && rec.Fingerprint == fp
+	if !created && !rerun {
 		return b.replay(ctx, rec, fp, emit)
 	}
 
-	// The call outlives the request: if the Cell goes away, the answer is
-	// still recorded, and a repeat finds it.
-	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), b.cfg.CallTimeout)
-	defer cancel()
-	res, callErr := b.servers.CallTool(cctx, endpoint, g.remote, args)
-
-	state, content, isError, outcome := b.settle(res, callErr)
+	var (
+		state   store.ToolCallState
+		content map[string]any
+		isError bool
+		outcome string
+	)
+	if g.kind.local() {
+		var lerr error
+		content, isError, lerr = b.runLocal(ctx, r, g, gs, m, args)
+		if lerr != nil {
+			// Nothing was recorded as answered, so a repeat runs it again.
+			if ctx.Err() != nil {
+				return nil, connect.NewError(connect.CodeCanceled, errors.New("broker: the request ended"))
+			}
+			b.log.Error("tool broker: local tool", "colony", p.Colony, "run", p.Run, "tool", m.GetName(), "error", lerr)
+			return nil, connect.NewError(connect.CodeInternal, errors.New("broker: internal error"))
+		}
+		state, outcome = store.ToolCallCompleted, outcomeCompleted
+		if isError {
+			outcome = outcomeFailed
+		}
+	} else {
+		// The call outlives the request: if the Cell goes away, the answer is
+		// still recorded, and a repeat finds it.
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), b.cfg.CallTimeout)
+		defer cancel()
+		res, callErr := b.servers.CallTool(cctx, endpoint, g.remote, args)
+		state, content, isError, outcome = b.settle(res, callErr)
+	}
 	raw, err := json.Marshal(content)
 	if err == nil && len(raw) > b.cfg.MaxResultBytes {
 		// The tool ran. Its answer is not kept, and the model is told so.
