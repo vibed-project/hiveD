@@ -113,10 +113,12 @@ func newHarness(t *testing.T, mutate ...func(*broker.Config)) *harness {
 
 	h.apply("Tool", "files", fmt.Sprintf(`{"type":"TOOL_TYPE_MCP","endpoint":%q}`, endpoint), "")
 	h.apply("Tool", "spawn", `{"type":"TOOL_TYPE_BUILTIN","builtin":"spawn_run"}`, "")
-	h.apply("Tool", "helper", `{"type":"TOOL_TYPE_AGENT","agentRef":"helper"}`, "")
+	h.apply("Tool", "wait", `{"type":"TOOL_TYPE_BUILTIN","builtin":"wait_run"}`, "")
+	h.apply("Tool", "helper", `{"type":"TOOL_TYPE_AGENT","agentRef":"helper","description":"Does a chore."}`, "")
+	h.apply("Agent", "helper", `{}`, "")
 	h.apply("AgentVersion", "av", `{"agent":"bot","tools":[
 		{"name":"files","config":{"tools":"read, write"}},
-		{"name":"spawn"},{"name":"helper"},{"name":"missing"}]}`, "")
+		{"name":"spawn"},{"name":"wait"},{"name":"helper"},{"name":"missing"}]}`, "")
 	h.run = h.apply("Run", "r1", `{"agentRef":"bot"}`,
 		`{"phase":"RUN_PHASE_RUNNING","attempt":1,"bootstrappedAttempt":1,"agentVersionRef":"av"}`)
 	return h
@@ -214,10 +216,10 @@ func TestListRunToolsOffersOnlyWhatTheAgentVersionAllows(t *testing.T) {
 			t.Errorf("%s: description %q schema %v", d.Name, d.Description, d.InputSchema)
 		}
 	}
-	// "delete" exists on the server but is not allowed; spawn, helper and the
-	// missing Tool are not served yet.
-	if strings.Join(names, ",") != "files__read,files__write" {
-		t.Fatalf("tools = %v, want files__read and files__write", names)
+	// "delete" exists on the server but is not allowed, and the declared Tool
+	// that does not exist is left out.
+	if strings.Join(names, ",") != "files__read,files__write,spawn,wait,helper" {
+		t.Fatalf("tools = %v", names)
 	}
 }
 
@@ -231,10 +233,16 @@ func TestListRunToolsBoundsWhatTheServerSays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Msg.Tools) != 1 || res.Msg.Tools[0].Name != "files__read" {
-		t.Fatalf("tools = %v, want only files__read (write has no object schema)", res.Msg.Tools)
+	var files []*v1alpha1.ToolDescriptor
+	for _, d := range res.Msg.Tools {
+		if strings.HasPrefix(d.Name, "files__") {
+			files = append(files, d)
+		}
 	}
-	if d := res.Msg.Tools[0].Description; len(d) > 2048 || !strings.HasPrefix(d, "é") || strings.ContainsRune(d, '�') {
+	if len(files) != 1 || files[0].Name != "files__read" {
+		t.Fatalf("tools = %v, want only files__read (write has no object schema)", files)
+	}
+	if d := files[0].Description; len(d) > 2048 || !strings.HasPrefix(d, "é") || strings.ContainsRune(d, '�') {
 		t.Fatalf("description is %d bytes, valid=%v", len(d), !strings.ContainsRune(d, '�'))
 	}
 }
@@ -371,12 +379,12 @@ func TestACallIdUsedForAnotherCallIsRefused(t *testing.T) {
 func TestToolsTheAgentVersionDoesNotDeclareAreDenied(t *testing.T) {
 	h := newHarness(t)
 	for _, name := range []string{
-		"files__delete",   // on the server, not allowed by the AgentVersion
-		"delete",          // no such name
-		"files",           // the Tool, not one of its tools
-		"files__",         // empty remote name
-		"other__read",     // a Tool the AgentVersion does not name
-		"spawn", "helper", // declared, but not served yet
+		"files__delete",     // on the server, not allowed by the AgentVersion
+		"delete",            // no such name
+		"files",             // the Tool, not one of its tools
+		"files__",           // empty remote name
+		"other__read",       // a Tool the AgentVersion does not name
+		"spawn_run",         // the built-in, but under no name the AgentVersion gave
 		"missing__x",        // declared Tool that does not exist
 		"files__read ",      // near miss
 		"FILES__read",       // case matters

@@ -71,8 +71,12 @@ itself is not built yet, so no agent runs end to end.
   sent and is never sent twice: a repeat gets the recorded answer, and a call
   that may have run but has no answer is reported as an unknown outcome. Call
   records are deleted after `HIVED_TOOL_CALL_RETENTION`. It adds a database
-  migration (`tool_calls`) and `RunManifest.toolBrokerUrl`. `spawn_run`,
-  `wait_run` and `AGENT` Tools are not served yet.
+  migration (`tool_calls`) and `RunManifest.toolBrokerUrl`.
+- `spawn_run`, `wait_run` and `AGENT` Tools in the Tool Broker (ADR-0007). A
+  Run starts child Runs of the Agents its AgentVersion names, up to 8, one level
+  deep, and waits for their results. A child is named from the call that starts
+  it, so a repeat never starts a second one. Children carry `parentRunRef` and
+  the label `hived.io/parent-run`.
 - The `Executor` interface, an in-memory fake, and the `local-docker`
   Executor, which runs each Cell as a hardened container on its own internal
   network (ADR-0003). With Podman, or Docker older than 28, a Cell could reach

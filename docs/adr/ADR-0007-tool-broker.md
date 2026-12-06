@@ -1,8 +1,8 @@
 # ADR-0007: Tool Broker
 
 ## Status
-Draft. Implemented in `internal/broker` (M1) for MCP tools. The built-in
-`spawn_run` and `wait_run` and the `AGENT` Tool type are not served yet.
+Draft. Implemented in `internal/broker` (M1): MCP tools, the built-in
+`spawn_run` and `wait_run`, and the `AGENT` Tool type.
 
 ## Context
 
@@ -95,9 +95,47 @@ either.
   between calls.
 - One Keeper replica is assumed: the check for a call that is running is in
   memory.
-- Not served yet: `spawn_run`, `wait_run` and `AGENT` Tools, and any
-  per-tool risk class. A `BUILTIN` or `AGENT` ref in an AgentVersion is left
-  out of the list and denied.
+- A child Run is not stopped when its parent ends. Cancelling a parent leaves
+  its children running until they finish or time out.
+- No per-tool risk class. A `BUILTIN` Tool whose `spec.builtin` is neither
+  `spawn_run` nor `wait_run` is left out of the list and denied.
+
+## Starting and waiting for child Runs
+
+Some tools are served by the Keeper itself. They go through the same record as
+an MCP call, so a Run's tool calls are all kept, replayed and listed as
+`ToolCalled` Events the same way.
+
+- **What a Run may start.** An `AGENT` Tool names an Agent in `spec.agentRef`.
+  The model calls it by the name of the Tool, with `{input}`, and a child Run
+  of that Agent is created. A `BUILTIN` Tool with `spec.builtin: spawn_run` is
+  the general form: it takes `{agent, input}`, and the Agent must be named by
+  an `AGENT` Tool of the same AgentVersion, or the call is denied. Without any
+  `AGENT` Tool, `spawn_run` is not offered.
+- **The child's name comes from the call.** It is the parent's name and a hash
+  of (parent UID, step, call id). So a call that is repeated, or that ran
+  before the Keeper stopped and could not save its answer, finds the child it
+  already made. For these tools a record that is still "started" is run again,
+  not reported as unknown, because running it again cannot start a second
+  child. This is what separates them from a tool server's call.
+- **Limits.** A child sets `parent_run_ref` and the label
+  `hived.io/parent-run`. The tree is one level deep: a Run that has a parent is
+  offered none of these tools. A Run may start at most 8 children in all
+  (`broker.Config.MaxChildren`). The count and the create are one step under a
+  lock, so concurrent spawns cannot pass the cap, which assumes one Keeper
+  replica. Starting past the cap, or an Agent that does not exist, is a tool
+  error the model sees.
+- **`wait_run`.** It takes `{run, timeout_seconds}` and returns the child's
+  phase, and once the child has ended, `done: true` with its result and
+  message. It waits at most 20 seconds, whatever the caller asks, and answers
+  `done: false` after that. The Drone asks again while it heartbeats, under a
+  new call id each time, so a recorded "still running" is never served as the
+  final answer. A Run may wait only on its own children; any other name,
+  including one that does not exist, gets the same `not_your_child` tool error,
+  so a Run cannot find out which others exist. A wait that is cut off by the
+  Cell hanging up records nothing and runs again when repeated.
+- **What is left to the Drone.** It decides when to start children and how to
+  use their results. The Keeper only starts, bounds and reports.
 
 ## Alternatives considered
 

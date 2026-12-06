@@ -195,7 +195,11 @@ tool server is contacted.
 - Servers are reached over the URL you list, which may be plain http. The
   check on the URL is made on the name, not on the address it resolves to.
 - The check for a call that is running is in memory, so it assumes one Keeper
-  replica.
+  replica. So does the cap on child Runs.
+- **A Run can start other Runs.** Only the Agents that `AGENT` Tools of its
+  AgentVersion name, at most 8 per Run, one level deep. Children run with their
+  own AgentVersion's tools and limits, not the parent's. A child is not stopped
+  when its parent is cancelled or ends. A Run may wait only on its own children.
 
 ### Cross-repository boundary
 

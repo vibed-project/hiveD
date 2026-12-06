@@ -21,6 +21,10 @@ import (
 // Kind is the store kind of a Run.
 const Kind = "Run"
 
+// ParentLabel is the label a child Run carries with the name of its parent,
+// so the children of a Run can be listed.
+const ParentLabel = "hived.io/parent-run"
+
 // Condition types the Keeper records in RunStatus.conditions.
 const (
 	// ConditionAttemptStarted says when the current attempt began.
@@ -51,6 +55,23 @@ func Decode(r store.Resource) (*Run, error) {
 		return nil, fmt.Errorf("runs: decode status of %s/%s: %w", r.Colony, r.Name, err)
 	}
 	return out, nil
+}
+
+// New returns the resource of a Run that has not been scheduled: phase
+// PENDING, attempt 0, as RunService.Apply creates one.
+func New(colony, name string, spec *v1alpha1.RunSpec, labels map[string]string) (store.Resource, error) {
+	specJSON, err := protojson.Marshal(spec)
+	if err != nil {
+		return store.Resource{}, fmt.Errorf("runs: encode spec: %w", err)
+	}
+	status, err := protojson.Marshal(&v1alpha1.RunStatus{Phase: v1alpha1.RunPhase_RUN_PHASE_PENDING})
+	if err != nil {
+		return store.Resource{}, fmt.Errorf("runs: encode status: %w", err)
+	}
+	return store.Resource{
+		Kind: Kind, APIVersion: store.DefaultAPIVersion, Colony: colony, Name: name,
+		Labels: labels, Spec: specJSON, Status: status,
+	}, nil
 }
 
 // Get loads one Run.

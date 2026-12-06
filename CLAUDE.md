@@ -37,8 +37,8 @@ implementation (raw Engine API over a unix socket, works on podman and
 docker); the `hived-drone` binary with the default agent loop,
 checkpoint/resume and the Drone ↔ Keeper contract (`DroneService`); the
 Model Gateway (OpenAI-compatible in, OpenAI-compatible out, plus a `fake`
-provider for tests); the Tool Broker with one MCP server and the built-in
-`spawn_run`; real PASETO v4.public issuance and verification (ADR-0002);
+provider for tests); the Tool Broker with one MCP server, the built-in
+`spawn_run` and `wait_run`, and `AGENT` Tools; real PASETO v4.public issuance and verification (ADR-0002);
 mindD kv + episodic via vendored proto and a hand-written connect client
 (ADR-0004); the `Tool` resource; `hived logs --follow`; `examples/hello-agent`.
 **Definition of done:** kill the Cell mid-run and the Run resumes from its
