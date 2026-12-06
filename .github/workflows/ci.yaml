@@ -185,6 +185,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write # cosign keyless signing (Sigstore Fulcio via GitHub OIDC)
     strategy:
       fail-fast: false
       matrix:
@@ -195,7 +196,6 @@ jobs:
           - image: hived-drone
             dockerfile: Dockerfile.drone
             description: hiveD Drone, the runtime inside a Cell
-      id-token: write # cosign keyless signing (Sigstore Fulcio via GitHub OIDC)
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -251,8 +251,6 @@ jobs:
             org.opencontainers.image.licenses=Apache-2.0
             org.opencontainers.image.title=${{ matrix.image }}
             org.opencontainers.image.description=${{ matrix.description }}
-            org.opencontainers.image.title=hived-keeper
-            org.opencontainers.image.description=hiveD control plane (Keeper) and CLI
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.1.6
@@ -262,8 +260,9 @@ jobs:
         # (refs/tags/vX.Y.Z for releases, refs/heads/main for main builds).
         env:
           OWNER: ${{ github.repository_owner }}
+          IMAGE: ${{ matrix.image }}
           DIGEST: ${{ steps.push.outputs.digest }}
-        run: cosign sign --yes --recursive "ghcr.io/${OWNER,,}/hived-keeper@${DIGEST}"
+        run: cosign sign --yes --recursive "ghcr.io/${OWNER,,}/${IMAGE}@${DIGEST}"
 
   # Binaries + checksums + GitHub Release. Tags only: this is the job that
   # makes `git push --tags` produce something a user can actually install.
