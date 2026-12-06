@@ -9,7 +9,7 @@
 
 services:
   postgres:
-    image: docker.io/library/postgres:16-alpine
+    image: docker.io/library/postgres:19-alpine
     environment:
       POSTGRES_USER: hived
       POSTGRES_PASSWORD: hived
@@ -47,7 +47,7 @@ services:
   # mindD, hiveD's memory service (ADR-0004). Not started by default: it needs
   # the public half of a mind signing key, see README.md in this directory.
   mind-postgres:
-    image: docker.io/library/postgres:16-alpine
+    image: docker.io/library/postgres:19-alpine
     profiles: ["mind"]
     environment:
       POSTGRES_USER: mindd
