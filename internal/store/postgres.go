@@ -29,11 +29,11 @@ const resourceColumns = `uid, kind, api_version, colony, name, generation, resou
 
 func scanResource(row pgx.Row) (Resource, error) {
 	var (
-		r          Resource
-		labels     json.RawMessage
+		r           Resource
+		labels      json.RawMessage
 		annotations json.RawMessage
-		spec       json.RawMessage
-		status     json.RawMessage
+		spec        json.RawMessage
+		status      json.RawMessage
 	)
 	err := row.Scan(&r.UID, &r.Kind, &r.APIVersion, &r.Colony, &r.Name, &r.Generation, &r.ResourceVersion,
 		&labels, &annotations, &spec, &status, &r.CreatedAt, &r.UpdatedAt, &r.DeletedAt)

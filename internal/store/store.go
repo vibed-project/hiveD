@@ -17,20 +17,20 @@ const DefaultAPIVersion = "hived/v1alpha1"
 // the api package owns marshaling to/from protobuf; the store never
 // interprets their contents beyond byte/structural comparison.
 type Resource struct {
-	Kind             string
-	APIVersion       string
-	Colony           string
-	Name             string
-	UID              string
-	Generation       int64
-	ResourceVersion  int64
-	Labels           map[string]string
-	Annotations      map[string]string
-	Spec             []byte
-	Status           []byte
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
-	DeletedAt        *time.Time
+	Kind            string
+	APIVersion      string
+	Colony          string
+	Name            string
+	UID             string
+	Generation      int64
+	ResourceVersion int64
+	Labels          map[string]string
+	Annotations     map[string]string
+	Spec            []byte
+	Status          []byte
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	DeletedAt       *time.Time
 }
 
 // ListOptions scopes and paginates a List or Watch call.
