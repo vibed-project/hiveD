@@ -44,6 +44,15 @@ the next tagged release; there are no backports to earlier tags.
 | `v0.2.x` (latest tag) | ✅ |
 | Older tags | ❌ |
 
+### Verifying releases
+
+Releases after v0.2.0 sign the Keeper image and `checksums.txt` with Sigstore
+cosign (keyless). The certificate identity is
+`https://github.com/vibed-project/hiveD/.github/workflows/ci.yaml@refs/tags/<tag>`
+with issuer `https://token.actions.githubusercontent.com`; images built from
+`main` carry `…@refs/heads/main`. See the
+[quickstart](website/docs/quickstart.md#install-the-cli) for the commands.
+
 ### Known gap in v0.1.0 (fixed in v0.2.0)
 
 In v0.1.0, `List` was not tenant-scoped when `options.colony` was empty: it

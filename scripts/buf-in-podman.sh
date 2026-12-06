@@ -10,7 +10,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-GO_IMAGE="${HIVED_GO_IMAGE:-docker.io/library/golang:1.26}"
+GO_IMAGE="${HIVED_GO_IMAGE:-docker.io/library/golang:1.27}"
 
 BUF_VERSION="${HIVED_BUF_VERSION:-v1.47.2}"
 # Keep these in sync with the google.golang.org/protobuf and

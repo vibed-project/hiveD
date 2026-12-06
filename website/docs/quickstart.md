@@ -26,7 +26,22 @@ Three options.
 
 **Release binaries.** Every [release](https://github.com/vibed-project/hiveD/releases)
 attaches `hived` and `hived-keeper` binaries for linux, macOS and Windows on
-amd64 and arm64, plus a `checksums.txt`.
+amd64 and arm64, plus a `checksums.txt`. Releases after v0.2.0 also sign
+`checksums.txt` and the Keeper image with [Sigstore](https://www.sigstore.dev/)
+cosign, keyless; there is no key to download. With cosign v2.4 or newer:
+
+```bash
+VERSION=X.Y.Z   # the release you downloaded
+cosign verify-blob checksums.txt \
+  --bundle checksums.txt.sigstore.json \
+  --certificate-identity "https://github.com/vibed-project/hiveD/.github/workflows/ci.yaml@refs/tags/v${VERSION}" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+sha256sum -c checksums.txt --ignore-missing
+
+cosign verify "ghcr.io/vibed-project/hived-keeper:v${VERSION}" \
+  --certificate-identity "https://github.com/vibed-project/hiveD/.github/workflows/ci.yaml@refs/tags/v${VERSION}" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
 
 **With a Go toolchain:**
 

@@ -10,8 +10,8 @@ licensed under the same terms — see [LICENSE](LICENSE).
 
 ## Prerequisites
 
-- **Go 1.26** — but you do not need it installed on your host. Every build
-  and test target runs inside a `golang:1.26` container via
+- **Go 1.27** — but you do not need it installed on your host. Every build
+  and test target runs inside a `golang:1.27` container via
   [`scripts/go-in-podman.sh`](scripts/go-in-podman.sh), because this project
   is developed without a host Go toolchain.
 - **Podman** (or Docker) — the container runtime used for the Go toolchain
@@ -37,7 +37,7 @@ make build-all    # both
 ```bash
 make test              # unit tests (go test ./... -short)
 make test-race         # -race, ./internal/...
-make test-integration  # internal/store integration tests against Postgres (needs `make compose-up`)
+make test-integration  # store and API integration tests against Postgres (needs `make compose-up`)
 ```
 
 Please add or update tests alongside any behavior change.
