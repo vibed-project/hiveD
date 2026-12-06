@@ -6,7 +6,7 @@ title: CLI reference
 # `hived` CLI reference
 
 `hived` drives a hiveD Keeper: apply resources, inspect Runs, watch events.
-This page documents every command and flag that exists in v0.1.0. Commands
+This page documents every command and flag that exists in v0.2.0. Commands
 described in the design brief but not implemented are listed at the bottom.
 
 ```
@@ -21,7 +21,7 @@ These are accepted by every subcommand.
 |---|---|---|---|
 | `--server` | string | `http://localhost:8080` | hiveD Keeper base URL. |
 | `--colony` | string | `""` | Colony to scope colony-scoped commands to. |
-| `--token` | string | `""` | Bearer token, sent as `Authorization: Bearer <token>` on unary **and** streaming requests. On `main`, an operator token from `hived-keeper token issue`; unnecessary with insecure dev auth. v0.1.0 ignores it. |
+| `--token` | string | `""` | Bearer token, sent as `Authorization: Bearer <token>` on unary **and** streaming requests. An operator token from `hived-keeper token issue`; unnecessary with insecure dev auth. A v0.1.0 Keeper ignores it. |
 | `-o`, `--output` | string | `table` | Output format: `table`, `json` or `yaml`. Validated before the command runs, so a bogus value fails rather than printing nothing. |
 | `--timeout` | duration | `30s` | Per-request timeout. `0` disables it. |
 
@@ -71,7 +71,7 @@ Behaviour:
 The Colony a resource belongs to comes from `metadata.colony` in the manifest,
 not from `--colony`.
 
-On `main` (unreleased, since v0.1.0) the Keeper also validates what you apply:
+Since v0.2.0 the Keeper also validates what you apply:
 
 - A colony-scoped manifest with no `metadata.colony` fails with
   `InvalidArgument`.
@@ -111,9 +111,9 @@ Lists in `json` print a JSON array; lists in `yaml` print `---`-separated
 documents.
 
 `get colony <name>` and `get colonies` ignore `--colony`, since Colony is
-hive-scoped. For every other kind, `--colony` is required on `main`
-(unreleased, since v0.1.0): without it the Keeper answers `InvalidArgument`
-instead of listing every Colony. A v0.1.0 Keeper still returns every Colony's
+hive-scoped. For every other kind, `--colony` is required since
+v0.2.0: without it the Keeper answers `InvalidArgument`
+instead of listing every Colony. A v0.1.0 Keeper returns every Colony's
 resources in that case; see
 [Roadmap](./roadmap.md#known-limitations-in-v010).
 
@@ -140,8 +140,8 @@ kind until interrupted.
 Output is one tab-separated line per event: event type, resource version, and
 name. For Colony the name is bare; for every other kind it is `colony/name`.
 
-As with `get`, a colony-scoped kind needs `--colony` on `main` (unreleased,
-since v0.1.0); `watch colonies` ignores it.
+As with `get`, a colony-scoped kind needs `--colony` since v0.2.0;
+`watch colonies` ignores it.
 
 `watch` ignores `--output` and does not reconnect after a Keeper restart.
 
@@ -165,7 +165,9 @@ List events recorded for a Run. Requires `--colony`.
 `table` output prints `SEQ`, `TYPE` and `TIME` (formatted `15:04:05.000`).
 `json` and `yaml` print each event in full.
 
-Nothing emits events in v0.1.0, so this is normally empty.
+In v0.1.0 nothing emits events, so this is empty. Since v0.2.0 the Scheduler
+and the Tool Broker record events when the Keeper has an
+[executor configured](./quickstart.md#running-cells).
 
 ### `hived run`
 
@@ -257,4 +259,4 @@ There is also no delete, at any layer. The Keeper's services expose only
 has no delete method, and although the schema carries a `deletedAt` column and
 `Watch` knows how to classify a `DELETED` event, nothing ever sets it.
 To cancel a Run, apply it again with `spec.cancel: true`. Only a Keeper that
-schedules Runs acts on it (unreleased, since v0.1.0).
+schedules Runs acts on it (since v0.2.0).
