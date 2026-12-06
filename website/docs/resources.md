@@ -157,7 +157,7 @@ change an agent, create a new version.
 |---|---|---|
 | `name` | string | The Tool resource's name. |
 | `version` | string | |
-| `config` | map | Per-tool options. |
+| `config` | map | Per-tool options. For an MCP Tool, `tools` lists the tools of that server the AgentVersion allows, separated by commas. Nothing is allowed without it. The model sees them as `<name>__<tool>`. |
 
 `spec.memory` (MemorySpec):
 
@@ -267,8 +267,9 @@ references Tools by name in `spec.tools`.
 
 The design point: the Tool Broker resolves those references and is the only
 component that ever contacts `spec.endpoint`. The Drone never sees a Tool's
-endpoint or credentials. The Broker is not implemented, so today a Tool is a
-record and nothing more.
+endpoint or credentials. On `main` the Broker serves `TOOL_TYPE_MCP` Tools
+(unreleased since v0.1.0). `TOOL_TYPE_BUILTIN` and `TOOL_TYPE_AGENT` Tools are
+stored, and not served yet.
 
 `spec`:
 
@@ -276,7 +277,7 @@ record and nothing more.
 |---|---|---|
 | `type` | ToolType | See below. |
 | `description` | string | |
-| `endpoint` | string | MCP server URL, for `TOOL_TYPE_MCP`. |
+| `endpoint` | string | MCP server URL, for `TOOL_TYPE_MCP`. The Keeper contacts it only if it is inside a URL in `HIVED_TOOL_ENDPOINTS`. |
 | `builtin` | string | Names the broker-internal implementation, for `TOOL_TYPE_BUILTIN`. |
 | `agentRef` | string | Agent to spawn, for `TOOL_TYPE_AGENT`. For that type it must name an existing Agent in the same Colony (unreleased, on `main` since v0.1.0). |
 | `riskClass` | string | `read`, `write`, `destructive` or `external-money`. Feeds policy. Stored, **not enforced**: policy evaluation is a later milestone. |
@@ -328,7 +329,7 @@ emitter. **Nothing emits any of these in v0.1.0**, because neither emitter
 exists. The vocabulary is fixed in advance so that `hived events`, a future
 run inspector and any SIEM export can key off `type` without churn.
 
-Keeper-emitted, where the Scheduler is the only writer:
+Keeper-emitted, written by the Scheduler and the Tool Broker:
 
 | Type | When |
 |---|---|
@@ -337,6 +338,7 @@ Keeper-emitted, where the Scheduler is the only writer:
 | `CellLost` | Cell exited or vanished without `Finish`, or heartbeats stopped |
 | `RunTimedOut` | `limits.timeout` elapsed |
 | `RunCancelled` | `spec.cancel` honoured |
+| `ToolCalled` | A Tool Broker call returned, was repeated or was denied. The Broker writes it, not the Drone. |
 
 Drone-emitted, authenticated with the Run token:
 
@@ -345,7 +347,6 @@ Drone-emitted, authenticated with the Run token:
 | `RunStarted` | First step of attempt 1 |
 | `RunResumed` | First step of attempt > 1, after loading the checkpoint |
 | `ModelCalled` | A Model Gateway call returned |
-| `ToolCalled` | A Tool Broker call returned |
 | `RunCheckpointed` | Checkpoint written |
 | `RunFinished` | `Finish` accepted |
 

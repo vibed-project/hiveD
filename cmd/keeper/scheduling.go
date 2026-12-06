@@ -11,8 +11,11 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/vibed-project/hiveD/internal/api"
+	"github.com/vibed-project/hiveD/internal/broker"
+	"github.com/vibed-project/hiveD/internal/broker/mcpclient"
 	"github.com/vibed-project/hiveD/internal/config"
 	"github.com/vibed-project/hiveD/internal/executor"
 	"github.com/vibed-project/hiveD/internal/executor/localdocker"
@@ -20,6 +23,7 @@ import (
 	"github.com/vibed-project/hiveD/internal/identity"
 	"github.com/vibed-project/hiveD/internal/memory"
 	"github.com/vibed-project/hiveD/internal/store"
+	"github.com/vibed-project/hiveD/internal/version"
 )
 
 const executorLocalDocker = "local-docker"
@@ -34,6 +38,39 @@ type schedulingPlan struct {
 	models *modelPlan
 	// cellURL is how a Cell reaches the Keeper.
 	cellURL string
+	// tools configures the Tool Broker, which runs whenever Cells do.
+	tools toolPlan
+}
+
+type toolPlan struct {
+	endpoints broker.Allowlist
+	timeout   time.Duration
+	retention time.Duration
+}
+
+func toolsConfigured(cfg config.Config) bool {
+	return len(cfg.ToolEndpoints) > 0 || cfg.ToolCallTimeout != 0 || cfg.ToolCallRetention != 0
+}
+
+func planTools(cfg config.Config) (toolPlan, error) {
+	endpoints, err := broker.ParseAllowlist(cfg.ToolEndpoints)
+	if err != nil {
+		return toolPlan{}, fmt.Errorf("HIVED_TOOL_ENDPOINTS: %w", err)
+	}
+	retention := cfg.ToolCallRetention
+	if retention == 0 {
+		retention = config.DefaultToolCallRetention
+	}
+	return toolPlan{endpoints: endpoints, timeout: cfg.ToolCallTimeout, retention: retention}, nil
+}
+
+// toolBroker builds the Tool Broker this plan serves.
+func (p *schedulingPlan) toolBroker(rs store.ResourceStore, calls store.ToolCallStore, es store.EventStore, logger *slog.Logger) *broker.Broker {
+	if len(p.tools.endpoints.Entries()) == 0 {
+		logger.Warn("no tool endpoints allowed: set HIVED_TOOL_ENDPOINTS for Runs to use MCP tools")
+	}
+	return broker.New(broker.Config{Endpoints: p.tools.endpoints, CallTimeout: p.tools.timeout},
+		rs, calls, es, mcpclient.New(version.Version), logger)
 }
 
 type modelPlan struct {
@@ -179,6 +216,9 @@ func planScheduling(cfg config.Config) (*schedulingPlan, error) {
 		if modelsConfigured(cfg) {
 			return nil, errors.New("HIVED_MODEL_* has no effect without HIVED_EXECUTOR")
 		}
+		if toolsConfigured(cfg) {
+			return nil, errors.New("HIVED_TOOL_* has no effect without HIVED_EXECUTOR")
+		}
 		return nil, nil
 	case executorLocalDocker:
 	default:
@@ -228,8 +268,13 @@ func planScheduling(cfg config.Config) (*schedulingPlan, error) {
 	if err != nil {
 		return nil, err
 	}
+	tools, err := planTools(cfg)
+	if err != nil {
+		return nil, err
+	}
 	return &schedulingPlan{
 		models:  models,
+		tools:   tools,
 		cellURL: strings.TrimSuffix(cfg.CellKeeperURL, "/"),
 		engine: localdocker.Config{
 			Socket:          cfg.EngineSocket,
@@ -244,7 +289,7 @@ func planScheduling(cfg config.Config) (*schedulingPlan, error) {
 
 // droneService builds the DroneService this plan serves.
 func (p *schedulingPlan) droneService(s store.ResourceStore, logger *slog.Logger) *api.DroneHandler {
-	h := api.NewDroneHandler(s, p.issuer, nil)
+	h := api.NewDroneHandler(s, p.issuer, nil).WithToolBroker(p.cellURL)
 	if p.models != nil {
 		h.WithModelGateway(p.cellURL + gateway.BasePath)
 	}

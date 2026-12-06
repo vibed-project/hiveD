@@ -181,6 +181,39 @@ only by the input of its last call. A Drone's own token counts are ignored.
 | 400 | `invalid_request` | A field or value that is not allowed; the message names it. |
 | 502 | `provider_unavailable` | The provider failed. The Keeper's log says why. |
 
+## Tool Broker
+
+On `main`, unreleased since v0.1.0. A Drone lists and calls its tools through
+`ToolBrokerService` on the Keeper, with its Run token, at
+`RunManifest.toolBrokerUrl`. Only the Keeper contacts a tool server (ADR-0007).
+
+**What is allowed.** A Run may call the tools its AgentVersion declares and no
+others. A `ToolRef` names an MCP Tool, and `config.tools` lists the tools of
+that server to allow, separated by commas. The model sees `<tool>__<name>`.
+The Keeper contacts only servers inside a URL in `HIVED_TOOL_ENDPOINTS`, so an
+operator cannot point a Tool at an address the Keeper can reach but should not.
+
+**A call is sent at most once.** The Broker records a call before it sends it.
+A repeat of a finished call gets the recorded answer. If the connection breaks
+after the call was sent, or the Keeper stops, or the time runs out, the call
+may have run, and the Broker says so: the outcome is unknown, and the call is
+not sent again. A server that answers with a tool error is a normal answer.
+
+| Result | Meaning |
+|---|---|
+| `isError` with `error: outcome_unknown` | Sent, no answer. It may have run. It will not be sent again. |
+| `isError` with `error: tool_unreachable` | Never sent: the server could not be reached. |
+| `isError` with `error: tool_rejected` | The server answered the call with a protocol error. |
+| `isError` with `error: input_required` | The tool asked for input, which is not supported. |
+| `replayed: true` | Served from the record, not sent. |
+| `PermissionDenied` | The tool is not declared by the AgentVersion. |
+| `Unavailable` | The same call is still running, or a tool server could not be listed. Ask again. |
+| `FailedPrecondition` | Not the Run's current attempt, the Run is cancelled, or the server is not allowed. |
+
+Records hold tool arguments and results and are deleted after
+`HIVED_TOOL_CALL_RETENTION`. `spawn_run`, `wait_run` and `AGENT` Tools are not
+served yet.
+
 ## How the store works
 
 `internal/store` is one generic implementation shared by every kind, not one
@@ -310,6 +343,7 @@ cmd/hived/             hived CLI (Cobra)
 internal/store/        Postgres resource store: apply/get/list/watch, migrations
 internal/api/          Keeper API handlers (connect-go), one file per kind
 internal/identity/     PASETO issuance and verification
+internal/broker/       Tool Broker: allowlist, call records, MCP client
 internal/config/       env-driven Keeper config
 internal/obs/          slog + Prometheus wiring
 internal/version/      ldflags-injected build info
@@ -322,7 +356,7 @@ docs/adr/              architecture decision records
 
 ## Architecture decision records
 
-Five ADRs exist, all in Draft status, which means the contracts they describe
+Seven ADRs exist, all in Draft status, which means the contracts they describe
 may still change.
 
 | # | Title |
@@ -332,3 +366,5 @@ may still change.
 | 0003 | vibeD executor contract |
 | 0004 | mindD memory usage |
 | 0005 | Event schema |
+| 0006 | Model Gateway |
+| 0007 | Tool Broker |

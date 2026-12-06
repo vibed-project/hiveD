@@ -36,8 +36,13 @@ message ModelSpec {
 }
 
 message ToolRef {
+  // Name is the Tool resource.
   string name = 1;
   string version = 2;
+  // Config holds per-tool options. For an MCP Tool, "tools" lists the tools of
+  // that server the AgentVersion allows, separated by commas; the model sees
+  // them as <name>__<server tool>. Nothing is allowed if it is missing
+  // (ADR-0007).
   map<string, string> config = 3;
 }
 

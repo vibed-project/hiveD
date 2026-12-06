@@ -32,6 +32,15 @@ between minor versions.
   The compose `mind` profile now runs a pinned mindD release with
   `tenant_isolation: true` instead of a placeholder. `make test-mind` and a CI
   job test against it. Runs of one Colony are not isolated from each other.
+- The Tool Broker (ADR-0007): `ToolBrokerService` lists and calls the MCP
+  tools an AgentVersion allows, through the official MCP Go SDK. `ToolRef`
+  `config.tools` lists a server's allowed tools, and `HIVED_TOOL_ENDPOINTS`
+  lists the servers the Keeper may contact. A call is recorded before it is
+  sent and is never sent twice: a repeat gets the recorded answer, and a call
+  that may have run but has no answer is reported as an unknown outcome. Call
+  records are deleted after `HIVED_TOOL_CALL_RETENTION`. It adds a database
+  migration (`tool_calls`) and `RunManifest.toolBrokerUrl`. `spawn_run`,
+  `wait_run` and `AGENT` Tools are not served yet.
 - The `Executor` interface, an in-memory fake, and the `local-docker`
   Executor, which runs each Cell as a hardened container on its own internal
   network (ADR-0003). With Podman, or Docker older than 28, a Cell could reach
@@ -100,6 +109,9 @@ between minor versions.
 - Cancelling a Run is permanent. Once `spec.cancel` is set, an apply without
   it is rejected, so re-applying an older manifest cannot withdraw the
   request by accident.
+- **A Run token can no longer append `ToolCalled` Events.** The Tool Broker
+  writes them (ADR-0005), so a Cell cannot invent or hide tool calls. They also
+  gain `attempt` and `outcome`.
 - `ifResourceVersion: 0` on `Apply` now consistently means the resource must
   not exist yet.
 - `hived get <colony-scoped kind>` without `--colony` now fails with

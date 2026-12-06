@@ -89,3 +89,7 @@ func TestPostgresStore_EventStoreConformance(t *testing.T) {
 func TestPostgresStore_UsageStoreConformance(t *testing.T) {
 	runUsageStoreConformance(t, NewPostgresStore(setupPostgres(t)))
 }
+
+func TestPostgresStore_ToolCallStoreConformance(t *testing.T) {
+	runToolCallStoreConformance(t, NewPostgresStore(setupPostgres(t)))
+}

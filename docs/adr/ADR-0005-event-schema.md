@@ -20,8 +20,8 @@ needs to be explicit.
 is an additive change recorded here; renaming or removing one is a new
 ADR.
 
-**Keeper-emitted** (the Scheduler is the only writer; carries the
-Keeper's view of the Run):
+**Keeper-emitted** (the Scheduler and the Tool Broker are the only writers;
+carries the Keeper's view of the Run):
 
 | type | when | payload |
 |---|---|---|
@@ -30,6 +30,7 @@ Keeper's view of the Run):
 | `CellLost` | Cell exited or vanished without `Finish`, or heartbeats stopped | `cell_ref`, `attempt`, `reason` |
 | `RunTimedOut` | limits.timeout elapsed | `attempt`, `step` |
 | `RunCancelled` | spec.cancel honoured | `attempt`, `step` |
+| `ToolCalled` | a Tool Broker call returned, was repeated, or was denied (ADR-0007) | `attempt`, `step`, `call_id`, `tool`, `outcome`, `is_error`, `replayed`, `latency_ms` |
 
 **Drone-emitted** (authenticated with the Run token; the Keeper's
 interceptor rejects any Event whose `colony`/`run` differ from the token's
@@ -40,7 +41,6 @@ claims, so a Drone can only write its own Run's log):
 | `RunStarted` | first step of attempt 1 | `attempt` |
 | `RunResumed` | first step of attempt > 1, after loading the checkpoint | `attempt`, `from_step`, `checkpoint_ref` |
 | `ModelCalled` | a Model Gateway call returned | `step`, `model`, `tokens{input,output,total}`, `latency_ms` |
-| `ToolCalled` | a Tool Broker call returned | `step`, `call_id`, `tool`, `is_error`, `replayed`, `latency_ms` |
 | `RunCheckpointed` | checkpoint written | `step`, `checkpoint_ref` |
 | `RunFinished` | `Finish` accepted | `phase`, `step`, `tokens` |
 
@@ -82,3 +82,12 @@ Rules:
   episodic block, grows Postgres unboundedly, and puts user content in the
   audit log by default. Consumers that need content read episodic with a
   scoped token.
+
+## Update: ToolCalled is written by the Keeper
+
+When the Tool Broker was built (ADR-0007), `ToolCalled` moved from the
+Drone-emitted list to the Keeper-emitted one, so that a Cell cannot invent or
+hide tool calls, and it gained `attempt` and `outcome`. `outcome` is
+`completed` (the tool answered, perhaps with an error of its own), `failed` (the
+call was not sent, or the server answered with a protocol error), `unknown` (it
+may have run) or `denied`. A Run token may no longer append it.

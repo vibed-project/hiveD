@@ -62,11 +62,14 @@ message RunManifest {
   Run run = 1;
   AgentVersion agent_version = 2;
   string model_gateway_url = 3;
+  // ToolBrokerUrl is the base URL of ToolBrokerService (ADR-0007). Empty when
+  // the Keeper serves no Tool Broker.
   string tool_broker_url = 4;
   MemoryConfig memory = 5;
-  // Tools are the resolved, schema-bearing descriptors of every Tool the
-  // AgentVersion declares. The Drone presents these to the model; it
-  // never learns the Tool's endpoint.
+  // Tools is empty in M1. A Drone gets the descriptors of the tools its
+  // AgentVersion allows from ToolBrokerService.ListRunTools, which it can
+  // repeat: Bootstrap succeeds once per attempt and must not depend on a tool
+  // server being up. The Drone never learns a Tool's endpoint.
   repeated ToolDescriptor tools = 6;
 }
 

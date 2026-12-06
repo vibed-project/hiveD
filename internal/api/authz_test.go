@@ -264,6 +264,8 @@ func TestHandler_RealTokens(t *testing.T) {
 	want("run appends to itself", appendEvent("Bearer "+runTok, "run-1", "ModelCalled"), 0)
 	want("run appends to another run", appendEvent("Bearer "+runTok, "run-2", "ModelCalled"), connect.CodePermissionDenied)
 	want("run forges a Keeper event", appendEvent("Bearer "+runTok, "run-1", "CellLost"), connect.CodePermissionDenied)
+	// The Tool Broker writes these, so a Cell cannot invent or hide tool calls.
+	want("run forges a tool call", appendEvent("Bearer "+runTok, "run-1", "ToolCalled"), connect.CodePermissionDenied)
 	want("operator cannot write events", appendEvent("Bearer "+operator, "run-1", "ModelCalled"), connect.CodePermissionDenied)
 
 	want("run cannot watch", watchRuns("Bearer "+runTok), connect.CodePermissionDenied)
