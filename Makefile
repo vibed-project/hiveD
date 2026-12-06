@@ -42,7 +42,7 @@ test-race:
 # a Postgres published on the host.
 test-integration:
 	HIVED_TEST_PG_DSN="$(HIVED_TEST_PG_DSN)" HIVED_REQUIRE_PG=1 \
-		$(GO) test -tags=integration -count=1 ./internal/store/...
+		$(GO) test -tags=integration -count=1 ./internal/store/... ./internal/api/...
 
 # Runs the local-docker executor against a real engine (Docker 28+ or Podman).
 # The test binary is built in the toolchain container for this machine and run
