@@ -67,7 +67,7 @@ test-mind:
 
 .PHONY: lint boundary
 lint: boundary
-	$(GO) run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run ./...
+	$(GO) run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
 
 boundary:
 	./scripts/check-import-boundary.sh
