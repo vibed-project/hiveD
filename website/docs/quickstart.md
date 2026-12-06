@@ -10,7 +10,8 @@ and a Run. Everything here works against v0.2.0.
 
 Read the honest ending first: the Run you create at the end will sit in
 `RUN_PHASE_PENDING` and never execute, because the compose stack configures
-no Executor and the Drone is not built yet. See [Roadmap](./roadmap.md).
+no Executor. To run Cells, add the overlay in `deploy/compose/cells.yaml`; see
+`deploy/compose/README.md`. See [Roadmap](./roadmap.md).
 
 ## Prerequisites
 
@@ -116,9 +117,10 @@ The Keeper is configured entirely through environment variables.
 
 ### Running Cells
 
-New in v0.2.0. By default the Keeper runs nothing. The
-Drone is not built yet, so this is only useful to someone writing a program
-that speaks `DroneService`. The compose stack does not configure it.
+New in v0.2.0. By default the Keeper runs nothing. The Drone, `hived-drone`,
+is on `main` after v0.2.0, with its image `ghcr.io/vibed-project/hived-drone`.
+The compose stack does not configure the Scheduler; `deploy/compose/cells.yaml`
+is an overlay that does.
 
 | Variable | Default | Meaning |
 |---|---|---|

@@ -1,0 +1,42 @@
+# Overlay that makes the Keeper run Cells: the Scheduler, a Model Gateway with
+# the built-in fake model, and mindD for the Drone's checkpoint.
+#
+#   docker compose -f deploy/compose/docker-compose.yaml -f deploy/compose/cells.yaml \
+#     --profile mind up -d
+#
+# See README.md in this directory for the keys it needs. Development only.
+#
+# The Keeper gets the engine socket, which is equivalent to root on the engine
+# host, and so runs as root here: the released image's unprivileged user cannot
+# use the socket. Cells can reach every port of every container they are told
+# about, which is why the Keeper and mindD have fixed names.
+
+services:
+  keeper:
+    container_name: hived-keeper
+    user: "0:0"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mind:
+        condition: service_started
+    volumes:
+      - "${HIVED_ENGINE_SOCKET_HOST:-/var/run/docker.sock}:/var/run/engine.sock"
+      - "${HIVED_KEEPER_KEY:?set HIVED_KEEPER_KEY to the Keeper signing key file}:/run/keys/keeper.key:ro"
+      - "${HIVED_MIND_KEY:?set HIVED_MIND_KEY to the mind signing key file}:/run/keys/mind.key:ro"
+    environment:
+      # Real tokens, not the base file's accept-everything mode.
+      HIVED_INSECURE_DEV_AUTH: "false"
+      HIVED_SIGNING_KEY_FILE: /run/keys/keeper.key
+      HIVED_EXECUTOR: local-docker
+      HIVED_ENGINE_SOCKET: /var/run/engine.sock
+      HIVED_KEEPER_CONTAINER: hived-keeper
+      HIVED_CELL_KEEPER_URL: http://hived-keeper:8080
+      HIVED_DRONE_IMAGE: "${HIVED_DRONE_IMAGE:-ghcr.io/vibed-project/hived-drone:latest}"
+      HIVED_MIND_ENDPOINT: http://hived-mind:7777
+      HIVED_MIND_SIGNING_KEY_FILE: /run/keys/mind.key
+      HIVED_MIND_CONTAINER: hived-mind
+      HIVED_MODEL_FAKE: "true"
+
+  mind:
+    container_name: hived-mind

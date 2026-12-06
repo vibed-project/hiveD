@@ -45,13 +45,29 @@ builds:
       - -X github.com/vibed-project/hiveD/internal/version.Commit={{ .FullCommit }}
       - -X github.com/vibed-project/hiveD/internal/version.BuildDate={{ .Date }}
 
+  - id: hived-drone
+    main: ./cmd/drone
+    binary: hived-drone
+    env:
+      - CGO_ENABLED=0
+    goos: [linux]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/vibed-project/hiveD/internal/version.Version={{ .Version }}
+      - -X github.com/vibed-project/hiveD/internal/version.Commit={{ .FullCommit }}
+      - -X github.com/vibed-project/hiveD/internal/version.BuildDate={{ .Date }}
+
 archives:
-  # One archive per platform containing both binaries, so `hived` and the
-  # `hived-keeper` it talks to always come from the same build.
+  # One archive per platform containing the binaries that run there, so
+  # `hived` and the `hived-keeper` it talks to always come from the same build.
   - id: hived
     ids:
       - hived
       - hived-keeper
+      - hived-drone
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     formats:
       - tar.gz
@@ -109,6 +125,7 @@ release:
 
     ```
     docker pull ghcr.io/vibed-project/hived-keeper:{{ .Tag }}
+    docker pull ghcr.io/vibed-project/hived-drone:{{ .Tag }}
     ```
   footer: |
     ---

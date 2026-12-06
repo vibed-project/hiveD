@@ -92,6 +92,11 @@ message ToolDescriptor {
   // InputSchema is the JSON Schema for the tool's arguments, as the model
   // must see it.
   google.protobuf.Struct input_schema = 3;
+  // Repeatable says that asking again under a new call id is safe and may give
+  // a newer answer, as for wait_run. A Drone repeats such a call while the
+  // answer says done is false, instead of leaving that to the model. It is
+  // false for every tool whose call has an effect.
+  bool repeatable = 4;
 }
 
 enum ControlSignal {

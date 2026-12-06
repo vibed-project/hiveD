@@ -46,3 +46,43 @@ using its own containers and a throwaway key.
 
 **Development only.** The database password is public and nothing is
 encrypted in transit.
+
+## Running Cells: `cells.yaml`
+
+The base file runs a Keeper that executes nothing. The overlay `cells.yaml`
+turns the Scheduler on, so that a Run gets a Cell, with the Drone in it, a
+Model Gateway with the built-in `fake` model, and mindD for the Drone's
+checkpoint. **Development only.**
+
+It needs two signing keys and the Drone image on the engine. The mind key must
+not be the Keeper's, and mindD is given only its public half:
+
+```bash
+hived-keeper key generate --out keeper.key
+hived-keeper key generate --out mind.key          # prints "public key: <hex>"
+
+export HIVED_KEEPER_KEY=$PWD/keeper.key
+export HIVED_MIND_KEY=$PWD/mind.key
+export HIVED_MIND_PUBLIC_KEY=<hex>
+export HIVED_DRONE_IMAGE=ghcr.io/vibed-project/hived-drone:latest   # or one you built
+docker compose -f deploy/compose/docker-compose.yaml -f deploy/compose/cells.yaml \
+  --profile mind up -d --build
+```
+
+Cells are created on the engine, not by compose, so the engine must already
+have the Drone image (`docker build -f Dockerfile.drone -t hived-drone .`).
+
+What the overlay changes, and what that costs:
+
+- **The Keeper holds the engine socket**, which is equivalent to root on the
+  engine host. It runs as root because the released image's unprivileged user
+  cannot use the socket. Point `HIVED_ENGINE_SOCKET_HOST` at a Podman socket if
+  that is your engine; the Keeper then needs `HIVED_ENGINE_ALLOW_HOST_ACCESS`.
+- **Real tokens**: `HIVED_INSECURE_DEV_AUTH` is turned off, so the API needs an
+  operator token: `docker exec hived-keeper hived-keeper token issue --subject me --all-colonies`.
+- **The Keeper and mindD get fixed container names**, `hived-keeper` and
+  `hived-mind`, which Cells use to reach them. Cells can reach every port those
+  containers listen on.
+- **No tool servers**: set `HIVED_TOOL_ENDPOINTS` to let Runs call MCP tools.
+- **The fake model** answers `done` unless `HIVED_MODEL_FAKE_SCRIPT` names a
+  JSON script. Set `spec.model.provider` to `fake` in the AgentVersion.
