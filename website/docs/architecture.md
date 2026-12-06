@@ -36,7 +36,7 @@ OpenAI-compatible HTTP.
 v0.2.0 adds the `Executor` interface, the `local-docker` Executor, a
 Scheduler, `DroneService`, the [Model Gateway](#model-gateway) and the
 [Tool Broker](#tool-broker).
-The Drone is still not built. See
+On `main` the [Drone](#the-drone) is built too. See
 [How a Run is scheduled](#how-a-run-is-scheduled).
 
 ## The Keeper / Drone split
@@ -222,6 +222,30 @@ child's phase and, when it has ended, its result; it answers within 20 seconds
 and is repeated until `done` is true. A Run may wait only on its own children.
 A child is not stopped when its parent is.
 
+## The Drone
+
+`hived-drone` is the runtime inside a Cell (ADR-0008). It reads its Run from
+the Keeper with the bootstrap token, then loops: ask the model through the
+Model Gateway, run the tool calls through the Tool Broker, add the results to
+the transcript, ask again. A reply with no tool calls is the Run's output, and
+the Drone reports it with `Finish`.
+
+It keeps no state of its own. The whole transcript is one checkpoint in mindD,
+saved after every model reply and every round of tool results, and every message
+is also appended to the Run's episodic memory. The reply is saved before its
+tools run, so a Cell that dies during a tool is replaced by one that finds the
+calls with no answer and repeats them with the same ids; the Broker answers a
+call it already ran from its record. A Cell that was replaced but is still
+running cannot overwrite the checkpoint, and stops.
+
+The Drone repeats a `wait_run` call while the child is not done, so the model
+does not spend steps on polling. It retries every Keeper call while the Keeper
+is away. On cancel, or when it finds it has been replaced, it exits without
+`Finish`. It stops a Run that reaches `limits.max_steps` (100 if unset) or
+`limits.timeout`. It makes no policy decisions.
+
+The image is `ghcr.io/vibed-project/hived-drone`, built from `Dockerfile.drone`.
+
 ## How the store works
 
 `internal/store` is one generic implementation shared by every kind, not one
@@ -364,7 +388,7 @@ docs/adr/              architecture decision records
 
 ## Architecture decision records
 
-Seven ADRs exist, all in Draft status, which means the contracts they describe
+Eight ADRs exist, all in Draft status, which means the contracts they describe
 may still change.
 
 | # | Title |
@@ -376,3 +400,4 @@ may still change.
 | 0005 | Event schema |
 | 0006 | Model Gateway |
 | 0007 | Tool Broker |
+| 0008 | Drone loop, checkpoint and resume |

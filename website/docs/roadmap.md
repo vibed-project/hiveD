@@ -96,7 +96,6 @@ and does not exist in v0.2.0.
 
 | Not built | What it will do |
 |---|---|
-| `hived-drone` binary | The per-Cell runtime: the default agent loop, checkpoint and resume, and the Drone side of `DroneService`. |
 | Scheduler and `local-docker` follow-ups | Shipped in v0.2.0. Not yet part of them: policy evaluation and a compose setup that runs Cells. |
 | Tool Broker: built-in `spawn_run` | The Broker serves MCP Tools since v0.2.0; `spawn_run` is not served yet. |
 | Using memory | The client, tokens and compose service shipped in v0.2.0. Nothing uses them until the Drone exists. |

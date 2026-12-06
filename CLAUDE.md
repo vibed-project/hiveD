@@ -84,10 +84,12 @@ see ADR-0004).
 ```
 cmd/keeper/       hived-keeper binary: serve | migrate | version
 cmd/hived/         hived CLI (Cobra)
+cmd/drone/         hived-drone binary, the runtime inside a Cell
 internal/store/    Postgres resource store: apply/get/list/watch, migrations
 internal/api/      Keeper API handlers (connect-go), one file per resource kind
 internal/identity/ PASETO issuance and verification (ADR-0002)
 internal/broker/   Tool Broker: allowlist, call records, MCP client (ADR-0007)
+internal/drone/    the Drone: agent loop, checkpoint and resume (ADR-0008)
 internal/config/   env-driven Keeper config
 internal/executor/ Executor interface, contract tests, fake and local-docker
 internal/runs/     Run status reads and version-conditional writes

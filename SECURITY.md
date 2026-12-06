@@ -201,6 +201,26 @@ tool server is contacted.
   own AgentVersion's tools and limits, not the parent's. A child is not stopped
   when its parent is cancelled or ends. A Run may wait only on its own children.
 
+### The Drone
+
+On `main` the Drone, `hived-drone`, runs inside a Cell (ADR-0008). It holds the
+Run's tokens and the code of the agent, and is treated as untrusted: the Keeper
+checks every call it makes.
+
+- **It makes no policy decisions.** The Broker denies a tool the AgentVersion
+  does not declare, the Gateway refuses a model it does not allow, and the
+  Keeper decides when a Run ends. A Drone that ignores a cancel is stopped by
+  the Scheduler.
+- **The transcript is in mindD**, under the Run's key prefix, and holds every
+  prompt, reply and tool result of the Run. Runs of one Colony can read each
+  other's transcripts (see Memory scoping). Do not put secrets in a Run's input.
+- **A replaced Cell is stopped by mindD's `if_version` check** on the
+  checkpoint, but only once it tries to save. The first write of a Run has no
+  version to check, and a replaced Cell can still call tools and models until it
+  notices, which the Broker and Gateway refuse for a stale attempt.
+- The Drone image is distroless and runs as an unprivileged user. An Agent that
+  builds its own image from it runs its own code there.
+
 ### Cross-repository boundary
 
 This module's `scripts/check-import-boundary.sh` (run in CI) asserts it

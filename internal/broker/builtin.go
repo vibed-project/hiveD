@@ -123,7 +123,7 @@ func localDescriptor(g granted, gs []granted) *v1alpha1.ToolDescriptor {
 		// The schemas above are constants; this cannot happen.
 		panic("broker: " + err.Error())
 	}
-	return &v1alpha1.ToolDescriptor{Name: g.name, Description: desc, InputSchema: s}
+	return &v1alpha1.ToolDescriptor{Name: g.name, Description: desc, InputSchema: s, Repeatable: g.kind == grantWait}
 }
 
 // checkLocal says why a call to a tool the Keeper serves is refused, or

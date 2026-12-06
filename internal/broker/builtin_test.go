@@ -128,6 +128,9 @@ func TestListRunToolsDescribesTheLocalTools(t *testing.T) {
 		if d.Name != "spawn" {
 			continue
 		}
+		if d.Repeatable {
+			t.Errorf("spawn is marked repeatable: a second call would start a second child")
+		}
 		props := d.InputSchema.AsMap()["properties"].(map[string]any)
 		enum := props["agent"].(map[string]any)["enum"].([]any)
 		if len(enum) != 1 || enum[0] != "helper" {
@@ -136,6 +139,19 @@ func TestListRunToolsDescribesTheLocalTools(t *testing.T) {
 		return
 	}
 	t.Fatal("spawn is not listed")
+}
+
+func TestOnlyWaitRunIsMarkedRepeatable(t *testing.T) {
+	h := newHarness(t)
+	res, err := h.broker.ListRunTools(h.ctx(), connect.NewRequest(&v1alpha1.ListRunToolsRequest{Colony: "acme", Run: "r1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range res.Msg.Tools {
+		if want := d.Name == "wait"; d.Repeatable != want {
+			t.Errorf("%s: repeatable = %v, want %v", d.Name, d.Repeatable, want)
+		}
+	}
 }
 
 func TestARepeatedSpawnStartsOneChild(t *testing.T) {
