@@ -58,10 +58,10 @@ itself is not built yet, so no agent runs end to end.
   database migration (`run_usage`). `RunStatus.tokens` then comes from the
   gateway, not the Drone. Runs naming a model provider that is not configured
   fail when scheduled.
-- mindD access for Drones (ADR-0004): a client generated from mindD `v0.1.0`'s
+- mindD access for Drones (ADR-0004): a client generated from mindD `v0.3.0`'s
   vendored `kv` and `episodic` API, and, when the `HIVED_MIND_*` variables are
   set, a memory token and layout from `Bootstrap`, refreshed by `Heartbeat`.
-  The compose `mind` profile now runs a pinned mindD release with
+  The compose `mind` profile now runs mindD v0.3.0, pinned by digest, with
   `tenant_isolation: true` instead of a placeholder. `make test-mind` and a CI
   job test against it. Runs of one Colony are not isolated from each other.
 - The Tool Broker (ADR-0007): `ToolBrokerService` lists and calls the MCP

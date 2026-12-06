@@ -108,14 +108,14 @@ Status when mindD's maintainers respond.
 
 ## M1 implementation
 
-- **Client.** The `kv` and `episodic` protobuf files of mindD `v0.1.0` are
-  vendored unmodified in `third_party/mindd`. Go code is generated from them
-  under hiveD's module, and `internal/memory` calls it with connect-go in gRPC
+- **Client.** The `kv` and `episodic` protobuf files of mindD `v0.3.0` (and
+  `common`, which `episodic` imports) are vendored unmodified in
+  `third_party/mindd`. Go code is generated from them under hiveD's module, and `internal/memory` calls it with connect-go in gRPC
   mode, so hiveD needs neither mindD's module nor grpc-go. Later mindD code
   has a public Go client, `pkg/client`. It is part of mindD's module, which
   the import boundary excludes, and it brings grpc-go, so hiveD does not use
   it.
-- **Version.** The compose file pins the mindD `v0.1.0` image by digest, and
+- **Version.** The compose file pins the mindD `v0.3.0` image by digest, and
   `make test-mind` and CI run that image.
 - **Namespaces.** One `kv` and one `episodic` namespace for all Runs, by
   default `hived-state` and `hived-transcripts`, declared in mindD's
