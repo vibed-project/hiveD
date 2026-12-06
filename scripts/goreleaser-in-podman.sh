@@ -11,7 +11,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-GO_IMAGE="${HIVED_GO_IMAGE:-docker.io/library/golang:1.26}"
+GO_IMAGE="${HIVED_GO_IMAGE:-docker.io/library/golang:1.27}"
 GORELEASER_VERSION="${HIVED_GORELEASER_VERSION:-v2.12.7}"
 
 mkdir -p "${REPO_ROOT}/.gocache" "${REPO_ROOT}/.gomodcache" "${REPO_ROOT}/.gotools"

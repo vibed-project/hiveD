@@ -9,12 +9,12 @@ on:
 permissions:
   contents: read
 
-# Newest patch release of the Go minor go.mod targets. go.mod's `go 1.26.0`
+# Newest patch release of the Go minor go.mod targets. go.mod's `go 1.27.0`
 # is the language minimum; reading it with go-version-file pinned CI and the
-# goreleaser binaries to go1.26.0, which govulncheck flags (29 reachable stdlib
-# vulnerabilities fixed in later 1.26.x patches).
+# goreleaser binaries to go1.x.0, which govulncheck flagged (29 reachable stdlib
+# vulnerabilities in go1.26.0 fixed in later 1.26.x patches).
 env:
-  GO_VERSION: "1.26"
+  GO_VERSION: "1.27"
 
 # Superseded pull-request runs are cancelled. Pushes to main and tags queue
 # instead: never cancel a half-pushed image or release.
@@ -87,10 +87,10 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           check-latest: true
-      # No released golangci-lint binary type-checks against a `go 1.26`
+      # No released golangci-lint binary type-checks against a `go 1.27`
       # module yet; go run builds it from source against this module's own
       # toolchain instead of fetching a prebuilt binary. See .golangci.yml.
-      - run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run ./...
+      - run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
       # gofmt, not gofumpt: plain gofmt has no tool-version drift (see the
       # note in .golangci.yml). gen/ is generated, but generated gofmt'd.
       - name: gofmt
