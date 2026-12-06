@@ -16,7 +16,7 @@ BUF_VERSION="${HIVED_BUF_VERSION:-v1.47.2}"
 # Keep these in sync with the google.golang.org/protobuf and
 # connectrpc.com/connect versions pinned in go.mod.
 PROTOC_GEN_GO_VERSION="${HIVED_PROTOC_GEN_GO_VERSION:-v1.36.12}"
-PROTOC_GEN_CONNECT_GO_VERSION="${HIVED_PROTOC_GEN_CONNECT_GO_VERSION:-v1.20.0}"
+PROTOC_GEN_CONNECT_GO_VERSION="${HIVED_PROTOC_GEN_CONNECT_GO_VERSION:-v1.21.1}"
 
 mkdir -p "${REPO_ROOT}/.gocache" "${REPO_ROOT}/.gomodcache" "${REPO_ROOT}/.gotools"
 
