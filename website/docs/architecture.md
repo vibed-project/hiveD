@@ -27,15 +27,15 @@ title: Architecture
                   mindD <--+
 ```
 
-Of that picture, v0.1.0 implements the Keeper box and its Postgres-backed
-resource API. The Cell, the Drone, the Executors, the Model Gateway and the
-Tool Broker are not built. The Drone and Tool Broker wire contracts are
+Of that picture, v0.1.0 implemented only the Keeper box and its
+Postgres-backed resource API. The Drone and Tool Broker wire contracts are
 defined in `proto/hived/v1alpha1` so that building them does not require a
 breaking API change. The Model Gateway has no proto contract: it is plain
 OpenAI-compatible HTTP.
 
-Since v0.1.0, `main` has gained the `Executor` interface, the `local-docker`
-Executor, a Scheduler, `DroneService` and the [Model Gateway](#model-gateway).
+v0.2.0 adds the `Executor` interface, the `local-docker` Executor, a
+Scheduler, `DroneService`, the [Model Gateway](#model-gateway) and the
+[Tool Broker](#tool-broker).
 The Drone is still not built. See
 [How a Run is scheduled](#how-a-run-is-scheduled).
 
@@ -48,7 +48,7 @@ hiveD is two binaries with one hard line between them.
 | Where it runs | Control plane, alongside Postgres | Inside every Cell |
 | Owns | Resources, scheduling, identity, policy, budgets, audit | The agent loop, checkpoints, tool and model calls |
 | Never does | Executes agent logic | Makes a policy decision |
-| Status | Implemented, with the Scheduler on `main` | Not built yet |
+| Status | Implemented, with the Scheduler since v0.2.0 | Not built yet |
 
 The reason for the split is that agent code is untrusted. It is arbitrary
 user code, often driven by model output, running in a sandbox. If the
@@ -103,18 +103,18 @@ Colony (hive-scoped)
 | Agent | Colony | Mutable |
 | AgentVersion | Colony | Spec immutable |
 | Tool | Colony | Mutable |
-| Run | Colony | Only `spec.cancel` mutable, and it cannot be cleared (unreleased, since v0.1.0); status written by the Scheduler |
+| Run | Colony | Only `spec.cancel` mutable, and it cannot be cleared (since v0.2.0); status written by the Scheduler |
 | Event | Colony + Run | Append-only |
 
-Relationships are by name. In v0.1.0 they are **not** validated: writes do
-not check that the referenced Colony or Agent exists, so a typo creates an
-orphaned resource. On `main` (unreleased, since v0.1.0) they are: a missing
+Relationships are by name. In v0.1.0 they were **not** validated: writes did
+not check that the referenced Colony or Agent exists, so a typo created an
+orphaned resource. Since v0.2.0 they are: a missing
 Colony, Agent or Run is rejected with `FailedPrecondition`. Field-level
 detail is in the [resource reference](./resources.md).
 
 ## How a Run is scheduled
 
-This is on `main`, unreleased since v0.1.0, and only happens when the Keeper
+This is new in v0.2.0, and only happens when the Keeper
 has an [executor configured](./quickstart.md#running-cells).
 
 | Phase | What moves it on |
@@ -155,7 +155,7 @@ adequate for development and not for large histories.
 
 ## Model Gateway
 
-On `main`, unreleased since v0.1.0. A Drone calls its model at
+New in v0.2.0. A Drone calls its model at
 `POST <modelGatewayUrl>/chat/completions`, with its Run token, as it would call
 OpenAI's API. Responses are not streamed. The provider's key stays in the
 Keeper (ADR-0006).
@@ -183,7 +183,7 @@ only by the input of its last call. A Drone's own token counts are ignored.
 
 ## Tool Broker
 
-On `main`, unreleased since v0.1.0. A Drone lists and calls its tools through
+New in v0.2.0. A Drone lists and calls its tools through
 `ToolBrokerService` on the Keeper, with its Run token, at
 `RunManifest.toolBrokerUrl`. Only the Keeper contacts a tool server (ADR-0007).
 
@@ -241,7 +241,7 @@ the optimistic-concurrency token.
 
 **Optimistic concurrency.** `Apply` takes an optional `ifResourceVersion`. If
 it is set and does not match the stored value, the write is rejected with
-`CodeAborted`. On `main` (unreleased, since v0.1.0), `0` means the resource
+`CodeAborted`. Since v0.2.0, `0` means the resource
 must not exist yet, and any other value never creates it; an identical
 re-apply of an existing AgentVersion succeeds whatever the value. Status writes
 inside the Keeper have no unconditional form: each names the version it was
@@ -297,8 +297,8 @@ under `gen/` is ever hand-edited.
 
 One server interceptor covers every service: it authenticates, authorizes,
 recovers panics as `CodeInternal`, logs, and records the
-`hived_keeper_rpc_total` metric. v0.1.0 accepts any token. On `main`
-(unreleased, since v0.1.0) the Keeper verifies PASETO tokens, and every RPC
+`hived_keeper_rpc_total` metric. v0.1.0 accepted any token. Since v0.2.0
+the Keeper verifies PASETO tokens, and every RPC
 needs an explicit authorization rule (`internal/api/authz.go`), which also
 confines Cell tokens to their own Run (ADR-0002). Colony scoping is a second,
 separate check in `internal/api/scope.go`: a colony-bound principal is
@@ -337,8 +337,8 @@ internals. `scripts/check-import-boundary.sh` enforces this in CI. This also
 means hiveD's dependency surface toward vibeD and mindD is something hiveD
 controls, rather than whatever those repos happen to expose.
 
-Neither integration ships in v0.1.0, which also contains no Executor. On
-`main`, the Keeper can give Drones access to mindD through a client generated
+Neither integration shipped in v0.1.0, which also contained no Executor.
+Since v0.2.0, the Keeper can give Drones access to mindD through a client generated
 from mindD's vendored API. mindD separates Colonies when configured to, but
 **not the Runs within a Colony** (ADR-0004). The vibeD integration is not
 built.
