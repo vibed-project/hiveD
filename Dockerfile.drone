@@ -5,7 +5,7 @@
 # than the default loop builds its own image from this one.
 
 # --- build stage --------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 
 # See the Dockerfile for why these have no defaults.
 ARG TARGETOS
