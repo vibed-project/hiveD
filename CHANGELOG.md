@@ -9,9 +9,30 @@ between minor versions.
 
 ## [Unreleased]
 
-M1 (first colony) is complete: a Run executes end to end in a Cell, and when
-its Cell is killed it resumes from its last checkpoint in a new one. The M1
-acceptance test checks it in CI.
+## [0.3.0] - 2026-12-13
+
+Third tagged release. It completes M1 (first colony): a Run executes end to
+end in a Cell, and when its Cell is killed it resumes from its last
+checkpoint in a new one. The M1 acceptance test checks it in CI. It also
+carries the first M2 step, the `Policy` resource, which is stored and
+validated but not enforced yet.
+
+### Upgrading from 0.2.0
+
+- No new database migrations and no required configuration changes.
+- To run agents, configure the Drone image
+  `ghcr.io/vibed-project/hived-drone:v0.3.0` (see the Quickstart's "Running
+  Cells").
+- An AgentVersion's `spec.policies` must now name Policies that exist, and a
+  Colony's or AgentVersion's `spec.policies` may not repeat a name or hold an
+  invalid one. These lists were never read before, so clear them if a
+  re-apply fails.
+- The Cells of lost attempts are now kept, stopped, until the Run finishes,
+  and with `HIVED_CELL_RETENTION` for a while after. Docker's default address
+  pools hold about 30 Cell networks, so keep the retention short on a busy
+  Docker host.
+- `ColonySpec.modelAllowlist` is deprecated. It was never enforced; use a
+  Policy's `models` rules.
 
 ### Added
 
@@ -61,7 +82,6 @@ acceptance test checks it in CI.
   apply fails with `FailedPrecondition`. A Colony's `spec.policies` may name
   ones that do not exist yet. In both, a name must be a valid resource name
   and may appear only once, or the apply fails with `InvalidArgument`.
-
 - The Scheduler stops the Cell of a lost attempt and keeps it, with its logs,
   until the Run is finished, instead of removing it at once. The next Cell is
   still created only once every earlier one has stopped.
@@ -71,6 +91,12 @@ acceptance test checks it in CI.
   so the integration tests still reach a Postgres on the host.
 - hiveD builds with Go 1.27, and the compose stack runs Postgres 19. Its
   Postgres services keep no data between stacks, so nothing needs upgrading.
+
+### Deprecated
+
+- `ColonySpec.modelAllowlist` (`model_allowlist` in the proto). Nothing ever
+  enforced it, and a Policy's `models` rules replace it (ADR-0009). It will be
+  removed before v1.
 
 ## [0.2.0] - 2026-12-06
 
@@ -418,6 +444,7 @@ real PASETO token issuance, real mindD memory integration, the Python SDK,
 the Helm chart, and OpenAPI publication. See `CLAUDE.md` for the full
 scope and out-of-scope breakdown of the current milestone.
 
-[Unreleased]: https://github.com/vibed-project/hiveD/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/vibed-project/hiveD/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/vibed-project/hiveD/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/vibed-project/hiveD/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/vibed-project/hiveD/releases/tag/v0.1.0

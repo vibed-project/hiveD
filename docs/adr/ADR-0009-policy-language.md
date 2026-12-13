@@ -162,7 +162,8 @@ the Run's phase becomes `WAITING_FOR_APPROVAL`.
 Egress rules (they need an Executor that enforces them, ADR-0003), memory data
 classes, cost caps, per-Session budgets, conditions on a call's arguments, time
 windows, and a general rule language. `ColonySpec.model_allowlist`, which
-nothing ever enforced, is superseded by `models` rules and will be deprecated.
+nothing ever enforced, is superseded by `models` rules and is deprecated
+since v0.3.0.
 `ColonySpec.executor_allowlist` stays until there is a second Executor to
 choose from.
 

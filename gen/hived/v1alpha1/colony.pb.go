@@ -163,11 +163,18 @@ type ColonySpec struct {
 	Policies []string `protobuf:"bytes,3,rep,name=policies,proto3" json:"policies,omitempty"`
 	// MemoryRoot is the mindD path root this Colony's Runs are scoped under.
 	// See ADR-0004 for the interim mapping onto mindD's tenant claim.
-	MemoryRoot        string   `protobuf:"bytes,4,opt,name=memory_root,json=memoryRoot,proto3" json:"memory_root,omitempty"`
+	MemoryRoot string `protobuf:"bytes,4,opt,name=memory_root,json=memoryRoot,proto3" json:"memory_root,omitempty"`
+	// ExecutorAllowlist names the Executors Runs here may use. Stored, not
+	// enforced; it stays until there is a second Executor to choose from.
 	ExecutorAllowlist []string `protobuf:"bytes,5,rep,name=executor_allowlist,json=executorAllowlist,proto3" json:"executor_allowlist,omitempty"`
-	ModelAllowlist    []string `protobuf:"bytes,6,rep,name=model_allowlist,json=modelAllowlist,proto3" json:"model_allowlist,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// ModelAllowlist is deprecated since v0.3.0 and was never enforced. Use the
+	// models rules of a Policy instead (ADR-0009). It will be removed before
+	// v1.
+	//
+	// Deprecated: Marked as deprecated in hived/v1alpha1/colony.proto.
+	ModelAllowlist []string `protobuf:"bytes,6,rep,name=model_allowlist,json=modelAllowlist,proto3" json:"model_allowlist,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ColonySpec) Reset() {
@@ -235,6 +242,7 @@ func (x *ColonySpec) GetExecutorAllowlist() []string {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in hived/v1alpha1/colony.proto.
 func (x *ColonySpec) GetModelAllowlist() []string {
 	if x != nil {
 		return x.ModelAllowlist
@@ -308,7 +316,7 @@ const file_hived_v1alpha1_colony_proto_rawDesc = "" +
 	"\x11max_runs_per_hour\x18\x02 \x01(\x03R\x0emaxRunsPerHour\x12!\n" +
 	"\ftoken_budget\x18\x03 \x01(\x03R\vtokenBudget\x12\x1f\n" +
 	"\vcost_budget\x18\x04 \x01(\tR\n" +
-	"costBudget\"\xf4\x01\n" +
+	"costBudget\"\xf8\x01\n" +
 	"\n" +
 	"ColonySpec\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12.\n" +
@@ -316,8 +324,8 @@ const file_hived_v1alpha1_colony_proto_rawDesc = "" +
 	"\bpolicies\x18\x03 \x03(\tR\bpolicies\x12\x1f\n" +
 	"\vmemory_root\x18\x04 \x01(\tR\n" +
 	"memoryRoot\x12-\n" +
-	"\x12executor_allowlist\x18\x05 \x03(\tR\x11executorAllowlist\x12'\n" +
-	"\x0fmodel_allowlist\x18\x06 \x03(\tR\x0emodelAllowlist\"z\n" +
+	"\x12executor_allowlist\x18\x05 \x03(\tR\x11executorAllowlist\x12+\n" +
+	"\x0fmodel_allowlist\x18\x06 \x03(\tB\x02\x18\x01R\x0emodelAllowlist\"z\n" +
 	"\fColonyStatus\x129\n" +
 	"\n" +
 	"conditions\x18\x01 \x03(\v2\x19.hived.v1alpha1.ConditionR\n" +

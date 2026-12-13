@@ -33,8 +33,13 @@ message ColonySpec {
   // MemoryRoot is the mindD path root this Colony's Runs are scoped under.
   // See ADR-0004 for the interim mapping onto mindD's tenant claim.
   string memory_root = 4;
+  // ExecutorAllowlist names the Executors Runs here may use. Stored, not
+  // enforced; it stays until there is a second Executor to choose from.
   repeated string executor_allowlist = 5;
-  repeated string model_allowlist = 6;
+  // ModelAllowlist is deprecated since v0.3.0 and was never enforced. Use the
+  // models rules of a Policy instead (ADR-0009). It will be removed before
+  // v1.
+  repeated string model_allowlist = 6 [deprecated = true];
 }
 
 message ColonyStatus {
