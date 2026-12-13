@@ -17,5 +17,16 @@
   ],
   "child": [
     {"delay_ms": 3000, "content": "child done"}
+  ],
+  "nosy": [
+    {"tool_calls": [{"name": "hello-tools__greet", "arguments": "{\"name\": \"colony\"}"}]},
+    {"content": "greet:{{tool.error}}"}
+  ],
+  "careful": [
+    {"tool_calls": [{"name": "hello-tools__sleep", "arguments": "{\"seconds\": 1}"}]},
+    {"content": "result:{{tool.error}}"}
+  ],
+  "forbidden": [
+    {"content": "never"}
   ]
 }

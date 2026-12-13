@@ -273,3 +273,37 @@ func TestAgentVersionApplyChecksItsPolicies(t *testing.T) {
 		})
 	}
 }
+
+// Re-applying an AgentVersion that is stored with the same spec is a no-op
+// success (an invariant), even when a Policy created since would refuse it
+// as new. A different spec under the same name is still refused.
+func TestReapplyingAnAgentVersionIgnoresLaterPolicies(t *testing.T) {
+	s := store.NewMemoryStore()
+	seed(t, s, []string{"acme"}, "bot")
+	ctx := devCtx()
+	av := func(provider string) *connect.Request[v1alpha1.ApplyAgentVersionRequest] {
+		return connect.NewRequest(&v1alpha1.ApplyAgentVersionRequest{Object: &v1alpha1.AgentVersion{
+			Metadata: &v1alpha1.ObjectMeta{Colony: "acme", Name: "v1"},
+			Spec:     &v1alpha1.AgentVersionSpec{Agent: "bot", Model: &v1alpha1.ModelSpec{Provider: provider, Name: "m"}},
+		}})
+	}
+	if _, err := NewAgentVersionHandler(s).Apply(ctx, av("openai")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewColonyHandler(s).Apply(ctx, connect.NewRequest(&v1alpha1.ApplyColonyRequest{Object: &v1alpha1.Colony{
+		Metadata: &v1alpha1.ObjectMeta{Name: "acme"}, Spec: &v1alpha1.ColonySpec{Policies: []string{"ollama-only"}},
+	}})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewPolicyHandler(s).Apply(ctx, connect.NewRequest(&v1alpha1.ApplyPolicyRequest{Object: &v1alpha1.Policy{
+		Metadata: &v1alpha1.ObjectMeta{Colony: "acme", Name: "ollama-only"},
+		Spec:     &v1alpha1.PolicySpec{Models: &v1alpha1.ModelRules{Allow: []*v1alpha1.ModelMatcher{{Provider: "ollama"}}}},
+	}})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewAgentVersionHandler(s).Apply(ctx, av("openai")); err != nil {
+		t.Fatalf("re-apply of the stored spec: %v", err)
+	}
+	_, err := NewAgentVersionHandler(s).Apply(ctx, av("ollama"))
+	requireCode(t, err, connect.CodeFailedPrecondition)
+}

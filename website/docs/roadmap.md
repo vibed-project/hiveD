@@ -158,9 +158,15 @@ or its deadline passes. The Run is `WAITING_FOR_APPROVAL` meanwhile, and the
 decision is recorded as `ApprovalRequested` and `ApprovalDecided` Events. See
 [Approval gates](./resources.md#approval-gates).
 
+The acceptance test (`make test-acceptance`, also a CI job) checks the Policy
+work end to end on `main`: a Policy denies a tool and a model, and the Run
+sees neither; a held call waits in `WAITING_FOR_APPROVAL` and `hived approve`
+sends it once, or `--deny` sends nothing and tells the model why; killing the
+Cell or restarting the Keeper while a call waits loses nothing and sends it at
+most once; and every refusal and decision is an Event.
+
 | Planned | What it will do |
 |---|---|
-| Policy acceptance and close-out | End-to-end acceptance checks of policy and approvals, including a Cell killed and a Keeper restarted while a call waits, and the M2 release. |
 | The vibeD Executor and lane hints | Run Cells in vibeD, under the contract of ADR-0003. It needs vibeD to run a workload to completion and report its exit, which vibeD does not do yet, so it comes after the Policy engine. |
 
 ## Explicitly out of scope until a later milestone

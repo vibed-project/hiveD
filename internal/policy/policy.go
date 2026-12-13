@@ -181,6 +181,16 @@ type Tool struct {
 	RiskClass string
 }
 
+// ModelName is the name the model calls the tool by, as the Tool Broker
+// offers it and as ToolCalled and PolicyDenied Events name it: <tool>__<server
+// tool> for a tool of an MCP server.
+func (t Tool) ModelName() string {
+	if t.ServerTool != "" {
+		return t.Name + "__" + t.ServerTool
+	}
+	return t.Name
+}
+
 func (t Tool) String() string {
 	if t.ServerTool != "" {
 		return t.Name + "/" + t.ServerTool

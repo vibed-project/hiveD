@@ -101,7 +101,7 @@ scripts/           check-import-boundary.sh, go-in-podman.sh,
                    buf-in-podman.sh, goreleaser-in-podman.sh
 deploy/compose/    local dev docker-compose stack
 examples/          hello-agent: manifests, a fake script, an MCP server
-test/acceptance/   M1 acceptance test (tag acceptance), run by
+test/acceptance/   acceptance test of M1 and M2 Policy (tag acceptance), run by
                    scripts/acceptance.sh / make test-acceptance (Docker)
 ```
 

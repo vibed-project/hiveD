@@ -162,8 +162,8 @@ func TestDeniedToolsAreRecordedWhenTheRunIsScheduled(t *testing.T) {
 		}
 		subjects = append(subjects, e["subject"].(string))
 	}
-	if strings.Join(subjects, ",") != "docs/edit,shell/run" {
-		t.Fatalf("denied tools = %v, want docs/edit and shell/run (unclassified counts as destructive)", subjects)
+	if strings.Join(subjects, ",") != "docs__edit,shell__run" {
+		t.Fatalf("denied tools = %v, want docs__edit and shell__run (unclassified counts as destructive)", subjects)
 	}
 	h.tick()
 	if n := len(h.policyEvents("r1")); n != 2 {

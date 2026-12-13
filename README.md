@@ -46,7 +46,7 @@ and API, Postgres-backed store, `hived` CLI, docker-compose dev loop):
 - **Child Runs.** `spawn_run`, `wait_run` and `AGENT` Tools let a Run start
   child Runs and wait for their results.
 - **`hived logs`**, with `--follow`, shows the output of a Run's Cells.
-- **`examples/hello-agent`** and the M1 acceptance test
+- **`examples/hello-agent`** and the acceptance test
   (`make test-acceptance`), which kills Cells mid-run and checks the Run
   resumes.
 - **The `Policy` resource** (ADR-0009), the first M2 step: stored and
@@ -98,7 +98,7 @@ proto/hived/v1alpha1/  resource + service definitions (source of truth)
 gen/                generated Go code from proto/ — do not hand-edit
 deploy/compose/     local dev docker-compose stack
 examples/           runnable examples, starting with hello-agent
-test/acceptance/    the M1 acceptance test against a real stack
+test/acceptance/    the acceptance test (M1, and M2's Policies) against a real stack
 docs/adr/           architecture decision records
 ```
 

@@ -540,7 +540,7 @@ Keeper-emitted, written by the Scheduler and the Tool Broker:
 | `ToolCalled` | A Tool Broker call returned, was repeated or was denied. The Broker writes it, not the Drone. |
 | `ApprovalRequested` | On `main`. A Policy holds a tool call for a person. The payload names the `approval`, `tool`, `risk_class`, `policy` and `deadline`. |
 | `ApprovalDecided` | On `main`. An Approval was decided: `decision` is `approved`, `denied` or `expired`, with `decided_by` and `reason`. |
-| `PolicyDenied` | On `main`. A Policy refused a tool, a model or a limit. The payload names `what` (`tool`, `model` or `limit`), the `subject`, the `policy` and its `reason`. Written by the Scheduler, the Tool Broker and the Model Gateway. |
+| `PolicyDenied` | On `main`. A Policy refused a tool, a model or a limit. The payload names `what` (`tool`, `model` or `limit`), the `subject` (a tool by the name the model calls it, such as `files__write`; a model as `provider/name`), the `policy` and its `reason`. Written by the Scheduler, the Tool Broker and the Model Gateway. |
 
 Drone-emitted, authenticated with the Run token:
 

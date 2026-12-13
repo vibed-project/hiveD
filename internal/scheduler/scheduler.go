@@ -483,7 +483,7 @@ func (s *Scheduler) emitDeniedTools(ctx context.Context, r *runs.Run, av *v1alph
 		}
 		for _, t := range tools {
 			if d := policy.CheckTool(r.Status.GetPolicy(), t); d != nil {
-				s.emit(ctx, events.PolicyDenied(ref(r), r.Status.Attempt, events.DeniedTool, t.String(), d.Policy, d.Reason))
+				s.emit(ctx, events.PolicyDenied(ref(r), r.Status.Attempt, events.DeniedTool, t.ModelName(), d.Policy, d.Reason))
 			}
 		}
 	}

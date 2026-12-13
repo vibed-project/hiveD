@@ -1,6 +1,7 @@
 //go:build acceptance
 
-// Package acceptance is hiveD's M1 acceptance test. It drives a running
+// Package acceptance is hiveD's acceptance test: M1's, and M2's Policy and
+// approval scenarios in policy_test.go. It drives a running
 // stack: a Keeper with the local-docker Executor, the Drone image, mindD, the
 // fake model following testdata/fake-script.json, and examples/hello-agent's
 // MCP server. scripts/acceptance.sh starts that stack and runs this test
@@ -41,6 +42,7 @@ type env struct {
 	server, token, cli, engine, keeper string
 	runs                               v1alpha1connect.RunServiceClient
 	events                             v1alpha1connect.EventServiceClient
+	approvals                          v1alpha1connect.ApprovalServiceClient
 }
 
 func setup(t *testing.T) *env {
@@ -58,6 +60,7 @@ func setup(t *testing.T) *env {
 	auth := connect.WithInterceptors(bearer(e.token))
 	e.runs = v1alpha1connect.NewRunServiceClient(http.DefaultClient, e.server, auth)
 	e.events = v1alpha1connect.NewEventServiceClient(http.DefaultClient, e.server, auth)
+	e.approvals = v1alpha1connect.NewApprovalServiceClient(http.DefaultClient, e.server, auth)
 	return e
 }
 
@@ -236,6 +239,7 @@ func (e *env) kill(t *testing.T, col, run string) (int32, int64) {
 func TestApplyManifests(t *testing.T) {
 	e := setup(t)
 	e.hived(t, "apply", "-f", "testdata/agents.yaml")
+	e.hived(t, "apply", "-f", "testdata/policy.yaml")
 	e.hived(t, "apply", "-f", "../../examples/hello-agent/hello.yaml")
 	e.hived(t, "apply", "-f", "../../examples/hello-agent/version-fake.yaml")
 }
