@@ -36,7 +36,7 @@ Dotted edges are not wired in hiveD but work over standard APIs: the Model
 Gateway's provider can be any OpenAI-compatible endpoint, so routeD can sit in
 front of an LLM gateway, and StewarD accepts hiveD run tokens for agents a
 user has bound to their profile, though nothing in a Cell sends one to it yet.
-Policy and approvals (ADR-0009) are built on `main`, not released yet.
+Policy and approvals (ADR-0009) are enforced in the Keeper since v0.4.0.
 
 The diagram shows `main`. v0.1.0 implemented only the API server and the
 Postgres-backed resource store, and accepted any token. The Drone and Tool
@@ -263,7 +263,7 @@ The image is `ghcr.io/vibed-project/hived-drone`, built from `Dockerfile.drone`.
 
 ## Policy
 
-On `main`, not released yet. Policies (ADR-0009) are evaluated only in the
+New in v0.4.0. Policies (ADR-0009) are evaluated only in the
 Keeper, at the points every request already passes through:
 
 - The **Scheduler** resolves the Policies that govern a Run when it first

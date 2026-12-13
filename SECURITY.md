@@ -3,11 +3,11 @@
 hiveD is a control plane for running AI agents with an explicit identity,
 policy, and audit model, see [docs/PROJECT.md](docs/PROJECT.md) sections 1 to 3.
 This document covers how to report a vulnerability and the security model
-the project is being built around. **hiveD is pre-alpha**: v0.3.0 is the latest
+the project is being built around. **hiveD is pre-alpha**: v0.4.0 is the latest
 tag, M1 is complete and M2 is in progress. Token issuance and verification
-are implemented. In v0.3.x Policies can be applied but are not enforced; on
-`main` all their rules are enforced, approval gates included. vibeD executor
-egress control does not exist yet. See [docs/adr/](docs/adr/) for what is drafted versus
+are implemented. Since v0.4.0 Policies are enforced, approval gates included;
+in v0.3.x they were stored but not enforced. vibeD executor egress control
+does not exist yet. See [docs/adr/](docs/adr/) for what is drafted versus
 built, and treat this document as a statement of intent as much as current
 behavior.
 
@@ -43,7 +43,7 @@ the next tagged release; there are no backports to earlier tags.
 | Version | Supported |
 |---------|-----------|
 | `main` | ✅ |
-| `v0.3.x` (latest tag) | ✅ |
+| `v0.4.x` (latest tag) | ✅ |
 | Older tags | ❌ |
 
 ### Verifying releases
@@ -243,7 +243,7 @@ checks every call it makes.
 
 ### Policy
 
-On `main`, not released yet. Policies (ADR-0009) are evaluated only in the
+Since v0.4.0. Policies (ADR-0009) are evaluated only in the
 Keeper, from a copy made when a Run is first scheduled.
 
 - **What they protect.** A Run is not offered, and cannot call, a tool its

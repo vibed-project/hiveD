@@ -1,6 +1,6 @@
 # hiveD
 
-**Status: pre-alpha. v0.3.0 released: M1 complete, M2 under way.** hiveD is a
+**Status: pre-alpha. v0.4.0 released: M1 complete, Policies of M2 done.** hiveD is a
 standalone, open-source control plane that defines, schedules, governs, and
 observes AI agents, running them inside isolated sandboxes (vibeD by default)
 and giving them durable memory (mindD by default).
@@ -9,7 +9,8 @@ The resource API and the `hived` CLI work. A Keeper with an executor
 configured schedules Runs into Cells, gives them access to mindD, and serves
 them models and MCP tools. The Drone, the program that does an agent's work
 inside a Cell, runs the agent loop there, so since v0.3.0 an agent runs end
-to end and survives losing its Cell.
+to end and survives losing its Cell. Since v0.4.0 the Keeper enforces
+Policies, and holds risky tool calls until an operator approves them.
 
 > vibeD builds the cells, mindD keeps the memory, hiveD runs the colony.
 
@@ -33,7 +34,25 @@ See [docs/PROJECT.md](docs/PROJECT.md) for the full design brief and
 | Keeper | The hiveD control plane process itself (API server + controllers). Binary `hived-keeper`. |
 | Drone | The runtime binary injected into every Cell that executes the agent loop and talks to the Keeper. Binary `hived-drone`. Since v0.3.0. |
 
-## What's in v0.3.0
+## What's in v0.4.0
+
+v0.4.0 is the fourth tagged release. It completes the Policy half of M2
+(ADR-0009):
+
+- **Policy enforcement.** The Scheduler copies the Policies that govern a Run
+  into it when it is scheduled. The Tool Broker leaves denied tools out and
+  refuses calls to them, the Model Gateway refuses denied models, and limits
+  get the Policies' ceilings. Each refusal is a `PolicyDenied` Event.
+- **Approval gates.** A tool call an approval rule matches is held, not sent.
+  The Run is `WAITING_FOR_APPROVAL` until `hived approve <approval>` lets the
+  call through once, `--deny` refuses it, or its deadline passes. A lost Cell
+  or a restarted Keeper finds the call still held.
+- **Acceptance scenarios** for both, in `make test-acceptance` and in CI.
+
+Upgrading from v0.3.x runs a database migration and needs the Drone image of
+the same version: see [CHANGELOG.md](CHANGELOG.md).
+
+## What was in v0.3.0
 
 v0.3.0 is the third tagged release. It completes M1 on top of v0.2.0
 (authentication, Colony scoping, the Scheduler and `local-docker` Executor,
@@ -54,7 +73,6 @@ and API, Postgres-backed store, `hived` CLI, docker-compose dev loop):
 - **Signed releases**: the Keeper and Drone images and `checksums.txt` are signed with
   Sigstore cosign.
 
-Upgrading from v0.2.0 needs no migration: see [CHANGELOG.md](CHANGELOG.md).
 See [CLAUDE.md](CLAUDE.md) for the current milestone's scope and
 [docs/PROJECT.md](docs/PROJECT.md) for the design brief behind it.
 
@@ -83,8 +101,8 @@ See [CLAUDE.md](CLAUDE.md) for the current milestone's scope and
 The Keeper never executes agent logic. The Drone never makes policy
 decisions. Only the Keeper (control plane) and its Postgres-backed
 resource API exist in M0. The Cell, Drone, `local-docker` Executor, Model
-Gateway and Tool Broker are M1, complete in v0.3.0. Policy and the vibeD
-Executor are M2.
+Gateway and Tool Broker are M1, complete in v0.3.0. Policy is M2, enforced
+since v0.4.0. The vibeD Executor is M2 too and not built yet.
 
 ## Repository layout
 
@@ -115,8 +133,8 @@ go install github.com/vibed-project/hiveD/cmd/hived@latest
 The Keeper also ships as a container image:
 
 ```bash
-docker pull ghcr.io/vibed-project/hived-keeper:v0.3.1
-docker pull ghcr.io/vibed-project/hived-drone:v0.3.1
+docker pull ghcr.io/vibed-project/hived-keeper:v0.4.0
+docker pull ghcr.io/vibed-project/hived-drone:v0.4.0
 ```
 
 ## Quickstart
@@ -178,8 +196,8 @@ EOF
 # configures no executor.
 ```
 
-In v0.3.x `./bin/hived approve run-1` exits non-zero with a "not implemented"
-message. On `main` it decides tool calls a Policy holds, by Approval name. `./bin/hived logs run-1` needs
+`./bin/hived approve <approval>` decides a tool call a Policy holds; list them
+with `./bin/hived --colony acme get approvals`. `./bin/hived logs run-1` needs
 a Keeper that runs Cells (`deploy/compose/cells.yaml`).
 
 ## Contributing

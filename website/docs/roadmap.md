@@ -11,8 +11,9 @@ may still change between minor versions, and all ADRs are Draft.
 Work is organized into milestones. M0 (foundations) is complete and shipped as
 v0.1.0. M1 (first colony) is complete: a Run executes end to end and survives
 losing its Cell. v0.2.0 shipped the first M1 work packages and
-[v0.3.0 the rest](#m1-shipped-in-v030). M2, the Policy engine and the vibeD
-Executor, is [in progress](#m2-in-progress).
+[v0.3.0 the rest](#m1-shipped-in-v030). M2 is [in progress](#m2-in-progress):
+its Policy engine and approval gates shipped in v0.4.0, and the vibeD
+Executor is still to come.
 
 ## M0: shipped in v0.1.0
 
@@ -140,26 +141,31 @@ its last checkpoint in a new Cell. Met: the acceptance test
 
 ## M2: in progress
 
+M2 has two parts. The first, the Policy engine and approval gates, is done
+and shipped in v0.4.0; see the `[0.4.0]` section of `CHANGELOG.md`, including
+what to change when upgrading from v0.3.x. The second, the vibeD Executor, is
+planned.
+
 Shipped in v0.3.0: the `Policy` resource
 ([ADR-0009](https://github.com/vibed-project/hiveD/blob/main/docs/adr/ADR-0009-policy-language.md)).
 `hived apply`, `get` and `watch` handle it, and the Keeper validates it, but
 nothing enforces it there. `Colony.spec.modelAllowlist` is deprecated in its
 favour.
 
-On `main`, not released yet: **enforcement of tools, models and limits.** The
+Shipped in v0.4.0: **enforcement of tools, models and limits.** The
 Scheduler copies a Run's Policies into it when it is scheduled, and the Tool
 Broker, the Model Gateway and the Drone's limits follow that copy. Each
 refusal is a `PolicyDenied` Event. `Tool.spec.riskClass` is a closed set. See
 [Policy](./resources.md#enforcement).
 
-On `main`, not released yet: **approval gates.** A tool call an approval rule
+Shipped in v0.4.0: **approval gates.** A tool call an approval rule
 matches is held, not sent, until an operator decides it with `hived approve`
 or its deadline passes. The Run is `WAITING_FOR_APPROVAL` meanwhile, and the
 decision is recorded as `ApprovalRequested` and `ApprovalDecided` Events. See
 [Approval gates](./resources.md#approval-gates).
 
 The acceptance test (`make test-acceptance`, also a CI job) checks the Policy
-work end to end on `main`: a Policy denies a tool and a model, and the Run
+work end to end since v0.4.0: a Policy denies a tool and a model, and the Run
 sees neither; a held call waits in `WAITING_FOR_APPROVAL` and `hived approve`
 sends it once, or `--deny` sends nothing and tells the model why; killing the
 Cell or restarting the Keeper while a call waits loses nothing and sends it at
@@ -187,6 +193,23 @@ seems to require one of them should be flagged rather than built.
 | The run inspector UI | |
 | OpenAPI publication | |
 
+## Known limitations in v0.4.0
+
+**Policies cover tools, models, limits and approvals only.** Egress, memory
+scopes, data classes, a call's arguments and spending in money are not Policy
+rules yet (a Policy caps tokens, not cost). A Run keeps the Policies it was
+first scheduled with; changing a Policy affects only Runs scheduled after.
+
+**Any operator of a Colony may decide its Approvals.** There is no separate
+approver role, and nothing notifies anyone that a call waits: list them with
+`hived get approvals`.
+
+**A waiting Run keeps its Cell.** A call held for approval keeps the Run's
+Cell running until the decision, and the Run's time limit keeps counting.
+
+The limitations of v0.3.0 below apply too, except where this page says they
+are fixed in v0.4.0.
+
 ## Known limitations in v0.3.0
 
 **The Drone appends no Events.** The Drone-emitted types of ADR-0005, such as
@@ -202,12 +225,7 @@ refuses `since` for now.
 
 **Policy is stored, not evaluated** in v0.3.x. A `Policy` can be applied and
 is validated, but changes nothing a Run can do, `Tool.spec.riskClass` is not
-enforced, and `hived approve` exits non-zero by design. On `main` every rule
-is enforced and `hived approve` works.
-
-**A waiting Run keeps its Cell** on `main`. A call held for approval keeps
-the Run's Cell running until the decision, and the Run's time limit keeps
-counting.
+enforced, and `hived approve` exits non-zero by design. Fixed in v0.4.0.
 
 **A timed-out Run usually ends `FAILED`** ("ran past its time limit"), not
 `TIMED_OUT`: the Drone and the Keeper both enforce the limit, and the Drone
