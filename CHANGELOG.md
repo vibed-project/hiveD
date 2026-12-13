@@ -9,6 +9,20 @@ between minor versions.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-13
+
+v0.3.0 was tagged and its images were published, but its release failed
+before the binaries were attached: GoReleaser refused archives with different
+numbers of binaries. v0.3.1 has the same code as v0.3.0, and is the first
+release with binary archives since v0.2.0. Use v0.3.1.
+
+### Fixed
+
+- The release archives: the Linux ones carry `hived-drone` and the others do
+  not, which GoReleaser now allows explicitly. The local
+  `scripts/goreleaser-in-podman.sh` uses the GoReleaser version CI uses
+  (v2.20.6), so `check` catches this.
+
 ## [0.3.0] - 2026-12-13
 
 Third tagged release. It completes M1 (first colony): a Run executes end to
@@ -444,7 +458,8 @@ real PASETO token issuance, real mindD memory integration, the Python SDK,
 the Helm chart, and OpenAPI publication. See `CLAUDE.md` for the full
 scope and out-of-scope breakdown of the current milestone.
 
-[Unreleased]: https://github.com/vibed-project/hiveD/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/vibed-project/hiveD/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/vibed-project/hiveD/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/vibed-project/hiveD/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/vibed-project/hiveD/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/vibed-project/hiveD/releases/tag/v0.1.0

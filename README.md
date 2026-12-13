@@ -115,8 +115,8 @@ go install github.com/vibed-project/hiveD/cmd/hived@latest
 The Keeper also ships as a container image:
 
 ```bash
-docker pull ghcr.io/vibed-project/hived-keeper:v0.3.0
-docker pull ghcr.io/vibed-project/hived-drone:v0.3.0
+docker pull ghcr.io/vibed-project/hived-keeper:v0.3.1
+docker pull ghcr.io/vibed-project/hived-drone:v0.3.1
 ```
 
 ## Quickstart

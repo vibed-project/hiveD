@@ -6,7 +6,7 @@ title: Quickstart
 # Quickstart
 
 This page takes you from nothing to a running Keeper with a Colony, an Agent
-and a Run. Everything here works against v0.3.0.
+and a Run. Everything here works against v0.3.1.
 
 Read the honest ending first: the Run you create at the end will sit in
 `RUN_PHASE_PENDING` and never execute, because the compose stack configures
@@ -66,14 +66,14 @@ make build       # produces bin/hived-keeper
 The Keeper ships as a container image:
 
 ```bash
-docker pull ghcr.io/vibed-project/hived-keeper:v0.3.0
+docker pull ghcr.io/vibed-project/hived-keeper:v0.3.1
 ```
 
 The image is multi-arch (linux amd64 and arm64). The Drone, which runs inside
 each Cell, has its own image, published with every release since v0.3.0:
 
 ```bash
-docker pull ghcr.io/vibed-project/hived-drone:v0.3.0
+docker pull ghcr.io/vibed-project/hived-drone:v0.3.1
 ```
 
 Pin a version tag. `:latest` is republished on every push to `main`, not only

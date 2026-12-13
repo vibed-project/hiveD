@@ -13,7 +13,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GO_IMAGE="${HIVED_GO_IMAGE:-docker.io/library/golang:1.27}"
-GORELEASER_VERSION="${HIVED_GORELEASER_VERSION:-v2.12.7}"
+GORELEASER_VERSION="${HIVED_GORELEASER_VERSION:-v2.20.6}"
 
 # shellcheck source=scripts/container-engine.sh
 . "${REPO_ROOT}/scripts/container-engine.sh"
