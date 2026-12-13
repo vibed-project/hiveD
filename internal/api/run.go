@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -18,6 +19,10 @@ import (
 // only spec.cancel may change, and only from unset to set.
 type RunHandler struct {
 	store store.ResourceStore
+	// cells serves Logs; nil on a Keeper without an Executor (logs.go).
+	cells LogSource
+	// logPoll is how often a log follower looks for the next attempt.
+	logPoll time.Duration
 }
 
 func NewRunHandler(s store.ResourceStore) *RunHandler {
@@ -207,11 +212,4 @@ func (h *RunHandler) Watch(ctx context.Context, req *connect.Request[v1alpha1.Wa
 		}
 		return out, nil
 	}, stream.Send)
-}
-
-// Logs is the operator-facing log stream. It needs an Executor to read
-// Cell output from and a Scheduler to know the Run's current Cell; until
-// both exist it is honest about that rather than returning an empty stream.
-func (h *RunHandler) Logs(_ context.Context, _ *connect.Request[v1alpha1.RunLogsRequest], _ *connect.ServerStream[v1alpha1.RunLogChunk]) error {
-	return connect.NewError(connect.CodeUnimplemented, errors.New("api: Run logs are not available until the Executor and Scheduler exist"))
 }

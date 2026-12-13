@@ -553,8 +553,10 @@ type RunServiceClient interface {
 	Get(context.Context, *connect.Request[v1alpha1.GetRunRequest]) (*connect.Response[v1alpha1.Run], error)
 	List(context.Context, *connect.Request[v1alpha1.ListRunsRequest]) (*connect.Response[v1alpha1.ListRunsResponse], error)
 	Watch(context.Context, *connect.Request[v1alpha1.WatchRunsRequest]) (*connect.ServerStreamForClient[v1alpha1.RunWatchEvent], error)
-	// Logs streams the Run's Cell output via the Executor. Returns
-	// CodeUnimplemented until the Executor and Scheduler exist.
+	// Logs streams the output of the Run's Cells via the Executor, oldest
+	// attempt first. Cells are kept until the Run is terminal (and for the
+	// Keeper's cell retention after that), so earlier attempts can be read.
+	// Returns CodeUnimplemented on a Keeper that runs no Executor.
 	Logs(context.Context, *connect.Request[v1alpha1.RunLogsRequest]) (*connect.ServerStreamForClient[v1alpha1.RunLogChunk], error)
 }
 
@@ -644,8 +646,10 @@ type RunServiceHandler interface {
 	Get(context.Context, *connect.Request[v1alpha1.GetRunRequest]) (*connect.Response[v1alpha1.Run], error)
 	List(context.Context, *connect.Request[v1alpha1.ListRunsRequest]) (*connect.Response[v1alpha1.ListRunsResponse], error)
 	Watch(context.Context, *connect.Request[v1alpha1.WatchRunsRequest], *connect.ServerStream[v1alpha1.RunWatchEvent]) error
-	// Logs streams the Run's Cell output via the Executor. Returns
-	// CodeUnimplemented until the Executor and Scheduler exist.
+	// Logs streams the output of the Run's Cells via the Executor, oldest
+	// attempt first. Cells are kept until the Run is terminal (and for the
+	// Keeper's cell retention after that), so earlier attempts can be read.
+	// Returns CodeUnimplemented on a Keeper that runs no Executor.
 	Logs(context.Context, *connect.Request[v1alpha1.RunLogsRequest], *connect.ServerStream[v1alpha1.RunLogChunk]) error
 }
 

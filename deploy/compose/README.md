@@ -84,5 +84,8 @@ What the overlay changes, and what that costs:
   `hived-mind`, which Cells use to reach them. Cells can reach every port those
   containers listen on.
 - **No tool servers**: set `HIVED_TOOL_ENDPOINTS` to let Runs call MCP tools.
+- **Logs**: `hived logs <run> --follow` prints every attempt's Cell. Stopped
+  Cells are removed when the Run ends; export `HIVED_CELL_RETENTION` (such as
+  `10m`) before `up` to read them afterwards.
 - **The fake model** answers `done` unless `HIVED_MODEL_FAKE_SCRIPT` names a
   JSON script. Set `spec.model.provider` to `fake` in the AgentVersion.

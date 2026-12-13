@@ -14,7 +14,11 @@
 //     finishes and is found gone at the same moment, one write wins.
 //   - The next attempt is recorded first, which locks the old Cell out of the
 //     API, and its Cell is created only once the Executor has confirmed that
-//     no Cell of another attempt exists.
+//     no Cell of another attempt is still running.
+//
+// The Cells of earlier attempts are stopped but kept until the Run is
+// terminal, and for CellRetention after that, so that their logs can still
+// be read (RunService.Logs). Then they are removed.
 //
 // One Keeper per hive is assumed. Events are written after the status change
 // they describe, so a crash in between loses the Event; the status is what
@@ -79,6 +83,11 @@ type Config struct {
 	CancelGrace time.Duration
 	// ExitGrace is how long the Cell of a finished Run has to exit by itself.
 	ExitGrace time.Duration
+	// CellRetention is how long the stopped Cells of a terminal Run are kept,
+	// counted from when it ended, so that their logs stay readable. Zero
+	// removes them as soon as they have stopped. Unlike the other fields,
+	// zero is not replaced by a default.
+	CellRetention time.Duration
 	// ProvisionRetry is the pause after a failed Provision.
 	ProvisionRetry time.Duration
 	// CallTimeout bounds each Executor call.
@@ -137,6 +146,9 @@ func New(ctx context.Context, cfg Config, resources store.ResourceStore, es stor
 	def(&cfg.ExitGrace, 10*time.Second)
 	def(&cfg.ProvisionRetry, 5*time.Second)
 	def(&cfg.CallTimeout, 30*time.Second)
+	if cfg.CellRetention < 0 {
+		return nil, errors.New("scheduler: cell retention must not be negative")
+	}
 	if cfg.MaxAttempts <= 0 {
 		cfg.MaxAttempts = 3
 	}
@@ -513,6 +525,16 @@ func (s *Scheduler) cells(ctx context.Context, r *runs.Run) ([]executor.CellInfo
 	return slices.DeleteFunc(all, func(c executor.CellInfo) bool { return c.ID.RunUID != r.Resource.UID }), nil
 }
 
+// stop kills a Cell and keeps it, with its logs.
+func (s *Scheduler) stop(ctx context.Context, h executor.CellHandle) error {
+	cctx, cancel := s.call(ctx)
+	defer cancel()
+	if err := s.exec.Signal(cctx, h, executor.SignalKill); err != nil && !errors.Is(err, executor.ErrNotFound) {
+		return fmt.Errorf("scheduler: stop cell %s: %w", h.Ref, err)
+	}
+	return nil
+}
+
 func (s *Scheduler) destroy(ctx context.Context, h executor.CellHandle) error {
 	cctx, cancel := s.call(ctx)
 	defer cancel()
@@ -530,16 +552,33 @@ func (s *Scheduler) provision(ctx context.Context, r *runs.Run) error {
 	attempt := r.Status.Attempt
 
 	// Never let a second Cell of a Run come up while another may be alive.
+	// Earlier Cells are stopped, not removed, so their logs stay readable.
 	old, err := s.cells(ctx, r)
 	if err != nil {
 		return err
 	}
+	stopping := false
 	for _, c := range old {
-		if c.ID.Attempt != attempt {
+		if c.ID.Attempt == attempt {
+			continue
+		}
+		switch c.Status.State {
+		case executor.StateExited:
+		case executor.StateIncomplete:
+			// It never started, so it has no logs to keep.
 			if err := s.destroy(ctx, c.Handle); err != nil {
 				return err
 			}
+		default:
+			if err := s.stop(ctx, c.Handle); err != nil {
+				return err
+			}
+			// Signal does not wait. A later pass sees whether it stopped.
+			stopping = true
 		}
+	}
+	if stopping {
+		return nil
 	}
 
 	av, err := s.agentVersion(ctx, r.Resource.Colony, r.Status.AgentVersionRef)
@@ -717,8 +756,8 @@ func (s *Scheduler) silent(r *runs.Run) bool {
 }
 
 // lose ends the current attempt without a Finish: the Run gets another one,
-// or fails when it has used them all. The sweep removes the old Cell, and
-// provision will not create the next one before it is gone.
+// or fails when it has used them all. The sweep stops the old Cell, and
+// provision will not create the next one before it has stopped.
 func (s *Scheduler) lose(ctx context.Context, r *runs.Run, reason string) error {
 	attempt, cell := r.Status.Attempt, r.Status.CellRef
 	lost := events.CellLost(ref(r), cell, attempt, truncate(reason))
@@ -751,8 +790,9 @@ func (s *Scheduler) lose(ctx context.Context, r *runs.Run, reason string) error 
 	return nil
 }
 
-// sweep destroys every Cell that no unfinished attempt needs, including those
-// left by an earlier process. The Executor only lists this hive's Cells.
+// sweep stops or removes every Cell that no unfinished attempt needs,
+// including those left by an earlier process. The Executor only lists this
+// hive's Cells.
 func (s *Scheduler) sweep(ctx context.Context) error {
 	cctx, cancel := s.call(ctx)
 	defer cancel()
@@ -764,9 +804,13 @@ func (s *Scheduler) sweep(ctx context.Context) error {
 		// Each Run is read after the Cells were listed. An attempt is saved
 		// before its Cell is created, so a listed Cell is never newer than
 		// what is read here.
-		unneeded, err := s.unneeded(ctx, c)
-		if err == nil && unneeded {
+		action, err := s.disposition(ctx, c)
+		switch {
+		case err != nil:
+		case action == removeCell:
 			err = s.destroy(ctx, c.Handle)
+		case action == stopCell:
+			err = s.stop(ctx, c.Handle)
 		}
 		if err != nil && ctx.Err() == nil {
 			s.log.Error("cell cleanup failed", "cell", c.Handle.Ref, "error", err)
@@ -775,25 +819,52 @@ func (s *Scheduler) sweep(ctx context.Context) error {
 	return nil
 }
 
-func (s *Scheduler) unneeded(ctx context.Context, c executor.CellInfo) (bool, error) {
+// cellAction is what the sweep does with a Cell.
+type cellAction int
+
+const (
+	keepCell cellAction = iota
+	stopCell
+	removeCell
+)
+
+func (s *Scheduler) disposition(ctx context.Context, c executor.CellInfo) (cellAction, error) {
 	r, err := runs.Get(ctx, s.resources, c.ID.Colony, c.ID.Run)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
-		return true, nil
+		return removeCell, nil
 	case err != nil:
 		// Never destroy anything because the store could not be read.
-		return false, err
-	case r.Resource.UID != c.ID.RunUID || r.Status.Attempt != c.ID.Attempt:
-		return true, nil
+		return keepCell, err
+	case r.Resource.UID != c.ID.RunUID || c.ID.Attempt > r.Status.Attempt:
+		return removeCell, nil
 	case !runs.Terminal(r.Status.Phase):
-		return false, nil
+		if c.ID.Attempt == r.Status.Attempt {
+			return keepCell, nil
+		}
+		// An earlier attempt: keep its logs until the Run ends.
+		switch c.Status.State {
+		case executor.StateExited:
+			return keepCell, nil
+		case executor.StateIncomplete:
+			return removeCell, nil
+		}
+		return stopCell, nil
 	}
-	if runs.Condition(r.Status, runs.ConditionFinished) == nil {
-		return true, nil // the Keeper ended the Run: stop it now
+
+	ended := s.cfg.Now().Sub(r.Status.GetFinishedAt().AsTime())
+	// A Drone that finished gets time to exit cleanly. A Run the Keeper
+	// ended is stopped now.
+	finished := c.ID.Attempt == r.Status.Attempt && runs.Condition(r.Status, runs.ConditionFinished) != nil
+	switch {
+	case c.Status.State == executor.StateRunning && finished && ended < s.cfg.ExitGrace:
+		return keepCell, nil
+	case ended >= s.cfg.CellRetention || c.Status.State == executor.StateIncomplete:
+		return removeCell, nil
+	case c.Status.State == executor.StateRunning:
+		return stopCell, nil
 	}
-	// The Drone finished. Give it time to exit cleanly.
-	return c.Status.State != executor.StateRunning ||
-		s.cfg.Now().Sub(r.Status.GetFinishedAt().AsTime()) >= s.cfg.ExitGrace, nil
+	return keepCell, nil
 }
 
 // truncate bounds a status message without splitting a character.

@@ -1273,7 +1273,9 @@ type RunLogsRequest struct {
 	Name   string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// Follow keeps the stream open across Cell replacements until the Run is
 	// terminal.
-	Follow        bool                   `protobuf:"varint,3,opt,name=follow,proto3" json:"follow,omitempty"`
+	Follow bool `protobuf:"varint,3,opt,name=follow,proto3" json:"follow,omitempty"`
+	// Since is reserved. Setting it is refused with INVALID_ARGUMENT, because
+	// no Executor can filter by time yet.
 	Since         *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=since,proto3" json:"since,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1337,15 +1339,22 @@ func (x *RunLogsRequest) GetSince() *timestamppb.Timestamp {
 	return nil
 }
 
+// RunLogChunk is a piece of one Cell's output. The Cells of a Run are sent in
+// attempt order, and each one starts with a chunk that has no data, so a
+// reader can mark where an attempt begins even if its Cell printed nothing.
 type RunLogChunk struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Ts    *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=ts,proto3" json:"ts,omitempty"`
-	// Stream is "stdout" or "stderr".
+	// Ts is when the Keeper read the chunk, not when the Cell wrote it.
+	Ts *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=ts,proto3" json:"ts,omitempty"`
+	// Stream is "stdout" or "stderr", or empty when the Executor merges both,
+	// as every M1 Executor does.
 	Stream string `protobuf:"bytes,2,opt,name=stream,proto3" json:"stream,omitempty"`
 	Data   []byte `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
 	// CellRef identifies which Cell incarnation produced this chunk; it
 	// changes when the Scheduler re-provisions after a lost Cell.
-	CellRef       string `protobuf:"bytes,4,opt,name=cell_ref,json=cellRef,proto3" json:"cell_ref,omitempty"`
+	CellRef string `protobuf:"bytes,4,opt,name=cell_ref,json=cellRef,proto3" json:"cell_ref,omitempty"`
+	// Attempt is the Run attempt the Cell belongs to (RunStatus.attempt).
+	Attempt       int32 `protobuf:"varint,5,opt,name=attempt,proto3" json:"attempt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1406,6 +1415,13 @@ func (x *RunLogChunk) GetCellRef() string {
 		return x.CellRef
 	}
 	return ""
+}
+
+func (x *RunLogChunk) GetAttempt() int32 {
+	if x != nil {
+		return x.Attempt
+	}
+	return 0
 }
 
 type ApplyToolRequest struct {
@@ -2020,12 +2036,13 @@ const file_hived_v1alpha1_service_proto_rawDesc = "" +
 	"\x06colony\x18\x01 \x01(\tR\x06colony\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
 	"\x06follow\x18\x03 \x01(\bR\x06follow\x120\n" +
-	"\x05since\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\x80\x01\n" +
+	"\x05since\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\x9a\x01\n" +
 	"\vRunLogChunk\x12*\n" +
 	"\x02ts\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x12\x16\n" +
 	"\x06stream\x18\x02 \x01(\tR\x06stream\x12\x12\n" +
 	"\x04data\x18\x03 \x01(\fR\x04data\x12\x19\n" +
-	"\bcell_ref\x18\x04 \x01(\tR\acellRef\"\x8d\x01\n" +
+	"\bcell_ref\x18\x04 \x01(\tR\acellRef\x12\x18\n" +
+	"\aattempt\x18\x05 \x01(\x05R\aattempt\"\x8d\x01\n" +
 	"\x10ApplyToolRequest\x12,\n" +
 	"\x06object\x18\x01 \x01(\v2\x14.hived.v1alpha1.ToolR\x06object\x123\n" +
 	"\x13if_resource_version\x18\x02 \x01(\x03H\x00R\x11ifResourceVersion\x88\x01\x01B\x16\n" +

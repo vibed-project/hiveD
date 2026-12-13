@@ -25,6 +25,13 @@ type options struct {
 	drone   *DroneHandler
 	gateway http.Handler
 	broker  v1alpha1connect.ToolBrokerServiceHandler
+	logs    LogSource
+}
+
+// WithRunLogs serves RunService.Logs from the Executor's Cells. Without it
+// Logs returns Unimplemented.
+func WithRunLogs(src LogSource) Option {
+	return func(o *options) { o.logs = src }
 }
 
 // WithToolBroker serves ToolBrokerService. Only a Cell's Run token may call
@@ -69,7 +76,11 @@ func NewHandler(rs store.ResourceStore, es store.EventStore, verifier identity.V
 	mux.Handle(v1alpha1connect.NewColonyServiceHandler(NewColonyHandler(rs), interceptor))
 	mux.Handle(v1alpha1connect.NewAgentServiceHandler(NewAgentHandler(rs), interceptor))
 	mux.Handle(v1alpha1connect.NewAgentVersionServiceHandler(NewAgentVersionHandler(rs), interceptor))
-	mux.Handle(v1alpha1connect.NewRunServiceHandler(NewRunHandler(rs), interceptor))
+	runHandler := NewRunHandler(rs)
+	if o.logs != nil {
+		runHandler.WithRunLogs(o.logs)
+	}
+	mux.Handle(v1alpha1connect.NewRunServiceHandler(runHandler, interceptor))
 	mux.Handle(v1alpha1connect.NewToolServiceHandler(NewToolHandler(rs), interceptor))
 	mux.Handle(v1alpha1connect.NewEventServiceHandler(NewEventHandler(es, rs), interceptor))
 

@@ -99,7 +99,7 @@ and does not exist in v0.2.0.
 | Scheduler and `local-docker` follow-ups | Shipped in v0.2.0. Not yet part of them: policy evaluation and a compose setup that runs Cells. |
 | Tool Broker: built-in `spawn_run` | The Broker serves MCP Tools since v0.2.0; `spawn_run` is not served yet. |
 | Using memory | The client, tokens and compose service shipped in v0.2.0. Nothing uses them until the Drone exists. |
-| `hived logs --follow` | The flag parses; the command fails. |
+| `hived logs --follow` | On `main` after v0.2.0: every attempt's Cell output, kept until the Run is finished. |
 | `examples/hello-agent` | No examples directory exists. |
 
 **Definition of done for M1:** kill the Cell mid-run and the Run resumes from

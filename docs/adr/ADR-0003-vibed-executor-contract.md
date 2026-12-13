@@ -43,7 +43,12 @@ Executor (M2) are built against the same assumptions from the start.
   and `Status` (poll) per the `Executor` interface in §7. The Keeper polls
   `Status` for terminal-state detection; it does not require the
   Executor to push status changes in M2's first cut, though push (e.g.
-  webhook) is not precluded later.
+  webhook) is not precluded later. A Cell's logs must stay readable after
+  it exits, until `Destroy`: the Scheduler stops the Cell of a lost
+  attempt and keeps it until the Run is finished (and for the Keeper's
+  `HIVED_CELL_RETENTION` after that), so `RunService.Logs` can show every
+  attempt. An Executor that cannot keep a stopped Cell must keep its
+  logs some other way until `Destroy`.
 - **Egress policy.** The Cell is **deny-by-default**. The allowlist the
   Executor enforces is derived from the effective Colony + AgentVersion
   `spec.tools` policy, resolved by the Keeper and passed to `Provision`.

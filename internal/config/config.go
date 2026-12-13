@@ -2,6 +2,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -85,6 +86,11 @@ type Config struct {
 	// ToolCallRetention is how long call records, which hold tool arguments
 	// and results, are kept. Zero takes the default of 30 days.
 	ToolCallRetention time.Duration
+
+	// CellRetention is how long the stopped Cells of a finished Run, and so
+	// their logs, are kept after the Run ends. Zero, the default, removes
+	// them as soon as they have stopped.
+	CellRetention time.Duration
 }
 
 // DefaultToolCallRetention is how long call records are kept unless
@@ -140,6 +146,13 @@ func FromEnv() (Config, error) {
 			}
 			*dst = d
 		}
+	}
+	if v := os.Getenv("HIVED_CELL_RETENTION"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d < 0 {
+			return Config{}, errors.New("config: HIVED_CELL_RETENTION must be a duration such as 0s, 10m or 24h")
+		}
+		c.CellRetention = d
 	}
 	if v := os.Getenv("HIVED_MODEL_FAKE"); v != "" {
 		b, err := strconv.ParseBool(v)

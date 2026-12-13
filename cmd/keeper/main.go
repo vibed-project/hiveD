@@ -108,10 +108,12 @@ func runServe() error {
 	if plan != nil {
 		sched, err = scheduler.New(ctx, scheduler.Config{
 			KeeperURL: cfg.CellKeeperURL, DefaultImage: cfg.DroneImage, ModelProviders: plan.providers(),
+			CellRetention: cfg.CellRetention,
 		}, resourceStore, resourceStore, cells, plan.issuer, logger)
 		if err != nil {
 			return err
 		}
+		options = append(options, api.WithRunLogs(cells))
 		options = append(options, api.WithDroneService(plan.droneService(resourceStore, logger)))
 		options = append(options, api.WithToolBroker(plan.toolBroker(resourceStore, resourceStore, resourceStore, logger)))
 		models, err := plan.modelGateway(verifier, resourceStore, resourceStore, logger)

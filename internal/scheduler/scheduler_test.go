@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -174,13 +175,13 @@ func TestReplacedCellIsLockedOut(t *testing.T) {
 			if err := h.exec.Exit(old.cell, 1); err != nil {
 				t.Fatal(err)
 			}
-			h.tick() // notices the loss and removes the old Cell
+			h.tick() // notices the loss and keeps the stopped Cell for its logs
 			s := h.expect("r1", scheduling, 2)
 			if s.CellRef != "" || !strings.Contains(s.Message, "exited with code 1") {
 				t.Fatalf("status = %v", s)
 			}
-			if len(h.cells()) != 0 {
-				t.Fatalf("old cell survived: %+v", h.cells())
+			if c := h.cells(); len(c) != 1 || c[0].Handle != old.cell || c[0].Status.State != executor.StateExited {
+				t.Fatalf("cells = %+v, want only the stopped old one", c)
 			}
 
 			check := func() {
@@ -230,6 +231,10 @@ func TestLossReasonsAndAttemptLimit(t *testing.T) {
 	h.clock.advance(2 * time.Second)
 	h.tick()
 	h.expect("r1", scheduling, 2)
+	// The silent Cell was still running. The sweep stopped it and kept it.
+	if c := h.cells(); len(c) != 1 || c[0].Status.State != executor.StateExited {
+		t.Fatalf("cells = %+v, want the stopped first one", c)
+	}
 
 	// 2: the new Drone never bootstraps.
 	h.tick()
@@ -411,27 +416,56 @@ func TestRestartMidProvisionLeavesOneCell(t *testing.T) {
 	h.droneIn("r1", 1).mustBootstrap()
 }
 
-func TestNextCellWaitsForTheOldOneToBeGone(t *testing.T) {
-	h, d := started(t)
-	d.mustBootstrap()
-	h.exec.set(&h.exec.destroyErr, errBoom)
-	h.exec.set(&h.exec.statusErr, errBoom)
-	h.clock.advance(61 * time.Second)
-	h.tick() // silent, and the engine cannot say: lost, but not removable
-	h.expect("r1", scheduling, 2)
-	for range 3 {
-		h.tick()
-		h.restart()
-	}
-	h.oneCell(1)
-	if h.exec.provisions != 1 {
-		t.Fatalf("provisioned a second Cell while the first may be alive (%d provisions)", h.exec.provisions)
-	}
+func TestNextCellWaitsForTheOldOneToStop(t *testing.T) {
+	t.Run("the engine cannot stop it", func(t *testing.T) {
+		h, d := started(t)
+		d.mustBootstrap()
+		h.exec.set(&h.exec.signalErr, errBoom)
+		h.exec.set(&h.exec.statusErr, errBoom)
+		h.clock.advance(61 * time.Second)
+		h.tick() // silent, and the engine cannot say: lost, but not stoppable
+		h.expect("r1", scheduling, 2)
+		for range 3 {
+			h.tick()
+			h.restart()
+		}
+		h.oneCell(1)
+		if h.exec.provisions != 1 {
+			t.Fatalf("provisioned a second Cell while the first may be alive (%d provisions)", h.exec.provisions)
+		}
 
-	h.exec.set(&h.exec.destroyErr, nil)
-	h.exec.set(&h.exec.statusErr, nil)
-	h.tick()
-	h.oneCell(2)
+		h.exec.set(&h.exec.signalErr, nil)
+		h.exec.set(&h.exec.statusErr, nil)
+		h.tick() // stops it; Signal does not wait, so the next pass checks
+		h.tick()
+		h.oneCell(2)
+		if got := h.keptAttempts(); !slices.Equal(got, []int32{1, 2}) {
+			t.Fatalf("kept attempts %v, want the stopped first Cell kept", got)
+		}
+	})
+
+	t.Run("the stop takes a while", func(t *testing.T) {
+		h, d := started(t)
+		d.mustBootstrap()
+		h.exec.mu.Lock()
+		h.exec.signalIgnored = true
+		h.exec.mu.Unlock()
+		h.clock.advance(61 * time.Second)
+		for range 3 {
+			h.tick()
+		}
+		h.expect("r1", scheduling, 2)
+		h.oneCell(1)
+		if h.exec.provisions != 1 {
+			t.Fatalf("provisioned a second Cell before the first stopped (%d provisions)", h.exec.provisions)
+		}
+
+		if err := h.exec.Exit(d.cell, 137); err != nil {
+			t.Fatal(err)
+		}
+		h.tick()
+		h.oneCell(2)
+	})
 }
 
 func TestListFailureBlocksProvision(t *testing.T) {

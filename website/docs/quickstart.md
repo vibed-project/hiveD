@@ -130,6 +130,7 @@ is an overlay that does.
 | `HIVED_CELL_KEEPER_URL` | none | How a Cell reaches the Keeper, such as `http://keeper:8080`. The host name becomes the Keeper's name on Cell networks. |
 | `HIVED_DRONE_IMAGE` | none | Image for AgentVersions without `spec.runtime.image`. Images must already be on the engine. |
 | `HIVED_ENGINE_ALLOW_HOST_ACCESS` | `false` | Accept Podman, or Docker older than 28, where **Cells can reach services on the engine host**. |
+| `HIVED_CELL_RETENTION` | `0s` | How long the stopped Cells of a finished Run, and so its `hived logs`, are kept after it ends. The Cells of lost attempts are kept until the Run is finished either way. |
 
 Turning the Scheduler on also schedules every Run already `PENDING`. The
 released image runs as an unprivileged user, which needs permission to use the
@@ -344,14 +345,13 @@ Event. The vocabulary is fixed in ADR-0005.
 ## What deliberately fails
 
 ```bash
-hived logs run-1
 hived approve run-1
 ```
 
-Both exit non-zero with a "not implemented" message. Streaming a Cell's logs
-through the Keeper is not built; `approve` needs the Policy engine, an
-Approval resource and the Tool Broker. The Keeper's `RunService.Logs` RPC
-likewise returns `CodeUnimplemented`.
+It exits non-zero with a "not implemented" message: `approve` needs the Policy
+engine, an Approval resource and the Tool Broker. `hived logs run-1` works
+once the Keeper runs Cells; on a Keeper without an executor it fails with
+`CodeUnimplemented`.
 
 ## Pointing the CLI elsewhere
 

@@ -173,17 +173,26 @@ message RunLogsRequest {
   // Follow keeps the stream open across Cell replacements until the Run is
   // terminal.
   bool follow = 3;
+  // Since is reserved. Setting it is refused with INVALID_ARGUMENT, because
+  // no Executor can filter by time yet.
   google.protobuf.Timestamp since = 4;
 }
 
+// RunLogChunk is a piece of one Cell's output. The Cells of a Run are sent in
+// attempt order, and each one starts with a chunk that has no data, so a
+// reader can mark where an attempt begins even if its Cell printed nothing.
 message RunLogChunk {
+  // Ts is when the Keeper read the chunk, not when the Cell wrote it.
   google.protobuf.Timestamp ts = 1;
-  // Stream is "stdout" or "stderr".
+  // Stream is "stdout" or "stderr", or empty when the Executor merges both,
+  // as every M1 Executor does.
   string stream = 2;
   bytes data = 3;
   // CellRef identifies which Cell incarnation produced this chunk; it
   // changes when the Scheduler re-provisions after a lost Cell.
   string cell_ref = 4;
+  // Attempt is the Run attempt the Cell belongs to (RunStatus.attempt).
+  int32 attempt = 5;
 }
 
 service RunService {
@@ -193,8 +202,10 @@ service RunService {
   rpc Get(GetRunRequest) returns (Run);
   rpc List(ListRunsRequest) returns (ListRunsResponse);
   rpc Watch(WatchRunsRequest) returns (stream RunWatchEvent);
-  // Logs streams the Run's Cell output via the Executor. Returns
-  // CodeUnimplemented until the Executor and Scheduler exist.
+  // Logs streams the output of the Run's Cells via the Executor, oldest
+  // attempt first. Cells are kept until the Run is terminal (and for the
+  // Keeper's cell retention after that), so earlier attempts can be read.
+  // Returns CodeUnimplemented on a Keeper that runs no Executor.
   rpc Logs(RunLogsRequest) returns (stream RunLogChunk);
 }
 
