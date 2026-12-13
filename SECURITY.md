@@ -126,7 +126,8 @@ ADR-0001. **The Drone does not exist yet in M0.**
 
 Cell isolation and egress control are the responsibility of the pluggable
 Executor (vibeD, local-docker, ...), never the Drone — see ADR-0003 for the
-vibeD executor contract (drafted, not yet implemented). No Executor is part
+vibeD executor contract (drafted, not yet implemented: it needs vibeD
+features listed there). No Executor is part
 of v0.1.0. Since v0.2.0 the Keeper can use the `local-docker` Executor.
 
 `local-docker` is for development and CI:

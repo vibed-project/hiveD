@@ -9,6 +9,12 @@ between minor versions.
 
 ## [Unreleased]
 
+### Changed
+
+- ADR-0003 (the vibeD executor contract) restates the Cell contract as M1
+  built it, and lists what hiveD needs from vibeD before a vibeD Executor can
+  be built. The vibeD Executor waits on those features.
+
 ## [0.4.0] - 2026-12-13
 
 Fourth tagged release. It completes the Policy half of M2: the Keeper
