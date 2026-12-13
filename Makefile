@@ -1,5 +1,10 @@
+# podman or docker. The scripts read the same variable, see
+# scripts/container-engine.sh.
+HIVED_CONTAINER_ENGINE ?= $(shell command -v podman >/dev/null 2>&1 && echo podman || echo docker)
+export HIVED_CONTAINER_ENGINE
+
 GO      := ./scripts/go-in-podman.sh go
-COMPOSE := podman compose -f deploy/compose/docker-compose.yaml
+COMPOSE := $(HIVED_CONTAINER_ENGINE) compose -f deploy/compose/docker-compose.yaml
 
 # buf and goreleaser run from the host when installed, otherwise through the
 # pinned golang container (this environment has no host Go toolchain).
@@ -89,7 +94,7 @@ tidy:
 
 .PHONY: image
 image:
-	podman build -t localhost/hived:dev .
+	$(HIVED_CONTAINER_ENGINE) build -t localhost/hived:dev .
 
 .PHONY: release-check release-snapshot
 # Validate .goreleaser.yaml without publishing anything.

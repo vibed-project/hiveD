@@ -72,8 +72,9 @@ before adding scope, and update this section when the milestone advances.
 ## Build and test
 
 **There is no host Go toolchain in this environment.** Every build/test
-target runs inside a `golang:1.27` container via `scripts/go-in-podman.sh`.
-Use `make build` / `make test` / `make lint` — do not suggest bare
+target runs inside a `golang:1.27` container via `scripts/go-in-podman.sh`,
+on podman or docker (`HIVED_CONTAINER_ENGINE`, see
+`scripts/container-engine.sh`). Use `make build` / `make test` / `make lint` — do not suggest bare
 `go build`/`go test` unless the user has confirmed they have a working host
 toolchain. If you must run `go` directly, set `GOWORK=off` first (this repo
 is deliberately not part of the sibling `go.work` at the workspace root —
