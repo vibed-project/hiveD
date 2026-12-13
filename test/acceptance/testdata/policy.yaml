@@ -1,0 +1,128 @@
+# The Policies of the acceptance test (ADR-0009), in their own Colony so that
+# the other Agents run without them. The order matters: "forbidden" uses a
+# model that the Policy "guard" denies, so it is applied before "guard"
+# exists. Applying it again later is a no-op, as for every unchanged spec.
+apiVersion: hived/v1alpha1
+kind: Colony
+metadata:
+  name: guarded
+spec:
+  displayName: acceptance test, with Policies
+  policies: [guard]
+---
+apiVersion: hived/v1alpha1
+kind: Tool
+metadata:
+  name: hello-tools
+  colony: guarded
+spec:
+  type: TOOL_TYPE_MCP
+  endpoint: http://hello-tools:9000/mcp
+  riskClass: read
+---
+# forbidden: its model is denied, so its Runs fail before they get a Cell.
+apiVersion: hived/v1alpha1
+kind: Agent
+metadata:
+  name: forbidden
+  colony: guarded
+spec: {}
+---
+apiVersion: hived/v1alpha1
+kind: AgentVersion
+metadata:
+  name: forbidden-v1
+  colony: guarded
+spec:
+  agent: forbidden
+  version: v1
+  instructions: Say anything.
+  model:
+    provider: fake
+    name: forbidden
+  limits:
+    timeout: 60s
+---
+# nosy: declares greet and sleep, and calls greet, which "guard" denies.
+apiVersion: hived/v1alpha1
+kind: Agent
+metadata:
+  name: nosy
+  colony: guarded
+spec: {}
+---
+apiVersion: hived/v1alpha1
+kind: AgentVersion
+metadata:
+  name: nosy-v1
+  colony: guarded
+spec:
+  agent: nosy
+  version: v1
+  instructions: Greet someone, then say how it went.
+  model:
+    provider: fake
+    name: nosy
+  tools:
+    - name: hello-tools
+      config:
+        tools: greet, sleep
+  limits:
+    maxSteps: 5
+    timeout: 120s
+---
+# gated holds every call of sleep for a person.
+apiVersion: hived/v1alpha1
+kind: Policy
+metadata:
+  name: gated
+  colony: guarded
+spec:
+  approvals:
+    - tool: hello-tools
+      serverTools: [sleep]
+      timeout: 600s
+---
+# careful: one sleep, which "gated" holds, then the tool's error, if any.
+apiVersion: hived/v1alpha1
+kind: Agent
+metadata:
+  name: careful
+  colony: guarded
+spec: {}
+---
+apiVersion: hived/v1alpha1
+kind: AgentVersion
+metadata:
+  name: careful-v1
+  colony: guarded
+spec:
+  agent: careful
+  version: v1
+  instructions: Sleep once, if you are let, then say so.
+  model:
+    provider: fake
+    name: careful
+  policies: [gated]
+  tools:
+    - name: hello-tools
+      config:
+        tools: sleep
+  limits:
+    maxSteps: 5
+    timeout: 300s
+---
+apiVersion: hived/v1alpha1
+kind: Policy
+metadata:
+  name: guard
+  colony: guarded
+spec:
+  tools:
+    deny:
+      - tool: hello-tools
+        serverTools: [greet]
+  models:
+    deny:
+      - provider: fake
+        name: forbidden

@@ -33,6 +33,9 @@ between minor versions.
 - `ApprovalService` (`Get`, `List`, `Decide`), for operator tokens only, and
   `hived get approvals`.
 - `ApprovalRequested` and `ApprovalDecided` Events (ADR-0005).
+- Acceptance scenarios for Policies and approvals (`make test-acceptance`):
+  a denied tool and model, an approved and a denied call, and a Cell killed
+  and a Keeper restarted while a call waits.
 - `CallToolResponse.pending`: the Drone asks again with the same call id while
   it is true. A Drone from v0.3.x does not know it, so run the Drone image of
   the same version as the Keeper.
@@ -48,7 +51,8 @@ between minor versions.
   Policy rule. Re-apply Tools stored with another value.
 - Applying an AgentVersion is refused with `FailedPrecondition` when a Policy
   that exists then denies its model or sets a ceiling below one of its
-  limits.
+  limits. Re-applying one that is stored with the same spec still succeeds and
+  changes nothing, whatever Policies say since.
 - `hived approve` takes the name of an Approval, not a Run, and has `--deny`
   and `--reason`. It no longer exits non-zero.
 

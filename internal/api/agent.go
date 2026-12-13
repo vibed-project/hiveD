@@ -2,9 +2,11 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
 	"github.com/vibed-project/hiveD/internal/policy"
@@ -194,26 +196,16 @@ func (h *AgentVersionHandler) Apply(ctx context.Context, req *connect.Request[v1
 	if err := requireExists(ctx, h.store, "Agent", r.Colony, obj.GetSpec().GetAgent(), "spec.agent"); err != nil {
 		return nil, err
 	}
-	// An AgentVersion cannot be changed later, so a Policy it names must
-	// exist now (ADR-0009). A Colony may name one that does not exist yet.
-	for _, name := range obj.GetSpec().GetPolicies() {
-		if err := requireExists(ctx, h.store, "Policy", r.Colony, name, "spec.policies"); err != nil {
+	// Re-applying the spec that is stored changes nothing, so it succeeds
+	// whatever Policies say now: they are checked when a Run is scheduled.
+	unchanged, err := h.unchanged(ctx, r.Colony, r.Name, obj.GetSpec())
+	if err != nil {
+		return nil, err
+	}
+	if !unchanged {
+		if err := h.checkPolicies(ctx, r.Colony, obj.GetSpec()); err != nil {
 			return nil, err
 		}
-	}
-	// Refuse what could never run under the Policies known now. The check
-	// when a Run is scheduled is the one that counts.
-	eff, err := policy.ResolveKnown(ctx, h.store, r.Colony, obj.GetSpec())
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-	if m := obj.GetSpec().GetModel(); m.GetProvider() != "" || m.GetName() != "" {
-		if d := policy.CheckModel(eff, m.GetProvider(), m.GetName()); d != nil {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("api: spec.model: %w", d))
-		}
-	}
-	if d := policy.CheckLimits(eff, obj.GetSpec().GetLimits()); d != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("api: spec.limits: %w", d))
 	}
 	saved, err := h.store.Apply(ctx, r, req.Msg.IfResourceVersion)
 	if err != nil {
@@ -224,6 +216,48 @@ func (h *AgentVersionHandler) Apply(ctx context.Context, req *connect.Request[v1
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(out), nil
+}
+
+// unchanged reports whether the AgentVersion is stored with this spec.
+func (h *AgentVersionHandler) unchanged(ctx context.Context, colony, name string, spec *v1alpha1.AgentVersionSpec) (bool, error) {
+	res, err := h.store.Get(ctx, "AgentVersion", colony, name)
+	if errors.Is(err, store.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, mapStoreErr(err)
+	}
+	stored, err := resourceToAgentVersion(res)
+	if err != nil {
+		return false, connect.NewError(connect.CodeInternal, err)
+	}
+	return proto.Equal(stored.GetSpec(), spec), nil
+}
+
+// checkPolicies refuses a new AgentVersion that names a missing Policy, or
+// that could never run under the Policies known now.
+func (h *AgentVersionHandler) checkPolicies(ctx context.Context, colony string, spec *v1alpha1.AgentVersionSpec) error {
+	// An AgentVersion cannot be changed later, so a Policy it names must
+	// exist now (ADR-0009). A Colony may name one that does not exist yet.
+	for _, name := range spec.GetPolicies() {
+		if err := requireExists(ctx, h.store, "Policy", colony, name, "spec.policies"); err != nil {
+			return err
+		}
+	}
+	// The check when a Run is scheduled is the one that counts.
+	eff, err := policy.ResolveKnown(ctx, h.store, colony, spec)
+	if err != nil {
+		return connect.NewError(connect.CodeInternal, err)
+	}
+	if m := spec.GetModel(); m.GetProvider() != "" || m.GetName() != "" {
+		if d := policy.CheckModel(eff, m.GetProvider(), m.GetName()); d != nil {
+			return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("api: spec.model: %w", d))
+		}
+	}
+	if d := policy.CheckLimits(eff, spec.GetLimits()); d != nil {
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("api: spec.limits: %w", d))
+	}
+	return nil
 }
 
 func (h *AgentVersionHandler) Get(ctx context.Context, req *connect.Request[v1alpha1.GetAgentVersionRequest]) (*connect.Response[v1alpha1.AgentVersion], error) {
