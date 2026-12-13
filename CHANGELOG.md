@@ -9,6 +9,10 @@ between minor versions.
 
 ## [Unreleased]
 
+M1 (first colony) is complete: a Run executes end to end in a Cell, and when
+its Cell is killed it resumes from its last checkpoint in a new one. The M1
+acceptance test checks it in CI.
+
 ### Added
 
 - The Drone, `hived-drone` (ADR-0008): the runtime inside a Cell. It runs the
@@ -56,6 +60,8 @@ between minor versions.
   (`HIVED_CONTAINER_ENGINE`, default podman when installed). On podman 6,
   which removed `slirp4netns`, they use pasta with the host's loopback mapped,
   so the integration tests still reach a Postgres on the host.
+- hiveD builds with Go 1.27, and the compose stack runs Postgres 19. Its
+  Postgres services keep no data between stacks, so nothing needs upgrading.
 
 ## [0.2.0] - 2026-12-06
 

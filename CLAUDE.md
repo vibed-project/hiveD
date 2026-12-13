@@ -25,35 +25,26 @@ use these words exactly, in code, docs, and UI, not synonyms:
 | Keeper | The control plane process. Binary `hived-keeper`. |
 | Drone | The per-Cell runtime binary. Binary `hived-drone`. |
 
-## Current milestone: M1 (first colony)
+## Current milestone: M2 (vibeD and policy)
 
-M0 (foundations) shipped in v0.1.0, and v0.2.0 carries the first M1 work
-packages. M1 makes a Run actually
-execute, one work package at a time; each lands as its own PR and leaves
-`main` green and demoable.
+M0 (foundations) shipped in v0.1.0. M1 (first colony) is complete: a Run
+executes end to end in a Cell and survives losing it, proven by
+`make test-acceptance` in CI. M2 is planned one work package at a time; each
+lands as its own PR and leaves `main` green and demoable.
 
-**In scope:** the Scheduler; the Executor interface with a `local-docker`
-implementation (raw Engine API over a unix socket, works on podman and
-docker); the `hived-drone` binary with the default agent loop,
-checkpoint/resume and the Drone ↔ Keeper contract (`DroneService`); the
-Model Gateway (OpenAI-compatible in, OpenAI-compatible out, plus a `fake`
-provider for tests); the Tool Broker with one MCP server, the built-in
-`spawn_run` and `wait_run`, and `AGENT` Tools; real PASETO v4.public issuance and verification (ADR-0002);
-mindD kv + episodic via vendored proto and a hand-written connect client
-(ADR-0004); the `Tool` resource; `hived logs --follow`; `examples/hello-agent`.
-**Definition of done:** kill the Cell mid-run and the Run resumes from its
-last checkpoint in a new Cell.
+**In scope:** the vibeD Executor and lane hints (ADR-0003); the Policy engine
+and approval flow (`hived approve`, `Tool.spec.risk_class` enforced, and the
+policy and approval Events ADR-0005 reserves for M2). Decisions stay in the
+Keeper: the Drone still makes none.
 
 **Out of scope — do not build these until told the milestone has moved:**
-the vibeD executor and lane hints, the Policy engine and approval flow
-(`hived approve` stays a stub; `Tool.spec.risk_class` is stored, not
-enforced), Sessions as a resource, the Keeper's MCP surface, the Python
-SDK, the Helm chart, streaming responses in the Model Gateway, a bidi
-Drone control stream (Heartbeat polling is the M1 contract), Postgres
-LISTEN/NOTIFY for Watch (the poller is sufficient for the Scheduler),
-OTel export, and the run inspector UI. If a task seems to require one of
-these, stop and flag it rather than reaching past M1 — check with the user
-before adding scope, and update this section when the milestone advances.
+Sessions as a resource, the Keeper's MCP surface, the Python SDK, the Helm
+chart, streaming responses in the Model Gateway, a bidi Drone control stream
+(Heartbeat polling stays the contract), Postgres LISTEN/NOTIFY for Watch,
+OTel export, the run inspector UI, and sibling-Run group messages. If a task
+seems to require one of these, stop and flag it rather than reaching past M2.
+Check with the user before adding scope, and update this section when the
+milestone advances.
 
 ## Invariants
 

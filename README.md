@@ -1,6 +1,6 @@
 # hiveD
 
-**Status: pre-alpha. v0.2.0 released, M1 in progress.** hiveD is a
+**Status: pre-alpha. v0.2.0 released; M1 complete on `main`, M2 next.** hiveD is a
 standalone, open-source control plane that defines, schedules, governs, and
 observes AI agents, running them inside isolated sandboxes (vibeD by default)
 and giving them durable memory (mindD by default).
@@ -85,7 +85,7 @@ v0.1.0 needs configuration changes: see [CHANGELOG.md](CHANGELOG.md). See
 The Keeper never executes agent logic. The Drone never makes policy
 decisions. Only the Keeper (control plane) and its Postgres-backed
 resource API exist in M0 — the Cell, Drone, Executors, and Model Gateway
-are M1+. Since v0.2.0 the Keeper can run Cells with `local-docker` and serve
+are M1, and the vibeD Executor is M2. Since v0.2.0 the Keeper can run Cells with `local-docker` and serve
 them the Model Gateway and Tool Broker; the Drone is on `main` after v0.2.0.
 
 ## Repository layout
