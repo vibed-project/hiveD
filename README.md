@@ -8,8 +8,8 @@ and giving them durable memory (mindD by default).
 The resource API and the `hived` CLI work. A Keeper with an executor
 configured also schedules Runs into Cells, can give them access to mindD,
 and can serve them models and MCP tools. The Drone, the program
-that does an agent's work inside a Cell, is not built yet, so no agent runs
-end to end.
+that does an agent's work inside a Cell, is on `main` but not in a release
+yet, so with v0.2.0 no agent runs end to end.
 
 > vibeD builds the cells, mindD keeps the memory, hiveD runs the colony.
 
@@ -31,7 +31,7 @@ See [docs/PROJECT.md](docs/PROJECT.md) for the full design brief and
 | Tool | A registered capability a Worker may call: an MCP server, a built-in, or a child-agent spawn. |
 | Policy | Rules attached to a Colony or Agent: allowlists, budgets, egress, approval gates, data classes. |
 | Keeper | The hiveD control plane process itself (API server + controllers). Binary `hived-keeper`. |
-| Drone | The runtime binary injected into every Cell that executes the agent loop and talks to the Keeper. Binary `hived-drone`. Not built yet — see M1. |
+| Drone | The runtime binary injected into every Cell that executes the agent loop and talks to the Keeper. Binary `hived-drone`. On `main`, not released yet. |
 
 ## What's in v0.2.0
 
@@ -53,7 +53,9 @@ store, `hived` CLI, docker-compose dev loop):
 - **Model Gateway, Tool Broker and mindD access** for Drones (ADR-0006,
   ADR-0007, ADR-0004).
 
-The Drone is not built yet, so no agent runs end to end. Upgrading from
+The Drone is not in v0.2.0, so no agent runs end to end with it. `main` has
+the Drone, child Runs, `hived logs` and `examples/hello-agent` (see the
+Unreleased section of [CHANGELOG.md](CHANGELOG.md)). Upgrading from
 v0.1.0 needs configuration changes: see [CHANGELOG.md](CHANGELOG.md). See
 [CLAUDE.md](CLAUDE.md) for the full scope/out-of-scope list and
 [docs/PROJECT.md](docs/PROJECT.md) for the design brief behind it.
@@ -84,7 +86,7 @@ The Keeper never executes agent logic. The Drone never makes policy
 decisions. Only the Keeper (control plane) and its Postgres-backed
 resource API exist in M0 — the Cell, Drone, Executors, and Model Gateway
 are M1+. Since v0.2.0 the Keeper can run Cells with `local-docker` and serve
-them the Model Gateway and Tool Broker; the Drone is not built yet.
+them the Model Gateway and Tool Broker; the Drone is on `main` after v0.2.0.
 
 ## Repository layout
 
