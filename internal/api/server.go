@@ -22,10 +22,17 @@ type ReadyFunc func(ctx context.Context) error
 type Option func(*options)
 
 type options struct {
-	drone   *DroneHandler
-	gateway http.Handler
-	broker  v1alpha1connect.ToolBrokerServiceHandler
-	logs    LogSource
+	drone     *DroneHandler
+	gateway   http.Handler
+	broker    v1alpha1connect.ToolBrokerServiceHandler
+	logs      LogSource
+	approvals store.ApprovalStore
+}
+
+// WithApprovals serves ApprovalService from the given store. Only operators
+// may call it (authz.go).
+func WithApprovals(as store.ApprovalStore) Option {
+	return func(o *options) { o.approvals = as }
 }
 
 // WithRunLogs serves RunService.Logs from the Executor's Cells. Without it
@@ -84,6 +91,9 @@ func NewHandler(rs store.ResourceStore, es store.EventStore, verifier identity.V
 	mux.Handle(v1alpha1connect.NewToolServiceHandler(NewToolHandler(rs), interceptor))
 	mux.Handle(v1alpha1connect.NewPolicyServiceHandler(NewPolicyHandler(rs), interceptor))
 	mux.Handle(v1alpha1connect.NewEventServiceHandler(NewEventHandler(es, rs), interceptor))
+	if o.approvals != nil {
+		mux.Handle(v1alpha1connect.NewApprovalServiceHandler(NewApprovalHandler(rs, o.approvals, es), interceptor))
+	}
 
 	if o.drone != nil {
 		mux.Handle(v1alpha1connect.NewDroneServiceHandler(o.drone, interceptor, connect.WithReadMaxBytes(maxDroneRequestBytes)))

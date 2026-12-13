@@ -65,7 +65,7 @@ func planTools(cfg config.Config) (toolPlan, error) {
 }
 
 // toolBroker builds the Tool Broker this plan serves.
-func (p *schedulingPlan) toolBroker(rs store.ResourceStore, calls store.ToolCallStore, es store.EventStore, logger *slog.Logger) *broker.Broker {
+func (p *schedulingPlan) toolBroker(rs store.ResourceStore, calls broker.CallStore, es store.EventStore, logger *slog.Logger) *broker.Broker {
 	if len(p.tools.endpoints.Entries()) == 0 {
 		logger.Warn("no tool endpoints allowed: set HIVED_TOOL_ENDPOINTS for Runs to use MCP tools")
 	}

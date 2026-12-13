@@ -38,6 +38,10 @@ const (
 	// AgentVersion.spec.limits.timeout elapsed. SCHEDULING covers the
 	// provisioning window (Cell requested, Drone not yet bootstrapped).
 	RunPhase_RUN_PHASE_TIMED_OUT RunPhase = 8
+	// WAITING_FOR_APPROVAL is RUNNING with at least one tool call held for an
+	// Approval (ADR-0009). The Cell keeps running and the time limit keeps
+	// counting.
+	RunPhase_RUN_PHASE_WAITING_FOR_APPROVAL RunPhase = 9
 )
 
 // Enum value maps for RunPhase.
@@ -52,17 +56,19 @@ var (
 		6: "RUN_PHASE_FAILED",
 		7: "RUN_PHASE_CANCELLED",
 		8: "RUN_PHASE_TIMED_OUT",
+		9: "RUN_PHASE_WAITING_FOR_APPROVAL",
 	}
 	RunPhase_value = map[string]int32{
-		"RUN_PHASE_UNSPECIFIED": 0,
-		"RUN_PHASE_PENDING":     1,
-		"RUN_PHASE_SCHEDULING":  2,
-		"RUN_PHASE_RUNNING":     3,
-		"RUN_PHASE_PAUSED":      4,
-		"RUN_PHASE_SUCCEEDED":   5,
-		"RUN_PHASE_FAILED":      6,
-		"RUN_PHASE_CANCELLED":   7,
-		"RUN_PHASE_TIMED_OUT":   8,
+		"RUN_PHASE_UNSPECIFIED":          0,
+		"RUN_PHASE_PENDING":              1,
+		"RUN_PHASE_SCHEDULING":           2,
+		"RUN_PHASE_RUNNING":              3,
+		"RUN_PHASE_PAUSED":               4,
+		"RUN_PHASE_SUCCEEDED":            5,
+		"RUN_PHASE_FAILED":               6,
+		"RUN_PHASE_CANCELLED":            7,
+		"RUN_PHASE_TIMED_OUT":            8,
+		"RUN_PHASE_WAITING_FOR_APPROVAL": 9,
 	}
 )
 
@@ -567,7 +573,7 @@ const file_hived_v1alpha1_run_proto_rawDesc = "" +
 	"\x11last_heartbeat_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x0flastHeartbeatAt\x12*\n" +
 	"\x11agent_version_ref\x18\x11 \x01(\tR\x0fagentVersionRef\x121\n" +
 	"\x14bootstrapped_attempt\x18\x12 \x01(\x05R\x13bootstrappedAttempt\x127\n" +
-	"\x06policy\x18\x13 \x01(\v2\x1f.hived.v1alpha1.EffectivePolicyR\x06policy*\xe4\x01\n" +
+	"\x06policy\x18\x13 \x01(\v2\x1f.hived.v1alpha1.EffectivePolicyR\x06policy*\x88\x02\n" +
 	"\bRunPhase\x12\x19\n" +
 	"\x15RUN_PHASE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11RUN_PHASE_PENDING\x10\x01\x12\x18\n" +
@@ -577,7 +583,8 @@ const file_hived_v1alpha1_run_proto_rawDesc = "" +
 	"\x13RUN_PHASE_SUCCEEDED\x10\x05\x12\x14\n" +
 	"\x10RUN_PHASE_FAILED\x10\x06\x12\x17\n" +
 	"\x13RUN_PHASE_CANCELLED\x10\a\x12\x17\n" +
-	"\x13RUN_PHASE_TIMED_OUT\x10\bB\xb8\x01\n" +
+	"\x13RUN_PHASE_TIMED_OUT\x10\b\x12\"\n" +
+	"\x1eRUN_PHASE_WAITING_FOR_APPROVAL\x10\tB\xb8\x01\n" +
 	"\x12com.hived.v1alpha1B\bRunProtoP\x01Z?github.com/vibed-project/hiveD/gen/hived/v1alpha1;hivedv1alpha1\xa2\x02\x03HXX\xaa\x02\x0eHived.V1alpha1\xca\x02\x0eHived\\V1alpha1\xe2\x02\x1aHived\\V1alpha1\\GPBMetadata\xea\x02\x0fHived::V1alpha1b\x06proto3"
 
 var (

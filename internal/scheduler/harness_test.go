@@ -205,7 +205,7 @@ func newHarness(t *testing.T) *harness {
 func (h *harness) restart() {
 	h.t.Helper()
 	s, err := scheduler.New(context.Background(), scheduler.Config{
-		KeeperURL: keeperURL, Now: h.clock.Now, CellRetention: h.retention,
+		KeeperURL: keeperURL, Now: h.clock.Now, CellRetention: h.retention, Approvals: h.store,
 	},
 		h.store, h.store, h.exec, h.issuer, quiet())
 	if err != nil {

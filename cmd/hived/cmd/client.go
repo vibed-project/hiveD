@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"context"
-	"fmt"
 	"net"
 	"net/http"
 
@@ -103,10 +102,10 @@ func policyClient() v1alpha1connect.PolicyServiceClient {
 	return v1alpha1connect.NewPolicyServiceClient(httpClient(), flags.server, clientOptions()...)
 }
 
-func eventClient() v1alpha1connect.EventServiceClient {
-	return v1alpha1connect.NewEventServiceClient(httpClient(), flags.server, clientOptions()...)
+func approvalClient() v1alpha1connect.ApprovalServiceClient {
+	return v1alpha1connect.NewApprovalServiceClient(httpClient(), flags.server, clientOptions()...)
 }
 
-func notImplementedM1(what string) error {
-	return fmt.Errorf("%s is not implemented yet; see CLAUDE.md for the current milestone scope", what)
+func eventClient() v1alpha1connect.EventServiceClient {
+	return v1alpha1connect.NewEventServiceClient(httpClient(), flags.server, clientOptions()...)
 }

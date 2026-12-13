@@ -19,9 +19,26 @@ between minor versions.
   missing, or a child's parent is gone. The Tool Broker leaves denied tools out
   and refuses calls to them, the Model Gateway refuses denied models, limits
   the AgentVersion leaves unset get the Policies' ceilings, and `maxChildren`
-  lowers the child Run cap. Approval rules are not enforced yet.
+  lowers the child Run cap.
 - `PolicyDenied` Events (ADR-0005) from the Scheduler, the Tool Broker and
   the Model Gateway, naming what was refused and by which Policy.
+- Approval gates (ADR-0009, M2). A tool call a Policy's `approvals` rule
+  matches is held by the Tool Broker: recorded with its arguments, not sent,
+  and an Approval is created. The Run is `RUN_PHASE_WAITING_FOR_APPROVAL`
+  until nothing is held. `hived approve <approval>` lets the call be sent once;
+  `--deny --reason` answers the model with the reason and sends nothing; no
+  decision by the deadline expires it. The Scheduler expires overdue
+  Approvals and those of a Run that ends. The time limit keeps counting while
+  a Run waits. A lost Cell or a restarted Keeper finds the call still held.
+- `ApprovalService` (`Get`, `List`, `Decide`), for operator tokens only, and
+  `hived get approvals`.
+- `ApprovalRequested` and `ApprovalDecided` Events (ADR-0005).
+- `CallToolResponse.pending`: the Drone asks again with the same call id while
+  it is true. A Drone from v0.3.x does not know it, so run the Drone image of
+  the same version as the Keeper.
+- Database migration `00006_approvals`: an `approvals` table, and a `pending`
+  state for tool call records. It runs on startup with `HIVED_AUTO_MIGRATE`
+  (the default); otherwise run `hived-keeper migrate up` first.
 
 ### Changed
 
@@ -32,6 +49,8 @@ between minor versions.
 - Applying an AgentVersion is refused with `FailedPrecondition` when a Policy
   that exists then denies its model or sets a ceiling below one of its
   limits.
+- `hived approve` takes the name of an Approval, not a Run, and has `--deny`
+  and `--reason`. It no longer exits non-zero.
 
 ## [0.3.1] - 2026-12-13
 

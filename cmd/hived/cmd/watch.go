@@ -122,6 +122,8 @@ func watchKind(ctx context.Context, kind string, since int64) error {
 		}
 		return stream.Err()
 
+	case "Approval":
+		return fmt.Errorf("approvals cannot be watched; list them with: hived get approvals")
 	default:
 		return fmt.Errorf("unknown kind %q", kind)
 	}

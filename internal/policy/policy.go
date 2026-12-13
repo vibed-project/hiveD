@@ -218,6 +218,43 @@ func CheckTool(eff *v1alpha1.EffectivePolicy, t Tool) *Denial {
 	return nil
 }
 
+// DefaultApprovalTimeout is how long an Approval waits when its rule sets no
+// timeout.
+const DefaultApprovalTimeout = time.Hour
+
+// Gate says that a call waits for an Approval: which Policy holds it, and for
+// how long at most. A nil Gate lets the call go ahead.
+type Gate struct {
+	Policy  string
+	Timeout time.Duration
+}
+
+// NeedsApproval decides whether a call of t waits for a person. It does when
+// any approval rule of any Policy matches t; the shortest matching timeout
+// applies, and the Policy that set it is named.
+func NeedsApproval(eff *v1alpha1.EffectivePolicy, t Tool) *Gate {
+	var g *Gate
+	for _, p := range eff.GetPolicies() {
+		for _, rule := range p.GetSpec().GetApprovals() {
+			if !matchTool(rule.GetTool(), rule.GetRiskClass(), rule.GetServerTools(), t) {
+				continue
+			}
+			timeout := DefaultApprovalTimeout
+			if d := rule.GetTimeout().AsDuration(); rule.GetTimeout() != nil && d > 0 {
+				timeout = d
+			}
+			if g == nil || timeout < g.Timeout {
+				g = &Gate{Policy: p.GetName(), Timeout: timeout}
+			}
+		}
+	}
+	return g
+}
+
+// RiskOf is the risk class a Policy sees for a Tool's stored risk class:
+// destructive when it is missing or not one of the four.
+func RiskOf(c string) string { return riskOf(c) }
+
 func matchesModel(ms []*v1alpha1.ModelMatcher, provider, name string) bool {
 	return slices.ContainsFunc(ms, func(m *v1alpha1.ModelMatcher) bool {
 		return m.GetProvider() == provider && (m.GetName() == "" || m.GetName() == name)

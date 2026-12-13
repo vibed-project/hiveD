@@ -32,6 +32,8 @@ carries the Keeper's view of the Run):
 | `RunCancelled` | spec.cancel honoured | `attempt`, `step` |
 | `ToolCalled` | a Tool Broker call returned, was repeated, or was denied (ADR-0007) | `attempt`, `step`, `call_id`, `tool`, `outcome`, `is_error`, `replayed`, `latency_ms` |
 | `PolicyDenied` | a Policy refused a tool, a model or a limit (ADR-0009) | `attempt`, `what`, `subject`, `policy`, `reason` |
+| `ApprovalRequested` | a Policy holds a tool call for a person (ADR-0009) | `attempt`, `step`, `call_id`, `approval`, `tool`, `risk_class`, `policy`, `deadline` |
+| `ApprovalDecided` | an Approval was approved, denied or expired | `attempt`, `call_id`, `approval`, `decision`, `decided_by`, `reason` |
 
 **Drone-emitted** (authenticated with the Run token; the Keeper's
 interceptor rejects any Event whose `colony`/`run` differ from the token's
@@ -69,9 +71,8 @@ Rules:
   the string never appears at an emit site.
 - `hived events` renders `type` and a one-line summary of the payload;
   unknown types render raw, so a newer Keeper does not break an older CLI.
-- Policy and approval events arrive with the Policy engine in M2 as
-  additive updates to this ADR. `PolicyDenied` is the first (see the update
-  below); `ApprovalRequested` and `ApprovalDecided` come with approval gates.
+- Policy and approval events arrived with the Policy engine in M2 as
+  additive updates to this ADR (see the updates below).
 
 ## Alternatives considered
 
@@ -103,3 +104,14 @@ Gateway for a call to a denied model. `what` is `tool`, `model` or `limit`,
 `subject` names what was refused, and `policy` and `reason` say which Policy
 and why. Arguments are not in it. `attempt` is 0 when the Run was refused
 before its first attempt. A Run token may not append it.
+
+## Update: ApprovalRequested and ApprovalDecided
+
+With approval gates (ADR-0009), the Tool Broker appends `ApprovalRequested`
+when a Policy holds a tool call, and `ApprovalDecided` is appended when the
+Approval is decided: by an operator through `ApprovalService.Decide`
+(`decided_by` is the operator token's subject), or by the Keeper when the
+deadline passes or the Run ends (`decided_by` is `hived-keeper`, `decision` is
+`expired`). The held call's arguments are not in either payload; the
+Approval holds them and is purged with the call record. A Run token may not
+append either type.

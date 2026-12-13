@@ -128,7 +128,7 @@ func requireRunningAttempt(r *runs.Run, attempt int32) error {
 		return errStaleAttempt
 	case r.Status.BootstrappedAttempt != attempt:
 		return failedPrecondition("api: this attempt has not bootstrapped")
-	case r.Status.Phase != v1alpha1.RunPhase_RUN_PHASE_RUNNING:
+	case !runs.Active(r.Status.Phase):
 		return failedPrecondition(fmt.Sprintf("api: the Run is not running (%s)", r.Status.Phase))
 	}
 	return nil

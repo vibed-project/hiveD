@@ -173,7 +173,7 @@ func (g *Gateway) activeRun(ctx context.Context, p identity.Principal) (*runs.Ru
 		return nil, errInternal
 	}
 	s := run.Status
-	if s.Attempt != p.Attempt || s.BootstrappedAttempt != p.Attempt || s.Phase != v1alpha1.RunPhase_RUN_PHASE_RUNNING {
+	if s.Attempt != p.Attempt || s.BootstrappedAttempt != p.Attempt || !runs.Active(s.Phase) {
 		return nil, ended
 	}
 	if run.Spec.GetCancel() {

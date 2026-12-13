@@ -220,7 +220,11 @@ type CallToolResponse struct {
 	IsError bool             `protobuf:"varint,2,opt,name=is_error,json=isError,proto3" json:"is_error,omitempty"`
 	// Replayed is true when the broker served a recorded result for this
 	// (run, step, call_id) rather than executing the tool again.
-	Replayed      bool `protobuf:"varint,3,opt,name=replayed,proto3" json:"replayed,omitempty"`
+	Replayed bool `protobuf:"varint,3,opt,name=replayed,proto3" json:"replayed,omitempty"`
+	// Pending is true when the call has no answer yet, because it waits for an
+	// Approval. Nothing has been sent. The Drone asks again with the same
+	// call_id until pending is false; content then is the answer.
+	Pending       bool `protobuf:"varint,4,opt,name=pending,proto3" json:"pending,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -276,6 +280,13 @@ func (x *CallToolResponse) GetReplayed() bool {
 	return false
 }
 
+func (x *CallToolResponse) GetPending() bool {
+	if x != nil {
+		return x.Pending
+	}
+	return false
+}
+
 var File_hived_v1alpha1_broker_proto protoreflect.FileDescriptor
 
 const file_hived_v1alpha1_broker_proto_rawDesc = "" +
@@ -293,11 +304,12 @@ const file_hived_v1alpha1_broker_proto_rawDesc = "" +
 	"\x04step\x18\x04 \x01(\x03R\x04step\x12\x17\n" +
 	"\acall_id\x18\x05 \x01(\tR\x06callId\x12\x12\n" +
 	"\x04name\x18\x06 \x01(\tR\x04name\x125\n" +
-	"\targuments\x18\a \x01(\v2\x17.google.protobuf.StructR\targuments\"|\n" +
+	"\targuments\x18\a \x01(\v2\x17.google.protobuf.StructR\targuments\"\x96\x01\n" +
 	"\x10CallToolResponse\x121\n" +
 	"\acontent\x18\x01 \x01(\v2\x17.google.protobuf.StructR\acontent\x12\x19\n" +
 	"\bis_error\x18\x02 \x01(\bR\aisError\x12\x1a\n" +
-	"\breplayed\x18\x03 \x01(\bR\breplayed2\xbd\x01\n" +
+	"\breplayed\x18\x03 \x01(\bR\breplayed\x12\x18\n" +
+	"\apending\x18\x04 \x01(\bR\apending2\xbd\x01\n" +
 	"\x11ToolBrokerService\x12Y\n" +
 	"\fListRunTools\x12#.hived.v1alpha1.ListRunToolsRequest\x1a$.hived.v1alpha1.ListRunToolsResponse\x12M\n" +
 	"\bCallTool\x12\x1f.hived.v1alpha1.CallToolRequest\x1a .hived.v1alpha1.CallToolResponseB\xbb\x01\n" +

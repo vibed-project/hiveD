@@ -376,8 +376,9 @@ Event. The vocabulary is fixed in ADR-0005.
 hived approve run-1
 ```
 
-It exits non-zero with a "not implemented" message: `approve` needs approval
-gates, which come later in M2. Since v0.3.0, `hived logs run-1` works once the
+In v0.3.x it exits non-zero with a "not implemented" message. On `main`,
+approval gates are built and `hived approve` takes the name of an Approval
+instead (see the [CLI reference](./cli.md#hived-approve)). Since v0.3.0, `hived logs run-1` works once the
 Keeper runs Cells; on a Keeper without an executor it fails with
 `CodeUnimplemented`. In v0.2.0 it exits non-zero too.
 

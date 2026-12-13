@@ -49,7 +49,7 @@ func TestPostgresToolBrokerEndToEnd(t *testing.T) {
 	brokertest.RunEndToEnd(t, func(t *testing.T) brokertest.Backing {
 		// Each check starts from empty tables, so Runs and records of an
 		// earlier one are not in the way.
-		if _, err := pool.Exec(context.Background(), `TRUNCATE resources, events, tool_calls`); err != nil {
+		if _, err := pool.Exec(context.Background(), `TRUNCATE resources, events, tool_calls, approvals`); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := pool.Exec(context.Background(), `UPDATE hived_resource_version_counter SET value = 0`); err != nil {

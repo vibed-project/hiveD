@@ -2048,6 +2048,258 @@ func (x *PolicyWatchEvent) GetObject() *Policy {
 	return nil
 }
 
+type GetApprovalRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Colony        string                 `protobuf:"bytes,1,opt,name=colony,proto3" json:"colony,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetApprovalRequest) Reset() {
+	*x = GetApprovalRequest{}
+	mi := &file_hived_v1alpha1_service_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetApprovalRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetApprovalRequest) ProtoMessage() {}
+
+func (x *GetApprovalRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hived_v1alpha1_service_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetApprovalRequest.ProtoReflect.Descriptor instead.
+func (*GetApprovalRequest) Descriptor() ([]byte, []int) {
+	return file_hived_v1alpha1_service_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *GetApprovalRequest) GetColony() string {
+	if x != nil {
+		return x.Colony
+	}
+	return ""
+}
+
+func (x *GetApprovalRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type ListApprovalsRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Colony string                 `protobuf:"bytes,1,opt,name=colony,proto3" json:"colony,omitempty"`
+	// Run, when set, lists only that Run's Approvals.
+	Run string `protobuf:"bytes,2,opt,name=run,proto3" json:"run,omitempty"`
+	// State, when set, lists only Approvals in that state.
+	State         ApprovalState `protobuf:"varint,3,opt,name=state,proto3,enum=hived.v1alpha1.ApprovalState" json:"state,omitempty"`
+	PageSize      int32         `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken     string        `protobuf:"bytes,5,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListApprovalsRequest) Reset() {
+	*x = ListApprovalsRequest{}
+	mi := &file_hived_v1alpha1_service_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListApprovalsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListApprovalsRequest) ProtoMessage() {}
+
+func (x *ListApprovalsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hived_v1alpha1_service_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListApprovalsRequest.ProtoReflect.Descriptor instead.
+func (*ListApprovalsRequest) Descriptor() ([]byte, []int) {
+	return file_hived_v1alpha1_service_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *ListApprovalsRequest) GetColony() string {
+	if x != nil {
+		return x.Colony
+	}
+	return ""
+}
+
+func (x *ListApprovalsRequest) GetRun() string {
+	if x != nil {
+		return x.Run
+	}
+	return ""
+}
+
+func (x *ListApprovalsRequest) GetState() ApprovalState {
+	if x != nil {
+		return x.State
+	}
+	return ApprovalState_APPROVAL_STATE_UNSPECIFIED
+}
+
+func (x *ListApprovalsRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListApprovalsRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListApprovalsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Items are oldest first.
+	Items         []*Approval `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	NextPageToken string      `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListApprovalsResponse) Reset() {
+	*x = ListApprovalsResponse{}
+	mi := &file_hived_v1alpha1_service_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListApprovalsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListApprovalsResponse) ProtoMessage() {}
+
+func (x *ListApprovalsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hived_v1alpha1_service_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListApprovalsResponse.ProtoReflect.Descriptor instead.
+func (*ListApprovalsResponse) Descriptor() ([]byte, []int) {
+	return file_hived_v1alpha1_service_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *ListApprovalsResponse) GetItems() []*Approval {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListApprovalsResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+type DecideApprovalRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Colony string                 `protobuf:"bytes,1,opt,name=colony,proto3" json:"colony,omitempty"`
+	Name   string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Decision is APPROVAL_STATE_APPROVED or APPROVAL_STATE_DENIED.
+	Decision      ApprovalState `protobuf:"varint,3,opt,name=decision,proto3,enum=hived.v1alpha1.ApprovalState" json:"decision,omitempty"`
+	Reason        string        `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecideApprovalRequest) Reset() {
+	*x = DecideApprovalRequest{}
+	mi := &file_hived_v1alpha1_service_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecideApprovalRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecideApprovalRequest) ProtoMessage() {}
+
+func (x *DecideApprovalRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hived_v1alpha1_service_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecideApprovalRequest.ProtoReflect.Descriptor instead.
+func (*DecideApprovalRequest) Descriptor() ([]byte, []int) {
+	return file_hived_v1alpha1_service_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *DecideApprovalRequest) GetColony() string {
+	if x != nil {
+		return x.Colony
+	}
+	return ""
+}
+
+func (x *DecideApprovalRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DecideApprovalRequest) GetDecision() ApprovalState {
+	if x != nil {
+		return x.Decision
+	}
+	return ApprovalState_APPROVAL_STATE_UNSPECIFIED
+}
+
+func (x *DecideApprovalRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 type AppendEventRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Object        *Event                 `protobuf:"bytes,1,opt,name=object,proto3" json:"object,omitempty"`
@@ -2057,7 +2309,7 @@ type AppendEventRequest struct {
 
 func (x *AppendEventRequest) Reset() {
 	*x = AppendEventRequest{}
-	mi := &file_hived_v1alpha1_service_proto_msgTypes[38]
+	mi := &file_hived_v1alpha1_service_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2069,7 +2321,7 @@ func (x *AppendEventRequest) String() string {
 func (*AppendEventRequest) ProtoMessage() {}
 
 func (x *AppendEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hived_v1alpha1_service_proto_msgTypes[38]
+	mi := &file_hived_v1alpha1_service_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2082,7 +2334,7 @@ func (x *AppendEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppendEventRequest.ProtoReflect.Descriptor instead.
 func (*AppendEventRequest) Descriptor() ([]byte, []int) {
-	return file_hived_v1alpha1_service_proto_rawDescGZIP(), []int{38}
+	return file_hived_v1alpha1_service_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *AppendEventRequest) GetObject() *Event {
@@ -2104,7 +2356,7 @@ type ListEventsRequest struct {
 
 func (x *ListEventsRequest) Reset() {
 	*x = ListEventsRequest{}
-	mi := &file_hived_v1alpha1_service_proto_msgTypes[39]
+	mi := &file_hived_v1alpha1_service_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2116,7 +2368,7 @@ func (x *ListEventsRequest) String() string {
 func (*ListEventsRequest) ProtoMessage() {}
 
 func (x *ListEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hived_v1alpha1_service_proto_msgTypes[39]
+	mi := &file_hived_v1alpha1_service_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2129,7 +2381,7 @@ func (x *ListEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListEventsRequest) Descriptor() ([]byte, []int) {
-	return file_hived_v1alpha1_service_proto_rawDescGZIP(), []int{39}
+	return file_hived_v1alpha1_service_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ListEventsRequest) GetColony() string {
@@ -2169,7 +2421,7 @@ type ListEventsResponse struct {
 
 func (x *ListEventsResponse) Reset() {
 	*x = ListEventsResponse{}
-	mi := &file_hived_v1alpha1_service_proto_msgTypes[40]
+	mi := &file_hived_v1alpha1_service_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2181,7 +2433,7 @@ func (x *ListEventsResponse) String() string {
 func (*ListEventsResponse) ProtoMessage() {}
 
 func (x *ListEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hived_v1alpha1_service_proto_msgTypes[40]
+	mi := &file_hived_v1alpha1_service_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2194,7 +2446,7 @@ func (x *ListEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListEventsResponse) Descriptor() ([]byte, []int) {
-	return file_hived_v1alpha1_service_proto_rawDescGZIP(), []int{40}
+	return file_hived_v1alpha1_service_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ListEventsResponse) GetItems() []*Event {
@@ -2215,7 +2467,7 @@ type WatchEventsRequest struct {
 
 func (x *WatchEventsRequest) Reset() {
 	*x = WatchEventsRequest{}
-	mi := &file_hived_v1alpha1_service_proto_msgTypes[41]
+	mi := &file_hived_v1alpha1_service_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2227,7 +2479,7 @@ func (x *WatchEventsRequest) String() string {
 func (*WatchEventsRequest) ProtoMessage() {}
 
 func (x *WatchEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hived_v1alpha1_service_proto_msgTypes[41]
+	mi := &file_hived_v1alpha1_service_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2240,7 +2492,7 @@ func (x *WatchEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchEventsRequest.ProtoReflect.Descriptor instead.
 func (*WatchEventsRequest) Descriptor() ([]byte, []int) {
-	return file_hived_v1alpha1_service_proto_rawDescGZIP(), []int{41}
+	return file_hived_v1alpha1_service_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *WatchEventsRequest) GetColony() string {
@@ -2268,7 +2520,7 @@ var File_hived_v1alpha1_service_proto protoreflect.FileDescriptor
 
 const file_hived_v1alpha1_service_proto_rawDesc = "" +
 	"\n" +
-	"\x1chived/v1alpha1/service.proto\x12\x0ehived.v1alpha1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1ahived/v1alpha1/agent.proto\x1a\x1bhived/v1alpha1/colony.proto\x1a\x1ahived/v1alpha1/event.proto\x1a\x19hived/v1alpha1/meta.proto\x1a\x1bhived/v1alpha1/policy.proto\x1a\x18hived/v1alpha1/run.proto\x1a\x19hived/v1alpha1/tool.proto\"\x91\x01\n" +
+	"\x1chived/v1alpha1/service.proto\x12\x0ehived.v1alpha1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1ahived/v1alpha1/agent.proto\x1a\x1dhived/v1alpha1/approval.proto\x1a\x1bhived/v1alpha1/colony.proto\x1a\x1ahived/v1alpha1/event.proto\x1a\x19hived/v1alpha1/meta.proto\x1a\x1bhived/v1alpha1/policy.proto\x1a\x18hived/v1alpha1/run.proto\x1a\x19hived/v1alpha1/tool.proto\"\x91\x01\n" +
 	"\x12ApplyColonyRequest\x12.\n" +
 	"\x06object\x18\x01 \x01(\v2\x16.hived.v1alpha1.ColonyR\x06object\x123\n" +
 	"\x13if_resource_version\x18\x02 \x01(\x03H\x00R\x11ifResourceVersion\x88\x01\x01B\x16\n" +
@@ -2392,7 +2644,25 @@ const file_hived_v1alpha1_service_proto_rawDesc = "" +
 	"\x10PolicyWatchEvent\x122\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x1e.hived.v1alpha1.WatchEventTypeR\x04type\x12)\n" +
 	"\x10resource_version\x18\x02 \x01(\x03R\x0fresourceVersion\x12.\n" +
-	"\x06object\x18\x03 \x01(\v2\x16.hived.v1alpha1.PolicyR\x06object\"C\n" +
+	"\x06object\x18\x03 \x01(\v2\x16.hived.v1alpha1.PolicyR\x06object\"@\n" +
+	"\x12GetApprovalRequest\x12\x16\n" +
+	"\x06colony\x18\x01 \x01(\tR\x06colony\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\xb1\x01\n" +
+	"\x14ListApprovalsRequest\x12\x16\n" +
+	"\x06colony\x18\x01 \x01(\tR\x06colony\x12\x10\n" +
+	"\x03run\x18\x02 \x01(\tR\x03run\x123\n" +
+	"\x05state\x18\x03 \x01(\x0e2\x1d.hived.v1alpha1.ApprovalStateR\x05state\x12\x1b\n" +
+	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x05 \x01(\tR\tpageToken\"o\n" +
+	"\x15ListApprovalsResponse\x12.\n" +
+	"\x05items\x18\x01 \x03(\v2\x18.hived.v1alpha1.ApprovalR\x05items\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x96\x01\n" +
+	"\x15DecideApprovalRequest\x12\x16\n" +
+	"\x06colony\x18\x01 \x01(\tR\x06colony\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x129\n" +
+	"\bdecision\x18\x03 \x01(\x0e2\x1d.hived.v1alpha1.ApprovalStateR\bdecision\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\"C\n" +
 	"\x12AppendEventRequest\x12-\n" +
 	"\x06object\x18\x01 \x01(\v2\x15.hived.v1alpha1.EventR\x06object\"p\n" +
 	"\x11ListEventsRequest\x12\x16\n" +
@@ -2437,7 +2707,11 @@ const file_hived_v1alpha1_service_proto_rawDesc = "" +
 	"\x05Apply\x12\".hived.v1alpha1.ApplyPolicyRequest\x1a\x16.hived.v1alpha1.Policy\x12?\n" +
 	"\x03Get\x12 .hived.v1alpha1.GetPolicyRequest\x1a\x16.hived.v1alpha1.Policy\x12Q\n" +
 	"\x04List\x12#.hived.v1alpha1.ListPoliciesRequest\x1a$.hived.v1alpha1.ListPoliciesResponse\x12Q\n" +
-	"\x05Watch\x12$.hived.v1alpha1.WatchPoliciesRequest\x1a .hived.v1alpha1.PolicyWatchEvent0\x012\xe8\x01\n" +
+	"\x05Watch\x12$.hived.v1alpha1.WatchPoliciesRequest\x1a .hived.v1alpha1.PolicyWatchEvent0\x012\xf6\x01\n" +
+	"\x0fApprovalService\x12C\n" +
+	"\x03Get\x12\".hived.v1alpha1.GetApprovalRequest\x1a\x18.hived.v1alpha1.Approval\x12S\n" +
+	"\x04List\x12$.hived.v1alpha1.ListApprovalsRequest\x1a%.hived.v1alpha1.ListApprovalsResponse\x12I\n" +
+	"\x06Decide\x12%.hived.v1alpha1.DecideApprovalRequest\x1a\x18.hived.v1alpha1.Approval2\xe8\x01\n" +
 	"\fEventService\x12C\n" +
 	"\x06Append\x12\".hived.v1alpha1.AppendEventRequest\x1a\x15.hived.v1alpha1.Event\x12M\n" +
 	"\x04List\x12!.hived.v1alpha1.ListEventsRequest\x1a\".hived.v1alpha1.ListEventsResponse\x12D\n" +
@@ -2456,7 +2730,7 @@ func file_hived_v1alpha1_service_proto_rawDescGZIP() []byte {
 	return file_hived_v1alpha1_service_proto_rawDescData
 }
 
-var file_hived_v1alpha1_service_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
+var file_hived_v1alpha1_service_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
 var file_hived_v1alpha1_service_proto_goTypes = []any{
 	(*ApplyColonyRequest)(nil),        // 0: hived.v1alpha1.ApplyColonyRequest
 	(*GetColonyRequest)(nil),          // 1: hived.v1alpha1.GetColonyRequest
@@ -2496,130 +2770,145 @@ var file_hived_v1alpha1_service_proto_goTypes = []any{
 	(*ListPoliciesResponse)(nil),      // 35: hived.v1alpha1.ListPoliciesResponse
 	(*WatchPoliciesRequest)(nil),      // 36: hived.v1alpha1.WatchPoliciesRequest
 	(*PolicyWatchEvent)(nil),          // 37: hived.v1alpha1.PolicyWatchEvent
-	(*AppendEventRequest)(nil),        // 38: hived.v1alpha1.AppendEventRequest
-	(*ListEventsRequest)(nil),         // 39: hived.v1alpha1.ListEventsRequest
-	(*ListEventsResponse)(nil),        // 40: hived.v1alpha1.ListEventsResponse
-	(*WatchEventsRequest)(nil),        // 41: hived.v1alpha1.WatchEventsRequest
-	(*Colony)(nil),                    // 42: hived.v1alpha1.Colony
-	(*ListOptions)(nil),               // 43: hived.v1alpha1.ListOptions
-	(*ListMeta)(nil),                  // 44: hived.v1alpha1.ListMeta
-	(WatchEventType)(0),               // 45: hived.v1alpha1.WatchEventType
-	(*Agent)(nil),                     // 46: hived.v1alpha1.Agent
-	(*AgentVersion)(nil),              // 47: hived.v1alpha1.AgentVersion
-	(*Run)(nil),                       // 48: hived.v1alpha1.Run
-	(*timestamppb.Timestamp)(nil),     // 49: google.protobuf.Timestamp
-	(*Tool)(nil),                      // 50: hived.v1alpha1.Tool
-	(*Policy)(nil),                    // 51: hived.v1alpha1.Policy
-	(*Event)(nil),                     // 52: hived.v1alpha1.Event
+	(*GetApprovalRequest)(nil),        // 38: hived.v1alpha1.GetApprovalRequest
+	(*ListApprovalsRequest)(nil),      // 39: hived.v1alpha1.ListApprovalsRequest
+	(*ListApprovalsResponse)(nil),     // 40: hived.v1alpha1.ListApprovalsResponse
+	(*DecideApprovalRequest)(nil),     // 41: hived.v1alpha1.DecideApprovalRequest
+	(*AppendEventRequest)(nil),        // 42: hived.v1alpha1.AppendEventRequest
+	(*ListEventsRequest)(nil),         // 43: hived.v1alpha1.ListEventsRequest
+	(*ListEventsResponse)(nil),        // 44: hived.v1alpha1.ListEventsResponse
+	(*WatchEventsRequest)(nil),        // 45: hived.v1alpha1.WatchEventsRequest
+	(*Colony)(nil),                    // 46: hived.v1alpha1.Colony
+	(*ListOptions)(nil),               // 47: hived.v1alpha1.ListOptions
+	(*ListMeta)(nil),                  // 48: hived.v1alpha1.ListMeta
+	(WatchEventType)(0),               // 49: hived.v1alpha1.WatchEventType
+	(*Agent)(nil),                     // 50: hived.v1alpha1.Agent
+	(*AgentVersion)(nil),              // 51: hived.v1alpha1.AgentVersion
+	(*Run)(nil),                       // 52: hived.v1alpha1.Run
+	(*timestamppb.Timestamp)(nil),     // 53: google.protobuf.Timestamp
+	(*Tool)(nil),                      // 54: hived.v1alpha1.Tool
+	(*Policy)(nil),                    // 55: hived.v1alpha1.Policy
+	(ApprovalState)(0),                // 56: hived.v1alpha1.ApprovalState
+	(*Approval)(nil),                  // 57: hived.v1alpha1.Approval
+	(*Event)(nil),                     // 58: hived.v1alpha1.Event
 }
 var file_hived_v1alpha1_service_proto_depIdxs = []int32{
-	42, // 0: hived.v1alpha1.ApplyColonyRequest.object:type_name -> hived.v1alpha1.Colony
-	43, // 1: hived.v1alpha1.ListColoniesRequest.options:type_name -> hived.v1alpha1.ListOptions
-	42, // 2: hived.v1alpha1.ListColoniesResponse.items:type_name -> hived.v1alpha1.Colony
-	44, // 3: hived.v1alpha1.ListColoniesResponse.list_meta:type_name -> hived.v1alpha1.ListMeta
-	43, // 4: hived.v1alpha1.WatchColoniesRequest.options:type_name -> hived.v1alpha1.ListOptions
-	45, // 5: hived.v1alpha1.ColonyWatchEvent.type:type_name -> hived.v1alpha1.WatchEventType
-	42, // 6: hived.v1alpha1.ColonyWatchEvent.object:type_name -> hived.v1alpha1.Colony
-	46, // 7: hived.v1alpha1.ApplyAgentRequest.object:type_name -> hived.v1alpha1.Agent
-	43, // 8: hived.v1alpha1.ListAgentsRequest.options:type_name -> hived.v1alpha1.ListOptions
-	46, // 9: hived.v1alpha1.ListAgentsResponse.items:type_name -> hived.v1alpha1.Agent
-	44, // 10: hived.v1alpha1.ListAgentsResponse.list_meta:type_name -> hived.v1alpha1.ListMeta
-	43, // 11: hived.v1alpha1.WatchAgentsRequest.options:type_name -> hived.v1alpha1.ListOptions
-	45, // 12: hived.v1alpha1.AgentWatchEvent.type:type_name -> hived.v1alpha1.WatchEventType
-	46, // 13: hived.v1alpha1.AgentWatchEvent.object:type_name -> hived.v1alpha1.Agent
-	47, // 14: hived.v1alpha1.ApplyAgentVersionRequest.object:type_name -> hived.v1alpha1.AgentVersion
-	43, // 15: hived.v1alpha1.ListAgentVersionsRequest.options:type_name -> hived.v1alpha1.ListOptions
-	47, // 16: hived.v1alpha1.ListAgentVersionsResponse.items:type_name -> hived.v1alpha1.AgentVersion
-	44, // 17: hived.v1alpha1.ListAgentVersionsResponse.list_meta:type_name -> hived.v1alpha1.ListMeta
-	43, // 18: hived.v1alpha1.WatchAgentVersionsRequest.options:type_name -> hived.v1alpha1.ListOptions
-	45, // 19: hived.v1alpha1.AgentVersionWatchEvent.type:type_name -> hived.v1alpha1.WatchEventType
-	47, // 20: hived.v1alpha1.AgentVersionWatchEvent.object:type_name -> hived.v1alpha1.AgentVersion
-	48, // 21: hived.v1alpha1.ApplyRunRequest.object:type_name -> hived.v1alpha1.Run
-	43, // 22: hived.v1alpha1.ListRunsRequest.options:type_name -> hived.v1alpha1.ListOptions
-	48, // 23: hived.v1alpha1.ListRunsResponse.items:type_name -> hived.v1alpha1.Run
-	44, // 24: hived.v1alpha1.ListRunsResponse.list_meta:type_name -> hived.v1alpha1.ListMeta
-	43, // 25: hived.v1alpha1.WatchRunsRequest.options:type_name -> hived.v1alpha1.ListOptions
-	45, // 26: hived.v1alpha1.RunWatchEvent.type:type_name -> hived.v1alpha1.WatchEventType
-	48, // 27: hived.v1alpha1.RunWatchEvent.object:type_name -> hived.v1alpha1.Run
-	49, // 28: hived.v1alpha1.RunLogsRequest.since:type_name -> google.protobuf.Timestamp
-	49, // 29: hived.v1alpha1.RunLogChunk.ts:type_name -> google.protobuf.Timestamp
-	50, // 30: hived.v1alpha1.ApplyToolRequest.object:type_name -> hived.v1alpha1.Tool
-	43, // 31: hived.v1alpha1.ListToolsRequest.options:type_name -> hived.v1alpha1.ListOptions
-	50, // 32: hived.v1alpha1.ListToolsResponse.items:type_name -> hived.v1alpha1.Tool
-	44, // 33: hived.v1alpha1.ListToolsResponse.list_meta:type_name -> hived.v1alpha1.ListMeta
-	43, // 34: hived.v1alpha1.WatchToolsRequest.options:type_name -> hived.v1alpha1.ListOptions
-	45, // 35: hived.v1alpha1.ToolWatchEvent.type:type_name -> hived.v1alpha1.WatchEventType
-	50, // 36: hived.v1alpha1.ToolWatchEvent.object:type_name -> hived.v1alpha1.Tool
-	51, // 37: hived.v1alpha1.ApplyPolicyRequest.object:type_name -> hived.v1alpha1.Policy
-	43, // 38: hived.v1alpha1.ListPoliciesRequest.options:type_name -> hived.v1alpha1.ListOptions
-	51, // 39: hived.v1alpha1.ListPoliciesResponse.items:type_name -> hived.v1alpha1.Policy
-	44, // 40: hived.v1alpha1.ListPoliciesResponse.list_meta:type_name -> hived.v1alpha1.ListMeta
-	43, // 41: hived.v1alpha1.WatchPoliciesRequest.options:type_name -> hived.v1alpha1.ListOptions
-	45, // 42: hived.v1alpha1.PolicyWatchEvent.type:type_name -> hived.v1alpha1.WatchEventType
-	51, // 43: hived.v1alpha1.PolicyWatchEvent.object:type_name -> hived.v1alpha1.Policy
-	52, // 44: hived.v1alpha1.AppendEventRequest.object:type_name -> hived.v1alpha1.Event
-	52, // 45: hived.v1alpha1.ListEventsResponse.items:type_name -> hived.v1alpha1.Event
-	0,  // 46: hived.v1alpha1.ColonyService.Apply:input_type -> hived.v1alpha1.ApplyColonyRequest
-	1,  // 47: hived.v1alpha1.ColonyService.Get:input_type -> hived.v1alpha1.GetColonyRequest
-	2,  // 48: hived.v1alpha1.ColonyService.List:input_type -> hived.v1alpha1.ListColoniesRequest
-	4,  // 49: hived.v1alpha1.ColonyService.Watch:input_type -> hived.v1alpha1.WatchColoniesRequest
-	6,  // 50: hived.v1alpha1.AgentService.Apply:input_type -> hived.v1alpha1.ApplyAgentRequest
-	7,  // 51: hived.v1alpha1.AgentService.Get:input_type -> hived.v1alpha1.GetAgentRequest
-	8,  // 52: hived.v1alpha1.AgentService.List:input_type -> hived.v1alpha1.ListAgentsRequest
-	10, // 53: hived.v1alpha1.AgentService.Watch:input_type -> hived.v1alpha1.WatchAgentsRequest
-	12, // 54: hived.v1alpha1.AgentVersionService.Apply:input_type -> hived.v1alpha1.ApplyAgentVersionRequest
-	13, // 55: hived.v1alpha1.AgentVersionService.Get:input_type -> hived.v1alpha1.GetAgentVersionRequest
-	14, // 56: hived.v1alpha1.AgentVersionService.List:input_type -> hived.v1alpha1.ListAgentVersionsRequest
-	16, // 57: hived.v1alpha1.AgentVersionService.Watch:input_type -> hived.v1alpha1.WatchAgentVersionsRequest
-	18, // 58: hived.v1alpha1.RunService.Apply:input_type -> hived.v1alpha1.ApplyRunRequest
-	19, // 59: hived.v1alpha1.RunService.Get:input_type -> hived.v1alpha1.GetRunRequest
-	20, // 60: hived.v1alpha1.RunService.List:input_type -> hived.v1alpha1.ListRunsRequest
-	22, // 61: hived.v1alpha1.RunService.Watch:input_type -> hived.v1alpha1.WatchRunsRequest
-	24, // 62: hived.v1alpha1.RunService.Logs:input_type -> hived.v1alpha1.RunLogsRequest
-	26, // 63: hived.v1alpha1.ToolService.Apply:input_type -> hived.v1alpha1.ApplyToolRequest
-	27, // 64: hived.v1alpha1.ToolService.Get:input_type -> hived.v1alpha1.GetToolRequest
-	28, // 65: hived.v1alpha1.ToolService.List:input_type -> hived.v1alpha1.ListToolsRequest
-	30, // 66: hived.v1alpha1.ToolService.Watch:input_type -> hived.v1alpha1.WatchToolsRequest
-	32, // 67: hived.v1alpha1.PolicyService.Apply:input_type -> hived.v1alpha1.ApplyPolicyRequest
-	33, // 68: hived.v1alpha1.PolicyService.Get:input_type -> hived.v1alpha1.GetPolicyRequest
-	34, // 69: hived.v1alpha1.PolicyService.List:input_type -> hived.v1alpha1.ListPoliciesRequest
-	36, // 70: hived.v1alpha1.PolicyService.Watch:input_type -> hived.v1alpha1.WatchPoliciesRequest
-	38, // 71: hived.v1alpha1.EventService.Append:input_type -> hived.v1alpha1.AppendEventRequest
-	39, // 72: hived.v1alpha1.EventService.List:input_type -> hived.v1alpha1.ListEventsRequest
-	41, // 73: hived.v1alpha1.EventService.Watch:input_type -> hived.v1alpha1.WatchEventsRequest
-	42, // 74: hived.v1alpha1.ColonyService.Apply:output_type -> hived.v1alpha1.Colony
-	42, // 75: hived.v1alpha1.ColonyService.Get:output_type -> hived.v1alpha1.Colony
-	3,  // 76: hived.v1alpha1.ColonyService.List:output_type -> hived.v1alpha1.ListColoniesResponse
-	5,  // 77: hived.v1alpha1.ColonyService.Watch:output_type -> hived.v1alpha1.ColonyWatchEvent
-	46, // 78: hived.v1alpha1.AgentService.Apply:output_type -> hived.v1alpha1.Agent
-	46, // 79: hived.v1alpha1.AgentService.Get:output_type -> hived.v1alpha1.Agent
-	9,  // 80: hived.v1alpha1.AgentService.List:output_type -> hived.v1alpha1.ListAgentsResponse
-	11, // 81: hived.v1alpha1.AgentService.Watch:output_type -> hived.v1alpha1.AgentWatchEvent
-	47, // 82: hived.v1alpha1.AgentVersionService.Apply:output_type -> hived.v1alpha1.AgentVersion
-	47, // 83: hived.v1alpha1.AgentVersionService.Get:output_type -> hived.v1alpha1.AgentVersion
-	15, // 84: hived.v1alpha1.AgentVersionService.List:output_type -> hived.v1alpha1.ListAgentVersionsResponse
-	17, // 85: hived.v1alpha1.AgentVersionService.Watch:output_type -> hived.v1alpha1.AgentVersionWatchEvent
-	48, // 86: hived.v1alpha1.RunService.Apply:output_type -> hived.v1alpha1.Run
-	48, // 87: hived.v1alpha1.RunService.Get:output_type -> hived.v1alpha1.Run
-	21, // 88: hived.v1alpha1.RunService.List:output_type -> hived.v1alpha1.ListRunsResponse
-	23, // 89: hived.v1alpha1.RunService.Watch:output_type -> hived.v1alpha1.RunWatchEvent
-	25, // 90: hived.v1alpha1.RunService.Logs:output_type -> hived.v1alpha1.RunLogChunk
-	50, // 91: hived.v1alpha1.ToolService.Apply:output_type -> hived.v1alpha1.Tool
-	50, // 92: hived.v1alpha1.ToolService.Get:output_type -> hived.v1alpha1.Tool
-	29, // 93: hived.v1alpha1.ToolService.List:output_type -> hived.v1alpha1.ListToolsResponse
-	31, // 94: hived.v1alpha1.ToolService.Watch:output_type -> hived.v1alpha1.ToolWatchEvent
-	51, // 95: hived.v1alpha1.PolicyService.Apply:output_type -> hived.v1alpha1.Policy
-	51, // 96: hived.v1alpha1.PolicyService.Get:output_type -> hived.v1alpha1.Policy
-	35, // 97: hived.v1alpha1.PolicyService.List:output_type -> hived.v1alpha1.ListPoliciesResponse
-	37, // 98: hived.v1alpha1.PolicyService.Watch:output_type -> hived.v1alpha1.PolicyWatchEvent
-	52, // 99: hived.v1alpha1.EventService.Append:output_type -> hived.v1alpha1.Event
-	40, // 100: hived.v1alpha1.EventService.List:output_type -> hived.v1alpha1.ListEventsResponse
-	52, // 101: hived.v1alpha1.EventService.Watch:output_type -> hived.v1alpha1.Event
-	74, // [74:102] is the sub-list for method output_type
-	46, // [46:74] is the sub-list for method input_type
-	46, // [46:46] is the sub-list for extension type_name
-	46, // [46:46] is the sub-list for extension extendee
-	0,  // [0:46] is the sub-list for field type_name
+	46, // 0: hived.v1alpha1.ApplyColonyRequest.object:type_name -> hived.v1alpha1.Colony
+	47, // 1: hived.v1alpha1.ListColoniesRequest.options:type_name -> hived.v1alpha1.ListOptions
+	46, // 2: hived.v1alpha1.ListColoniesResponse.items:type_name -> hived.v1alpha1.Colony
+	48, // 3: hived.v1alpha1.ListColoniesResponse.list_meta:type_name -> hived.v1alpha1.ListMeta
+	47, // 4: hived.v1alpha1.WatchColoniesRequest.options:type_name -> hived.v1alpha1.ListOptions
+	49, // 5: hived.v1alpha1.ColonyWatchEvent.type:type_name -> hived.v1alpha1.WatchEventType
+	46, // 6: hived.v1alpha1.ColonyWatchEvent.object:type_name -> hived.v1alpha1.Colony
+	50, // 7: hived.v1alpha1.ApplyAgentRequest.object:type_name -> hived.v1alpha1.Agent
+	47, // 8: hived.v1alpha1.ListAgentsRequest.options:type_name -> hived.v1alpha1.ListOptions
+	50, // 9: hived.v1alpha1.ListAgentsResponse.items:type_name -> hived.v1alpha1.Agent
+	48, // 10: hived.v1alpha1.ListAgentsResponse.list_meta:type_name -> hived.v1alpha1.ListMeta
+	47, // 11: hived.v1alpha1.WatchAgentsRequest.options:type_name -> hived.v1alpha1.ListOptions
+	49, // 12: hived.v1alpha1.AgentWatchEvent.type:type_name -> hived.v1alpha1.WatchEventType
+	50, // 13: hived.v1alpha1.AgentWatchEvent.object:type_name -> hived.v1alpha1.Agent
+	51, // 14: hived.v1alpha1.ApplyAgentVersionRequest.object:type_name -> hived.v1alpha1.AgentVersion
+	47, // 15: hived.v1alpha1.ListAgentVersionsRequest.options:type_name -> hived.v1alpha1.ListOptions
+	51, // 16: hived.v1alpha1.ListAgentVersionsResponse.items:type_name -> hived.v1alpha1.AgentVersion
+	48, // 17: hived.v1alpha1.ListAgentVersionsResponse.list_meta:type_name -> hived.v1alpha1.ListMeta
+	47, // 18: hived.v1alpha1.WatchAgentVersionsRequest.options:type_name -> hived.v1alpha1.ListOptions
+	49, // 19: hived.v1alpha1.AgentVersionWatchEvent.type:type_name -> hived.v1alpha1.WatchEventType
+	51, // 20: hived.v1alpha1.AgentVersionWatchEvent.object:type_name -> hived.v1alpha1.AgentVersion
+	52, // 21: hived.v1alpha1.ApplyRunRequest.object:type_name -> hived.v1alpha1.Run
+	47, // 22: hived.v1alpha1.ListRunsRequest.options:type_name -> hived.v1alpha1.ListOptions
+	52, // 23: hived.v1alpha1.ListRunsResponse.items:type_name -> hived.v1alpha1.Run
+	48, // 24: hived.v1alpha1.ListRunsResponse.list_meta:type_name -> hived.v1alpha1.ListMeta
+	47, // 25: hived.v1alpha1.WatchRunsRequest.options:type_name -> hived.v1alpha1.ListOptions
+	49, // 26: hived.v1alpha1.RunWatchEvent.type:type_name -> hived.v1alpha1.WatchEventType
+	52, // 27: hived.v1alpha1.RunWatchEvent.object:type_name -> hived.v1alpha1.Run
+	53, // 28: hived.v1alpha1.RunLogsRequest.since:type_name -> google.protobuf.Timestamp
+	53, // 29: hived.v1alpha1.RunLogChunk.ts:type_name -> google.protobuf.Timestamp
+	54, // 30: hived.v1alpha1.ApplyToolRequest.object:type_name -> hived.v1alpha1.Tool
+	47, // 31: hived.v1alpha1.ListToolsRequest.options:type_name -> hived.v1alpha1.ListOptions
+	54, // 32: hived.v1alpha1.ListToolsResponse.items:type_name -> hived.v1alpha1.Tool
+	48, // 33: hived.v1alpha1.ListToolsResponse.list_meta:type_name -> hived.v1alpha1.ListMeta
+	47, // 34: hived.v1alpha1.WatchToolsRequest.options:type_name -> hived.v1alpha1.ListOptions
+	49, // 35: hived.v1alpha1.ToolWatchEvent.type:type_name -> hived.v1alpha1.WatchEventType
+	54, // 36: hived.v1alpha1.ToolWatchEvent.object:type_name -> hived.v1alpha1.Tool
+	55, // 37: hived.v1alpha1.ApplyPolicyRequest.object:type_name -> hived.v1alpha1.Policy
+	47, // 38: hived.v1alpha1.ListPoliciesRequest.options:type_name -> hived.v1alpha1.ListOptions
+	55, // 39: hived.v1alpha1.ListPoliciesResponse.items:type_name -> hived.v1alpha1.Policy
+	48, // 40: hived.v1alpha1.ListPoliciesResponse.list_meta:type_name -> hived.v1alpha1.ListMeta
+	47, // 41: hived.v1alpha1.WatchPoliciesRequest.options:type_name -> hived.v1alpha1.ListOptions
+	49, // 42: hived.v1alpha1.PolicyWatchEvent.type:type_name -> hived.v1alpha1.WatchEventType
+	55, // 43: hived.v1alpha1.PolicyWatchEvent.object:type_name -> hived.v1alpha1.Policy
+	56, // 44: hived.v1alpha1.ListApprovalsRequest.state:type_name -> hived.v1alpha1.ApprovalState
+	57, // 45: hived.v1alpha1.ListApprovalsResponse.items:type_name -> hived.v1alpha1.Approval
+	56, // 46: hived.v1alpha1.DecideApprovalRequest.decision:type_name -> hived.v1alpha1.ApprovalState
+	58, // 47: hived.v1alpha1.AppendEventRequest.object:type_name -> hived.v1alpha1.Event
+	58, // 48: hived.v1alpha1.ListEventsResponse.items:type_name -> hived.v1alpha1.Event
+	0,  // 49: hived.v1alpha1.ColonyService.Apply:input_type -> hived.v1alpha1.ApplyColonyRequest
+	1,  // 50: hived.v1alpha1.ColonyService.Get:input_type -> hived.v1alpha1.GetColonyRequest
+	2,  // 51: hived.v1alpha1.ColonyService.List:input_type -> hived.v1alpha1.ListColoniesRequest
+	4,  // 52: hived.v1alpha1.ColonyService.Watch:input_type -> hived.v1alpha1.WatchColoniesRequest
+	6,  // 53: hived.v1alpha1.AgentService.Apply:input_type -> hived.v1alpha1.ApplyAgentRequest
+	7,  // 54: hived.v1alpha1.AgentService.Get:input_type -> hived.v1alpha1.GetAgentRequest
+	8,  // 55: hived.v1alpha1.AgentService.List:input_type -> hived.v1alpha1.ListAgentsRequest
+	10, // 56: hived.v1alpha1.AgentService.Watch:input_type -> hived.v1alpha1.WatchAgentsRequest
+	12, // 57: hived.v1alpha1.AgentVersionService.Apply:input_type -> hived.v1alpha1.ApplyAgentVersionRequest
+	13, // 58: hived.v1alpha1.AgentVersionService.Get:input_type -> hived.v1alpha1.GetAgentVersionRequest
+	14, // 59: hived.v1alpha1.AgentVersionService.List:input_type -> hived.v1alpha1.ListAgentVersionsRequest
+	16, // 60: hived.v1alpha1.AgentVersionService.Watch:input_type -> hived.v1alpha1.WatchAgentVersionsRequest
+	18, // 61: hived.v1alpha1.RunService.Apply:input_type -> hived.v1alpha1.ApplyRunRequest
+	19, // 62: hived.v1alpha1.RunService.Get:input_type -> hived.v1alpha1.GetRunRequest
+	20, // 63: hived.v1alpha1.RunService.List:input_type -> hived.v1alpha1.ListRunsRequest
+	22, // 64: hived.v1alpha1.RunService.Watch:input_type -> hived.v1alpha1.WatchRunsRequest
+	24, // 65: hived.v1alpha1.RunService.Logs:input_type -> hived.v1alpha1.RunLogsRequest
+	26, // 66: hived.v1alpha1.ToolService.Apply:input_type -> hived.v1alpha1.ApplyToolRequest
+	27, // 67: hived.v1alpha1.ToolService.Get:input_type -> hived.v1alpha1.GetToolRequest
+	28, // 68: hived.v1alpha1.ToolService.List:input_type -> hived.v1alpha1.ListToolsRequest
+	30, // 69: hived.v1alpha1.ToolService.Watch:input_type -> hived.v1alpha1.WatchToolsRequest
+	32, // 70: hived.v1alpha1.PolicyService.Apply:input_type -> hived.v1alpha1.ApplyPolicyRequest
+	33, // 71: hived.v1alpha1.PolicyService.Get:input_type -> hived.v1alpha1.GetPolicyRequest
+	34, // 72: hived.v1alpha1.PolicyService.List:input_type -> hived.v1alpha1.ListPoliciesRequest
+	36, // 73: hived.v1alpha1.PolicyService.Watch:input_type -> hived.v1alpha1.WatchPoliciesRequest
+	38, // 74: hived.v1alpha1.ApprovalService.Get:input_type -> hived.v1alpha1.GetApprovalRequest
+	39, // 75: hived.v1alpha1.ApprovalService.List:input_type -> hived.v1alpha1.ListApprovalsRequest
+	41, // 76: hived.v1alpha1.ApprovalService.Decide:input_type -> hived.v1alpha1.DecideApprovalRequest
+	42, // 77: hived.v1alpha1.EventService.Append:input_type -> hived.v1alpha1.AppendEventRequest
+	43, // 78: hived.v1alpha1.EventService.List:input_type -> hived.v1alpha1.ListEventsRequest
+	45, // 79: hived.v1alpha1.EventService.Watch:input_type -> hived.v1alpha1.WatchEventsRequest
+	46, // 80: hived.v1alpha1.ColonyService.Apply:output_type -> hived.v1alpha1.Colony
+	46, // 81: hived.v1alpha1.ColonyService.Get:output_type -> hived.v1alpha1.Colony
+	3,  // 82: hived.v1alpha1.ColonyService.List:output_type -> hived.v1alpha1.ListColoniesResponse
+	5,  // 83: hived.v1alpha1.ColonyService.Watch:output_type -> hived.v1alpha1.ColonyWatchEvent
+	50, // 84: hived.v1alpha1.AgentService.Apply:output_type -> hived.v1alpha1.Agent
+	50, // 85: hived.v1alpha1.AgentService.Get:output_type -> hived.v1alpha1.Agent
+	9,  // 86: hived.v1alpha1.AgentService.List:output_type -> hived.v1alpha1.ListAgentsResponse
+	11, // 87: hived.v1alpha1.AgentService.Watch:output_type -> hived.v1alpha1.AgentWatchEvent
+	51, // 88: hived.v1alpha1.AgentVersionService.Apply:output_type -> hived.v1alpha1.AgentVersion
+	51, // 89: hived.v1alpha1.AgentVersionService.Get:output_type -> hived.v1alpha1.AgentVersion
+	15, // 90: hived.v1alpha1.AgentVersionService.List:output_type -> hived.v1alpha1.ListAgentVersionsResponse
+	17, // 91: hived.v1alpha1.AgentVersionService.Watch:output_type -> hived.v1alpha1.AgentVersionWatchEvent
+	52, // 92: hived.v1alpha1.RunService.Apply:output_type -> hived.v1alpha1.Run
+	52, // 93: hived.v1alpha1.RunService.Get:output_type -> hived.v1alpha1.Run
+	21, // 94: hived.v1alpha1.RunService.List:output_type -> hived.v1alpha1.ListRunsResponse
+	23, // 95: hived.v1alpha1.RunService.Watch:output_type -> hived.v1alpha1.RunWatchEvent
+	25, // 96: hived.v1alpha1.RunService.Logs:output_type -> hived.v1alpha1.RunLogChunk
+	54, // 97: hived.v1alpha1.ToolService.Apply:output_type -> hived.v1alpha1.Tool
+	54, // 98: hived.v1alpha1.ToolService.Get:output_type -> hived.v1alpha1.Tool
+	29, // 99: hived.v1alpha1.ToolService.List:output_type -> hived.v1alpha1.ListToolsResponse
+	31, // 100: hived.v1alpha1.ToolService.Watch:output_type -> hived.v1alpha1.ToolWatchEvent
+	55, // 101: hived.v1alpha1.PolicyService.Apply:output_type -> hived.v1alpha1.Policy
+	55, // 102: hived.v1alpha1.PolicyService.Get:output_type -> hived.v1alpha1.Policy
+	35, // 103: hived.v1alpha1.PolicyService.List:output_type -> hived.v1alpha1.ListPoliciesResponse
+	37, // 104: hived.v1alpha1.PolicyService.Watch:output_type -> hived.v1alpha1.PolicyWatchEvent
+	57, // 105: hived.v1alpha1.ApprovalService.Get:output_type -> hived.v1alpha1.Approval
+	40, // 106: hived.v1alpha1.ApprovalService.List:output_type -> hived.v1alpha1.ListApprovalsResponse
+	57, // 107: hived.v1alpha1.ApprovalService.Decide:output_type -> hived.v1alpha1.Approval
+	58, // 108: hived.v1alpha1.EventService.Append:output_type -> hived.v1alpha1.Event
+	44, // 109: hived.v1alpha1.EventService.List:output_type -> hived.v1alpha1.ListEventsResponse
+	58, // 110: hived.v1alpha1.EventService.Watch:output_type -> hived.v1alpha1.Event
+	80, // [80:111] is the sub-list for method output_type
+	49, // [49:80] is the sub-list for method input_type
+	49, // [49:49] is the sub-list for extension type_name
+	49, // [49:49] is the sub-list for extension extendee
+	0,  // [0:49] is the sub-list for field type_name
 }
 
 func init() { file_hived_v1alpha1_service_proto_init() }
@@ -2628,6 +2917,7 @@ func file_hived_v1alpha1_service_proto_init() {
 		return
 	}
 	file_hived_v1alpha1_agent_proto_init()
+	file_hived_v1alpha1_approval_proto_init()
 	file_hived_v1alpha1_colony_proto_init()
 	file_hived_v1alpha1_event_proto_init()
 	file_hived_v1alpha1_meta_proto_init()
@@ -2646,9 +2936,9 @@ func file_hived_v1alpha1_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hived_v1alpha1_service_proto_rawDesc), len(file_hived_v1alpha1_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   42,
+			NumMessages:   46,
 			NumExtensions: 0,
-			NumServices:   7,
+			NumServices:   8,
 		},
 		GoTypes:           file_hived_v1alpha1_service_proto_goTypes,
 		DependencyIndexes: file_hived_v1alpha1_service_proto_depIdxs,

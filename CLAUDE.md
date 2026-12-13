@@ -91,6 +91,7 @@ internal/scheduler/ drives Runs: Cells, attempts, cancel, timeouts
 internal/memory/   mindD client, and a Run's memory layout and token grant
 internal/gateway/  Model Gateway: request checks, budget, providers (ADR-0006)
 internal/policy/   resolves and evaluates Policies for a Run (ADR-0009)
+internal/approval/ decides and expires Approvals, keeps the Run's phase in step
 internal/obs/      slog + Prometheus + OTel wiring
 internal/version/  ldflags-injected version info
 proto/hived/v1alpha1/  resource + service definitions — source of truth

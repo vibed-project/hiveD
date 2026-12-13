@@ -133,6 +133,12 @@ func Update(ctx context.Context, s store.ResourceStore, colony, name string, cha
 	return nil, last
 }
 
+// Active reports whether a Run in this phase has a Drone working on it:
+// RUNNING, or WAITING_FOR_APPROVAL, which is RUNNING with a tool call held.
+func Active(p v1alpha1.RunPhase) bool {
+	return p == v1alpha1.RunPhase_RUN_PHASE_RUNNING || p == v1alpha1.RunPhase_RUN_PHASE_WAITING_FOR_APPROVAL
+}
+
 // Terminal reports whether a Run in this phase is finished for good.
 func Terminal(p v1alpha1.RunPhase) bool {
 	switch p {

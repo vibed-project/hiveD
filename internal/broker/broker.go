@@ -26,6 +26,7 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
+	"github.com/vibed-project/hiveD/internal/approval"
 	"github.com/vibed-project/hiveD/internal/events"
 	"github.com/vibed-project/hiveD/internal/identity"
 	"github.com/vibed-project/hiveD/internal/policy"
@@ -88,13 +89,20 @@ type Config struct {
 	Now func() time.Time
 }
 
+// CallStore keeps call records and the Approvals that hold some of them.
+type CallStore interface {
+	store.ToolCallStore
+	store.ApprovalStore
+}
+
 // Broker implements ToolBrokerService.
 type Broker struct {
 	cfg       Config
 	resources store.ResourceStore
-	calls     store.ToolCallStore
+	calls     CallStore
 	events    store.EventStore
 	servers   ToolServer
+	desk      *approval.Desk
 	log       *slog.Logger
 
 	mu       sync.Mutex
@@ -113,7 +121,7 @@ type callKey struct {
 }
 
 // New returns a Broker.
-func New(cfg Config, resources store.ResourceStore, calls store.ToolCallStore, es store.EventStore, servers ToolServer, log *slog.Logger) *Broker {
+func New(cfg Config, resources store.ResourceStore, calls CallStore, es store.EventStore, servers ToolServer, log *slog.Logger) *Broker {
 	if cfg.CallTimeout <= 0 {
 		cfg.CallTimeout = DefaultCallTimeout
 	}
@@ -139,7 +147,7 @@ func New(cfg Config, resources store.ResourceStore, calls store.ToolCallStore, e
 		log = slog.Default()
 	}
 	return &Broker{cfg: cfg, resources: resources, calls: calls, events: es, servers: servers, log: log,
-		inFlight: map[callKey]bool{}}
+		desk: approval.New(resources, calls, es, cfg.Now, log), inFlight: map[callKey]bool{}}
 }
 
 func denied(msg string) error {
@@ -164,7 +172,8 @@ func principal(ctx context.Context, colony, run string) (identity.Principal, err
 	return p, nil
 }
 
-// activeRun loads the Run and checks that the attempt may still act.
+// activeRun loads the Run and checks that the attempt may still act. A Run
+// waiting for an Approval still acts: it asks about the held call.
 func (b *Broker) activeRun(ctx context.Context, p identity.Principal) (*runs.Run, error) {
 	r, err := runs.Get(ctx, b.resources, p.Colony, p.Run)
 	if errors.Is(err, store.ErrNotFound) {
@@ -175,7 +184,7 @@ func (b *Broker) activeRun(ctx context.Context, p identity.Principal) (*runs.Run
 		return nil, connect.NewError(connect.CodeInternal, errors.New("broker: internal error"))
 	}
 	s := r.Status
-	if s.Attempt != p.Attempt || s.BootstrappedAttempt != p.Attempt || s.Phase != v1alpha1.RunPhase_RUN_PHASE_RUNNING {
+	if s.Attempt != p.Attempt || s.BootstrappedAttempt != p.Attempt || !runs.Active(s.Phase) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("broker: this attempt is not the Run's current, running one"))
 	}
 	if r.Spec.GetCancel() {
@@ -214,6 +223,11 @@ type granted struct {
 	agent string
 }
 
+// policyTool is the tool as a Policy sees it.
+func (g *granted) policyTool() policy.Tool {
+	return policy.Tool{Name: g.tool.GetMetadata().GetName(), ServerTool: g.remote, RiskClass: g.tool.GetSpec().GetRiskClass()}
+}
+
 // Names of the built-in tools, as spec.builtin of a BUILTIN Tool.
 const (
 	BuiltinSpawnRun = "spawn_run"
@@ -236,8 +250,7 @@ func (b *Broker) grants(ctx context.Context, r *runs.Run) (gs []granted, refused
 	}
 	eff := r.Status.GetPolicy()
 	for _, g := range all {
-		t := policy.Tool{Name: g.tool.GetMetadata().GetName(), ServerTool: g.remote, RiskClass: g.tool.GetSpec().GetRiskClass()}
-		if d := policy.CheckTool(eff, t); d != nil {
+		if d := policy.CheckTool(eff, g.policyTool()); d != nil {
 			if refused == nil {
 				refused = map[string]*policy.Denial{}
 			}
@@ -514,13 +527,31 @@ func (b *Broker) CallTool(ctx context.Context, req *connect.Request[v1alpha1.Cal
 	}
 	defer release()
 
-	rec, created, err := b.calls.BeginToolCall(ctx, store.ToolCall{
+	call := store.ToolCall{
 		RunUID: r.Resource.UID, Step: m.GetStep(), CallID: m.GetCallId(),
 		Colony: p.Colony, Run: p.Run, Attempt: p.Attempt, Tool: m.GetName(), Fingerprint: fp,
-	})
-	if err != nil {
+	}
+	var (
+		rec     store.ToolCall
+		created bool
+	)
+	if gate := policy.NeedsApproval(r.Status.GetPolicy(), g.policyTool()); gate != nil {
+		// Held for a person: recorded, with what would be sent, and not sent.
+		var a store.Approval
+		rec, a, created, err = b.hold(ctx, p, g, call, args, gate)
+		if err != nil {
+			b.log.Error("tool broker: record held call", "colony", p.Colony, "run", p.Run, "error", err)
+			return nil, connect.NewError(connect.CodeInternal, errors.New("broker: the call could not be recorded, so it was not sent"))
+		}
+		if created {
+			return pendingResponse(a)
+		}
+	} else if rec, created, err = b.calls.BeginToolCall(ctx, call); err != nil {
 		b.log.Error("tool broker: record call", "colony", p.Colony, "run", p.Run, "error", err)
 		return nil, connect.NewError(connect.CodeInternal, errors.New("broker: the call could not be recorded, so it was not sent"))
+	}
+	if !created && rec.State == store.ToolCallPending {
+		return b.awaitApproval(ctx, r, g, gs, m, rec, fp, emit)
 	}
 	// A call the Keeper serves itself can be run again after a stop between
 	// "started" and its answer, because it is idempotent: it names the child
@@ -529,7 +560,13 @@ func (b *Broker) CallTool(ctx context.Context, req *connect.Request[v1alpha1.Cal
 	if !created && !rerun {
 		return b.replay(ctx, rec, fp, emit)
 	}
+	return b.execute(ctx, r, g, gs, m, args, emit)
+}
 
+// execute sends a recorded, started call, or runs it when the Keeper serves
+// it, and records and returns its answer.
+func (b *Broker) execute(ctx context.Context, r *runs.Run, g *granted, gs []granted, m *v1alpha1.CallToolRequest,
+	args map[string]any, emit func(string, bool, bool)) (*connect.Response[v1alpha1.CallToolResponse], error) {
 	var (
 		state   store.ToolCallState
 		content map[string]any
@@ -544,7 +581,7 @@ func (b *Broker) CallTool(ctx context.Context, req *connect.Request[v1alpha1.Cal
 			if ctx.Err() != nil {
 				return nil, connect.NewError(connect.CodeCanceled, errors.New("broker: the request ended"))
 			}
-			b.log.Error("tool broker: local tool", "colony", p.Colony, "run", p.Run, "tool", m.GetName(), "error", lerr)
+			b.log.Error("tool broker: local tool", "colony", m.GetColony(), "run", m.GetRun(), "tool", m.GetName(), "error", lerr)
 			return nil, connect.NewError(connect.CodeInternal, errors.New("broker: internal error"))
 		}
 		state, outcome = store.ToolCallCompleted, outcomeCompleted
@@ -556,7 +593,7 @@ func (b *Broker) CallTool(ctx context.Context, req *connect.Request[v1alpha1.Cal
 		// still recorded, and a repeat finds it.
 		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), b.cfg.CallTimeout)
 		defer cancel()
-		res, callErr := b.servers.CallTool(cctx, endpoint, g.remote, args)
+		res, callErr := b.servers.CallTool(cctx, g.tool.GetSpec().GetEndpoint(), g.remote, args)
 		state, content, isError, outcome = b.settle(res, callErr)
 	}
 	raw, err := json.Marshal(content)
@@ -574,7 +611,7 @@ func (b *Broker) CallTool(ctx context.Context, req *connect.Request[v1alpha1.Cal
 	if ferr := b.calls.FinishToolCall(context.WithoutCancel(ctx), r.Resource.UID, m.GetStep(), m.GetCallId(), state, raw, isError); ferr != nil {
 		// The call ran, but its record is still "started". A repeat reports an
 		// unknown outcome, which is the safe reading.
-		b.log.Error("tool broker: record result", "colony", p.Colony, "run", p.Run, "call", m.GetCallId(), "error", ferr)
+		b.log.Error("tool broker: record result", "colony", m.GetColony(), "run", m.GetRun(), "call", m.GetCallId(), "error", ferr)
 	}
 	emit(outcome, isError, false)
 	return respond(content, isError, false)
@@ -654,4 +691,117 @@ func respond(content map[string]any, isError, replayed bool) (*connect.Response[
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("broker: result is not representable: %w", err))
 	}
 	return connect.NewResponse(&v1alpha1.CallToolResponse{Content: s, IsError: isError, Replayed: replayed}), nil
+}
+
+// hold records a call that waits for an Approval, with the Approval, unless
+// the call is already recorded. A new hold appends ApprovalRequested and
+// moves the Run to WAITING_FOR_APPROVAL.
+func (b *Broker) hold(ctx context.Context, p identity.Principal, g *granted, call store.ToolCall, args map[string]any, gate *policy.Gate) (store.ToolCall, store.Approval, bool, error) {
+	raw, err := json.Marshal(args)
+	if err != nil {
+		return store.ToolCall{}, store.Approval{}, false, fmt.Errorf("encode arguments: %w", err)
+	}
+	now := b.cfg.Now()
+	a := store.Approval{
+		Colony: p.Colony, Name: store.NewApprovalName(now), Run: p.Run, Attempt: p.Attempt,
+		Tool: call.Tool, RiskClass: policy.RiskOf(g.tool.GetSpec().GetRiskClass()), Policy: gate.Policy,
+		Arguments: raw, Deadline: now.Add(gate.Timeout),
+	}
+	rec, created, err := b.calls.RequestApproval(ctx, call, a)
+	if err != nil || !created {
+		return rec, store.Approval{}, created, err
+	}
+	ref := events.Ref{Colony: p.Colony, Run: p.Run}
+	e := events.ApprovalRequested(ref, p.Attempt, call.Step, call.CallID, a.Name, call.Tool, a.RiskClass, a.Policy, a.Deadline)
+	if _, err := b.events.Append(context.WithoutCancel(ctx), e); err != nil {
+		b.log.Warn("tool broker: append ApprovalRequested", "colony", p.Colony, "run", p.Run, "error", err)
+	}
+	if _, err := b.desk.Sync(ctx, p.Colony, p.Run, call.RunUID); err != nil {
+		b.log.Warn("tool broker: settle run phase", "colony", p.Colony, "run", p.Run, "error", err)
+	}
+	b.log.Info("tool call held for approval", "colony", p.Colony, "run", p.Run, "approval", a.Name,
+		"tool", call.Tool, "policy", a.Policy, "deadline", a.Deadline)
+	return rec, a, true, nil
+}
+
+// awaitApproval answers a repeat of a held call: still pending, sent now that
+// it is approved, or refused because it was denied or expired. The caller
+// holds the call's claim.
+func (b *Broker) awaitApproval(ctx context.Context, r *runs.Run, g *granted, gs []granted, m *v1alpha1.CallToolRequest,
+	rec store.ToolCall, fp string, emit func(string, bool, bool)) (*connect.Response[v1alpha1.CallToolResponse], error) {
+	if rec.Fingerprint != fp {
+		return nil, invalid("this call_id was used for a different call at this step")
+	}
+	internal := func(msg string, err error) error {
+		b.log.Error("tool broker: "+msg, "colony", rec.Colony, "run", rec.Run, "call", rec.CallID, "error", err)
+		return connect.NewError(connect.CodeInternal, errors.New("broker: internal error"))
+	}
+	a, err := b.calls.ApprovalForCall(ctx, rec.RunUID, rec.Step, rec.CallID)
+	if err != nil {
+		return nil, internal("load approval", err)
+	}
+	if a, err = b.desk.ExpireIfDue(ctx, a); err != nil {
+		return nil, internal("expire approval", err)
+	}
+	switch a.State {
+	case store.ApprovalPending:
+		// A new Cell, or a Keeper that restarted, finds the Run RUNNING.
+		if _, err := b.desk.Sync(ctx, rec.Colony, rec.Run, rec.RunUID); err != nil {
+			b.log.Warn("tool broker: settle run phase", "colony", rec.Colony, "run", rec.Run, "error", err)
+		}
+		return pendingResponse(a)
+	case store.ApprovalApproved:
+		if err := b.calls.StartApprovedCall(ctx, rec.RunUID, rec.Step, rec.CallID); err != nil {
+			if !errors.Is(err, store.ErrNotFound) {
+				return nil, internal("start approved call", err)
+			}
+			// Already started or answered: answer from the record.
+			cur, gerr := b.calls.GetToolCall(ctx, rec.RunUID, rec.Step, rec.CallID)
+			if gerr != nil {
+				return nil, internal("load call", gerr)
+			}
+			return b.replay(ctx, cur, fp, emit)
+		}
+		// What was approved is what is sent.
+		var args map[string]any
+		if err := json.Unmarshal(a.Arguments, &args); err != nil || args == nil {
+			return nil, internal("decode approved arguments", err)
+		}
+		return b.execute(ctx, r, g, gs, m, args, emit)
+	}
+	code, why := "approval_denied", "the call was denied and not sent"
+	if a.State == store.ApprovalExpired {
+		code, why = "approval_expired", "the call was not decided in time and was not sent"
+	}
+	if a.Reason != "" {
+		why += ": " + a.Reason
+	}
+	content := errorContent(code, why)
+	err = b.calls.FinishToolCall(context.WithoutCancel(ctx), rec.RunUID, rec.Step, rec.CallID, store.ToolCallCompleted, mustJSON(content), true)
+	if errors.Is(err, store.ErrNotFound) {
+		cur, gerr := b.calls.GetToolCall(ctx, rec.RunUID, rec.Step, rec.CallID)
+		if gerr != nil {
+			return nil, internal("load call", gerr)
+		}
+		return b.replay(ctx, cur, fp, emit)
+	}
+	if err != nil {
+		return nil, internal("record refusal", err)
+	}
+	emit(outcomeDenied, true, false)
+	return respond(content, true, false)
+}
+
+// pendingResponse tells the Drone to ask again later. The content says
+// done: false, as any wait does, so a Drone treats it like one.
+func pendingResponse(a store.Approval) (*connect.Response[v1alpha1.CallToolResponse], error) {
+	res, err := respond(map[string]any{
+		"done": false, "status": "waiting_for_approval", "approval": a.Name,
+		"deadline": a.Deadline.UTC().Format(time.RFC3339),
+	}, false, false)
+	if err != nil {
+		return nil, err
+	}
+	res.Msg.Pending = true
+	return res, nil
 }

@@ -105,10 +105,11 @@ func runServe() error {
 		sched   *scheduler.Scheduler
 		options []api.Option
 	)
+	options = append(options, api.WithApprovals(resourceStore))
 	if plan != nil {
 		sched, err = scheduler.New(ctx, scheduler.Config{
 			KeeperURL: cfg.CellKeeperURL, DefaultImage: cfg.DroneImage, ModelProviders: plan.providers(),
-			CellRetention: cfg.CellRetention,
+			CellRetention: cfg.CellRetention, Approvals: resourceStore,
 		}, resourceStore, resourceStore, cells, plan.issuer, logger)
 		if err != nil {
 			return err

@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package hived.v1alpha1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vibed-project/hiveD/gen/hived/v1alpha1;hivedv1alpha1";
+
+// ApprovalState says where an Approval stands. Only PENDING changes, and only
+// once.
+enum ApprovalState {
+  APPROVAL_STATE_UNSPECIFIED = 0;
+  // PENDING waits for a decision. The tool call has not been sent.
+  APPROVAL_STATE_PENDING = 1;
+  // APPROVED lets the call be sent, once, the next time the Run asks.
+  APPROVAL_STATE_APPROVED = 2;
+  // DENIED answers the call with an error carrying the reason. Nothing is
+  // sent.
+  APPROVAL_STATE_DENIED = 3;
+  // EXPIRED is a deny because no decision came by the deadline, or the Run
+  // ended first.
+  APPROVAL_STATE_EXPIRED = 4;
+}
+
+// Approval is a tool call that a Policy holds for a person to decide
+// (ADR-0009). The Tool Broker creates it; an operator decides it. It is a
+// record, not a resource: it cannot be applied, and it is purged with the
+// call record it belongs to.
+message Approval {
+  // Name identifies the Approval within its Colony.
+  string name = 1;
+  string colony = 2;
+  string run = 3;
+  // Attempt, step and call_id identify the call within the Run.
+  int32 attempt = 4;
+  int64 step = 5;
+  string call_id = 6;
+  // Tool is the name the model called, as in the ToolCalled Event.
+  string tool = 7;
+  // RiskClass is the Tool's risk class as the Policy saw it: destructive for
+  // a Tool without one.
+  string risk_class = 8;
+  // Policy is the Policy whose approval rule holds the call.
+  string policy = 9;
+  // Arguments are what will be sent if the call is approved, exactly.
+  google.protobuf.Struct arguments = 10;
+  ApprovalState state = 11;
+  google.protobuf.Timestamp requested_at = 12;
+  // Deadline is when a pending Approval expires.
+  google.protobuf.Timestamp deadline = 13;
+  // DecidedBy is the subject of the operator credential that decided, or
+  // "hived-keeper" for an Approval that expired.
+  string decided_by = 14;
+  google.protobuf.Timestamp decided_at = 15;
+  string reason = 16;
+}

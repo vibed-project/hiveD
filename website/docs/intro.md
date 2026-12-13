@@ -88,10 +88,10 @@ What works:
 
 What does not work yet:
 
-- Policy is not evaluated in v0.3.0. A `Policy` can be applied and is
-  validated, but nothing enforces it. On `main`, not released yet, its tool,
-  model and limit rules are enforced; approval rules are not yet.
-- `hived approve` exits non-zero on purpose: approvals come later in M2.
+- Policy is not evaluated in v0.3.x. A `Policy` can be applied and is
+  validated, but nothing enforces it, and `hived approve` exits non-zero. On
+  `main`, not released yet, all of a Policy's rules are enforced, and
+  `hived approve` decides the tool calls its approval rules hold.
 - Cells run only with `local-docker`. The vibeD Executor is M2 and needs a
   feature vibeD does not have yet.
 - v0.1.0 had no authentication and `List` returned every Colony's resources

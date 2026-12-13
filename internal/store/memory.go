@@ -26,6 +26,7 @@ type MemoryStore struct {
 
 	usage     map[string]Usage // by Run UID
 	toolCalls map[toolCallKey]ToolCall
+	approvals map[string]Approval // by "colony/name"
 }
 
 type resKey struct {
