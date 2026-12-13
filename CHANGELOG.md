@@ -23,6 +23,16 @@ between minor versions.
   refused for now.
 - `HIVED_CELL_RETENTION` (default `0s`): how long the stopped Cells of a
   finished Run, and with them its logs, are kept after it ends.
+- `examples/hello-agent`: an Agent that calls a real MCP tool, on the fake
+  model or on Ollama, with its MCP server (`greet`, `sleep`) and image.
+- M1's acceptance test (`make test-acceptance`, Docker only, and a CI job):
+  the compose stack with real Cells runs hello-agent, kills Cells at several
+  points of a Run and checks it resumes from its checkpoint without running a
+  tool twice, restarts the Keeper mid-run, cancels, times out, and has a Run
+  start and wait for a child through an AGENT Tool.
+- The fake model's script (`HIVED_MODEL_FAKE_SCRIPT`) may be an object keyed
+  by model name with `"*"` as the default, a reply may set `delay_ms`, and
+  `{{tool.<path>}}` in a reply quotes a field of the latest tool result.
 
 ### Changed
 

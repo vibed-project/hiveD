@@ -1,0 +1,145 @@
+# The Agents of the acceptance test, in their own Colony. hello-agent's
+# manifests are applied as they are, from examples/hello-agent.
+apiVersion: hived/v1alpha1
+kind: Colony
+metadata:
+  name: accept
+spec:
+  displayName: acceptance test
+---
+apiVersion: hived/v1alpha1
+kind: Tool
+metadata:
+  name: hello-tools
+  colony: accept
+spec:
+  type: TOOL_TYPE_MCP
+  endpoint: http://hello-tools:9000/mcp
+  riskClass: read
+---
+# slow: four steps, each a model reply that takes a second and a tool call
+# that sleeps for two. Long enough to kill its Cell at several points.
+apiVersion: hived/v1alpha1
+kind: Agent
+metadata:
+  name: slow
+  colony: accept
+spec: {}
+---
+apiVersion: hived/v1alpha1
+kind: AgentVersion
+metadata:
+  name: slow-v1
+  colony: accept
+spec:
+  agent: slow
+  version: v1
+  instructions: Sleep four times, then say so.
+  model:
+    provider: fake
+    name: slow
+  tools:
+    - name: hello-tools
+      config:
+        tools: sleep
+  limits:
+    maxSteps: 10
+    timeout: 300s
+---
+# slow-limited: the same, with a time limit it cannot meet.
+apiVersion: hived/v1alpha1
+kind: Agent
+metadata:
+  name: slow-limited
+  colony: accept
+spec: {}
+---
+apiVersion: hived/v1alpha1
+kind: AgentVersion
+metadata:
+  name: slow-limited-v1
+  colony: accept
+spec:
+  agent: slow-limited
+  version: v1
+  instructions: Sleep four times, then say so.
+  model:
+    provider: fake
+    name: slow
+  tools:
+    - name: hello-tools
+      config:
+        tools: sleep
+  limits:
+    maxSteps: 10
+    timeout: 5s
+---
+# parent starts a child Run through the AGENT Tool "worker", waits for it with
+# "wait", and answers with the child's output.
+apiVersion: hived/v1alpha1
+kind: Agent
+metadata:
+  name: child
+  colony: accept
+spec: {}
+---
+apiVersion: hived/v1alpha1
+kind: AgentVersion
+metadata:
+  name: child-v1
+  colony: accept
+spec:
+  agent: child
+  version: v1
+  instructions: Take a moment, then answer.
+  model:
+    provider: fake
+    name: child
+  limits:
+    timeout: 120s
+---
+apiVersion: hived/v1alpha1
+kind: Tool
+metadata:
+  name: worker
+  colony: accept
+spec:
+  type: TOOL_TYPE_AGENT
+  description: Starts a child Run of the child Agent.
+  agentRef: child
+---
+apiVersion: hived/v1alpha1
+kind: Tool
+metadata:
+  name: wait
+  colony: accept
+spec:
+  type: TOOL_TYPE_BUILTIN
+  description: Waits for a child Run.
+  builtin: wait_run
+---
+apiVersion: hived/v1alpha1
+kind: Agent
+metadata:
+  name: parent
+  colony: accept
+spec: {}
+---
+apiVersion: hived/v1alpha1
+kind: AgentVersion
+metadata:
+  name: parent-v1
+  colony: accept
+spec:
+  agent: parent
+  version: v1
+  instructions: Start a child, wait for it, and report its answer.
+  model:
+    provider: fake
+    name: parent
+  tools:
+    - name: worker
+    - name: wait
+  limits:
+    maxSteps: 6
+    timeout: 300s

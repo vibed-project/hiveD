@@ -150,7 +150,7 @@ must name a configured provider.
 | `HIVED_MODEL_API_KEY_FILE` | none | File holding its API key. Needs `https`, except to loopback. |
 | `HIVED_MODEL_MAX_TOKENS_FIELD` | `max_tokens` | Field used to cap replies. Some models need `max_completion_tokens`. |
 | `HIVED_MODEL_FAKE` | `false` | Adds the provider `fake`, which calls no model. For tests and demos. |
-| `HIVED_MODEL_FAKE_SCRIPT` | none | JSON list of scripted replies for `fake`, such as `[{"content":"hi"}]`. |
+| `HIVED_MODEL_FAKE_SCRIPT` | none | Scripted replies for `fake`: a JSON list such as `[{"content":"hi"}]`, or an object of lists keyed by model name with `"*"` as the default. Replies may set `delay_ms` and use `{{tool.<path>}}` from the latest tool result; see `examples/hello-agent`. |
 
 See [Model Gateway](./architecture.md#model-gateway) for what it allows.
 

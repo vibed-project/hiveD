@@ -2,6 +2,7 @@ package gateway_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -169,11 +170,10 @@ func TestFake(t *testing.T) {
 	if err := os.WriteFile(path, []byte(script), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	turns, err := gateway.LoadFakeScript(path)
+	f, err := gateway.LoadFakeScript(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &gateway.Fake{Script: turns}
 	ask := func(assistants int) string {
 		t.Helper()
 		msgs := `{"role":"user","content":"go"}` + strings.Repeat(`,{"role":"assistant","content":"a"}`, assistants)
@@ -190,12 +190,98 @@ func TestFake(t *testing.T) {
 	if first, again := ask(0), ask(0); first != again || !strings.Contains(ask(1), `"content":"two"`) || !strings.Contains(ask(2), `"content":"done"`) {
 		t.Fatalf("replies depend on more than the transcript: %s", ask(1))
 	}
-	for _, bad := range []string{`{}`, `[{"contnet":"typo"}]`, `nope`} {
+	for _, bad := range []string{`{}`, `[{"contnet":"typo"}]`, `nope`, `[{"delay_ms":-1}]`, `[{"delay_ms":60001}]`, `{"m":[{"contnet":"typo"}]}`} {
 		if err := os.WriteFile(path, []byte(bad), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := gateway.LoadFakeScript(path); err == nil {
 			t.Errorf("script %q accepted", bad)
 		}
+	}
+}
+
+func TestFakeScriptPerModel(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "script.json")
+	script := `{"a": [{"content":"from a"}], "*": [{"content":"from the rest"}]}`
+	if err := os.WriteFile(path, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := gateway.LoadFakeScript(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for model, want := range map[string]string{"a": "from a", "b": "from the rest"} {
+		r, err := f.Complete(context.Background(), []byte(`{"model":"`+model+`","messages":[{"role":"user","content":"go"}]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(r.Body), `"content":"`+want+`"`) {
+			t.Errorf("model %s: %s", model, r.Body)
+		}
+	}
+}
+
+func TestFakeFillsInToolResults(t *testing.T) {
+	f := &gateway.Fake{Script: []gateway.Turn{
+		{ToolCalls: []gateway.FakeToolCall{{Name: "spawn", Arguments: `{}`}}},
+		{ToolCalls: []gateway.FakeToolCall{{Name: "wait_run", Arguments: `{"run":"{{tool.run}}","n":"{{tool.n}}","x":"{{tool.missing}}"}`}}},
+	}}
+	// The tool result holds a quote, which must stay valid JSON.
+	req := `{"model":"m","messages":[{"role":"user","content":"go"},` +
+		`{"role":"assistant","content":null,"tool_calls":[]},` +
+		`{"role":"tool","tool_call_id":"call_0_0","content":"{\"run\":\"child-\\\"1\",\"n\":3}"}]}`
+	r, err := f.Complete(context.Background(), []byte(req))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		Choices []struct {
+			Message struct {
+				ToolCalls []struct {
+					Function struct {
+						Arguments string `json:"arguments"`
+					} `json:"function"`
+				} `json:"tool_calls"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	if err := json.Unmarshal(r.Body, &body); err != nil {
+		t.Fatal(err)
+	}
+	var args map[string]string
+	if err := json.Unmarshal([]byte(body.Choices[0].Message.ToolCalls[0].Function.Arguments), &args); err != nil {
+		t.Fatalf("arguments are not JSON: %v", err)
+	}
+	if args["run"] != `child-"1` || args["n"] != "3" || args["x"] != "" {
+		t.Fatalf("arguments = %v", args)
+	}
+}
+
+func TestFakeDelayFollowsTheContext(t *testing.T) {
+	f := &gateway.Fake{Script: []gateway.Turn{{Content: "slow", DelayMS: 60_000}}}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if _, err := f.Complete(ctx, []byte(`{"model":"m","messages":[]}`)); err == nil || time.Since(start) > 5*time.Second {
+		t.Fatalf("err = %v after %s", err, time.Since(start))
+	}
+
+	f = &gateway.Fake{Script: []gateway.Turn{{Content: "slow", DelayMS: 100}}}
+	start = time.Now()
+	if _, err := f.Complete(context.Background(), []byte(`{"model":"m","messages":[]}`)); err != nil || time.Since(start) < 100*time.Millisecond {
+		t.Fatalf("err = %v after %s", err, time.Since(start))
+	}
+}
+
+func TestFakeFillsInContent(t *testing.T) {
+	f := &gateway.Fake{Script: []gateway.Turn{{}, {Content: "Said: {{tool.structuredContent.greeting}}{{tool.structuredContent.nope.deeper}}"}}}
+	req := `{"model":"m","messages":[{"role":"user","content":"go"},{"role":"assistant","content":"x"},` +
+		`{"role":"tool","tool_call_id":"c","content":"{\"structuredContent\":{\"greeting\":\"Hello, \\\"you\\\"!\"}}"}]}`
+	r, err := f.Complete(context.Background(), []byte(req))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(r.Body), `"content":"Said: Hello, \"you\"!"`) {
+		t.Fatalf("body = %s", r.Body)
 	}
 }

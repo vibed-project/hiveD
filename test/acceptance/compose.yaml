@@ -1,0 +1,27 @@
+# Overlay for the acceptance test, on top of docker-compose.yaml and
+# cells.yaml. scripts/acceptance.sh uses it; see that script.
+#
+# Relative paths are resolved from deploy/compose, the first file's directory.
+
+services:
+  keeper:
+    depends_on:
+      hello-tools:
+        condition: service_started
+    environment:
+      # Its own hive, so that cleaning up never touches another stack's Cells.
+      HIVED_HIVE_NAME: acceptance
+      HIVED_TOOL_ENDPOINTS: http://hello-tools:9000/mcp
+      HIVED_MODEL_FAKE_SCRIPT: /run/acceptance/fake-script.json
+      # Earlier attempts' logs stay readable after a Run ends, long enough for
+      # the test to read them. Every kept Cell keeps its network, and Docker's
+      # default address pools hold about 30, so keep this short.
+      HIVED_CELL_RETENTION: 1m
+    volumes:
+      - ../../test/acceptance/testdata/fake-script.json:/run/acceptance/fake-script.json:ro,z
+
+  # examples/hello-agent's MCP server. Only the Keeper contacts it.
+  hello-tools:
+    build:
+      context: ../..
+      dockerfile: examples/hello-agent/Dockerfile
