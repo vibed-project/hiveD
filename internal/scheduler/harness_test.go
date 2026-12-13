@@ -57,8 +57,8 @@ type flakyExecutor struct {
 	// signalIgnored accepts Signal and does nothing, like an engine whose
 	// Cell has not stopped yet.
 	signalIgnored bool
-	beforeStatus                   func()
-	provisions                     int
+	beforeStatus  func()
+	provisions    int
 }
 
 func (f *flakyExecutor) get(err *error) error {
