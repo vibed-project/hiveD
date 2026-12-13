@@ -86,3 +86,21 @@ message PolicyStatus {
   repeated Condition conditions = 1;
   int64 observed_generation = 2;
 }
+
+// EffectivePolicy is what governs one Run: a copy of every Policy that
+// applied when the Run was first scheduled (ADR-0009). A Policy changed later
+// does not reach the Run. Policies only restrict, so the copies are combined
+// by taking every rule of every one.
+message EffectivePolicy {
+  repeated AppliedPolicy policies = 1;
+}
+
+// AppliedPolicy is one Policy as it was when the Run was scheduled.
+message AppliedPolicy {
+  string name = 1;
+  // Source says why it applies: "colony", "agent-version", or "parent" for
+  // one a child Run inherited from the Run that started it.
+  string source = 2;
+  int64 generation = 3;
+  PolicySpec spec = 4;
+}

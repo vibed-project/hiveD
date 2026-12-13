@@ -116,7 +116,7 @@ func runServe() error {
 		options = append(options, api.WithRunLogs(cells))
 		options = append(options, api.WithDroneService(plan.droneService(resourceStore, logger)))
 		options = append(options, api.WithToolBroker(plan.toolBroker(resourceStore, resourceStore, resourceStore, logger)))
-		models, err := plan.modelGateway(verifier, resourceStore, resourceStore, logger)
+		models, err := plan.modelGateway(verifier, resourceStore, resourceStore, resourceStore, logger)
 		if err != nil {
 			return err
 		}

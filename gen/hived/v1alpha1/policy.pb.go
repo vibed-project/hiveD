@@ -581,6 +581,125 @@ func (x *PolicyStatus) GetObservedGeneration() int64 {
 	return 0
 }
 
+// EffectivePolicy is what governs one Run: a copy of every Policy that
+// applied when the Run was first scheduled (ADR-0009). A Policy changed later
+// does not reach the Run. Policies only restrict, so the copies are combined
+// by taking every rule of every one.
+type EffectivePolicy struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Policies      []*AppliedPolicy       `protobuf:"bytes,1,rep,name=policies,proto3" json:"policies,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EffectivePolicy) Reset() {
+	*x = EffectivePolicy{}
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EffectivePolicy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EffectivePolicy) ProtoMessage() {}
+
+func (x *EffectivePolicy) ProtoReflect() protoreflect.Message {
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EffectivePolicy.ProtoReflect.Descriptor instead.
+func (*EffectivePolicy) Descriptor() ([]byte, []int) {
+	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *EffectivePolicy) GetPolicies() []*AppliedPolicy {
+	if x != nil {
+		return x.Policies
+	}
+	return nil
+}
+
+// AppliedPolicy is one Policy as it was when the Run was scheduled.
+type AppliedPolicy struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Source says why it applies: "colony", "agent-version", or "parent" for
+	// one a child Run inherited from the Run that started it.
+	Source        string      `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	Generation    int64       `protobuf:"varint,3,opt,name=generation,proto3" json:"generation,omitempty"`
+	Spec          *PolicySpec `protobuf:"bytes,4,opt,name=spec,proto3" json:"spec,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AppliedPolicy) Reset() {
+	*x = AppliedPolicy{}
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AppliedPolicy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AppliedPolicy) ProtoMessage() {}
+
+func (x *AppliedPolicy) ProtoReflect() protoreflect.Message {
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AppliedPolicy.ProtoReflect.Descriptor instead.
+func (*AppliedPolicy) Descriptor() ([]byte, []int) {
+	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *AppliedPolicy) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AppliedPolicy) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *AppliedPolicy) GetGeneration() int64 {
+	if x != nil {
+		return x.Generation
+	}
+	return 0
+}
+
+func (x *AppliedPolicy) GetSpec() *PolicySpec {
+	if x != nil {
+		return x.Spec
+	}
+	return nil
+}
+
 var File_hived_v1alpha1_policy_proto protoreflect.FileDescriptor
 
 const file_hived_v1alpha1_policy_proto_rawDesc = "" +
@@ -627,7 +746,16 @@ const file_hived_v1alpha1_policy_proto_rawDesc = "" +
 	"\n" +
 	"conditions\x18\x01 \x03(\v2\x19.hived.v1alpha1.ConditionR\n" +
 	"conditions\x12/\n" +
-	"\x13observed_generation\x18\x02 \x01(\x03R\x12observedGenerationB\xbb\x01\n" +
+	"\x13observed_generation\x18\x02 \x01(\x03R\x12observedGeneration\"L\n" +
+	"\x0fEffectivePolicy\x129\n" +
+	"\bpolicies\x18\x01 \x03(\v2\x1d.hived.v1alpha1.AppliedPolicyR\bpolicies\"\x8b\x01\n" +
+	"\rAppliedPolicy\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
+	"\x06source\x18\x02 \x01(\tR\x06source\x12\x1e\n" +
+	"\n" +
+	"generation\x18\x03 \x01(\x03R\n" +
+	"generation\x12.\n" +
+	"\x04spec\x18\x04 \x01(\v2\x1a.hived.v1alpha1.PolicySpecR\x04specB\xbb\x01\n" +
 	"\x12com.hived.v1alpha1B\vPolicyProtoP\x01Z?github.com/vibed-project/hiveD/gen/hived/v1alpha1;hivedv1alpha1\xa2\x02\x03HXX\xaa\x02\x0eHived.V1alpha1\xca\x02\x0eHived\\V1alpha1\xe2\x02\x1aHived\\V1alpha1\\GPBMetadata\xea\x02\x0fHived::V1alpha1b\x06proto3"
 
 var (
@@ -642,7 +770,7 @@ func file_hived_v1alpha1_policy_proto_rawDescGZIP() []byte {
 	return file_hived_v1alpha1_policy_proto_rawDescData
 }
 
-var file_hived_v1alpha1_policy_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_hived_v1alpha1_policy_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_hived_v1alpha1_policy_proto_goTypes = []any{
 	(*Policy)(nil),              // 0: hived.v1alpha1.Policy
 	(*PolicySpec)(nil),          // 1: hived.v1alpha1.PolicySpec
@@ -653,12 +781,14 @@ var file_hived_v1alpha1_policy_proto_goTypes = []any{
 	(*ApprovalRule)(nil),        // 6: hived.v1alpha1.ApprovalRule
 	(*PolicyLimits)(nil),        // 7: hived.v1alpha1.PolicyLimits
 	(*PolicyStatus)(nil),        // 8: hived.v1alpha1.PolicyStatus
-	(*ObjectMeta)(nil),          // 9: hived.v1alpha1.ObjectMeta
-	(*durationpb.Duration)(nil), // 10: google.protobuf.Duration
-	(*Condition)(nil),           // 11: hived.v1alpha1.Condition
+	(*EffectivePolicy)(nil),     // 9: hived.v1alpha1.EffectivePolicy
+	(*AppliedPolicy)(nil),       // 10: hived.v1alpha1.AppliedPolicy
+	(*ObjectMeta)(nil),          // 11: hived.v1alpha1.ObjectMeta
+	(*durationpb.Duration)(nil), // 12: google.protobuf.Duration
+	(*Condition)(nil),           // 13: hived.v1alpha1.Condition
 }
 var file_hived_v1alpha1_policy_proto_depIdxs = []int32{
-	9,  // 0: hived.v1alpha1.Policy.metadata:type_name -> hived.v1alpha1.ObjectMeta
+	11, // 0: hived.v1alpha1.Policy.metadata:type_name -> hived.v1alpha1.ObjectMeta
 	1,  // 1: hived.v1alpha1.Policy.spec:type_name -> hived.v1alpha1.PolicySpec
 	8,  // 2: hived.v1alpha1.Policy.status:type_name -> hived.v1alpha1.PolicyStatus
 	3,  // 3: hived.v1alpha1.PolicySpec.tools:type_name -> hived.v1alpha1.ToolRules
@@ -669,14 +799,16 @@ var file_hived_v1alpha1_policy_proto_depIdxs = []int32{
 	2,  // 8: hived.v1alpha1.ToolRules.deny:type_name -> hived.v1alpha1.ToolMatcher
 	4,  // 9: hived.v1alpha1.ModelRules.allow:type_name -> hived.v1alpha1.ModelMatcher
 	4,  // 10: hived.v1alpha1.ModelRules.deny:type_name -> hived.v1alpha1.ModelMatcher
-	10, // 11: hived.v1alpha1.ApprovalRule.timeout:type_name -> google.protobuf.Duration
-	10, // 12: hived.v1alpha1.PolicyLimits.timeout:type_name -> google.protobuf.Duration
-	11, // 13: hived.v1alpha1.PolicyStatus.conditions:type_name -> hived.v1alpha1.Condition
-	14, // [14:14] is the sub-list for method output_type
-	14, // [14:14] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	12, // 11: hived.v1alpha1.ApprovalRule.timeout:type_name -> google.protobuf.Duration
+	12, // 12: hived.v1alpha1.PolicyLimits.timeout:type_name -> google.protobuf.Duration
+	13, // 13: hived.v1alpha1.PolicyStatus.conditions:type_name -> hived.v1alpha1.Condition
+	10, // 14: hived.v1alpha1.EffectivePolicy.policies:type_name -> hived.v1alpha1.AppliedPolicy
+	1,  // 15: hived.v1alpha1.AppliedPolicy.spec:type_name -> hived.v1alpha1.PolicySpec
+	16, // [16:16] is the sub-list for method output_type
+	16, // [16:16] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_hived_v1alpha1_policy_proto_init() }
@@ -691,7 +823,7 @@ func file_hived_v1alpha1_policy_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hived_v1alpha1_policy_proto_rawDesc), len(file_hived_v1alpha1_policy_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

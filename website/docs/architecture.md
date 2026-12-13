@@ -261,6 +261,26 @@ is away. On cancel, or when it finds it has been replaced, it exits without
 
 The image is `ghcr.io/vibed-project/hived-drone`, built from `Dockerfile.drone`.
 
+## Policy
+
+On `main`, not released yet. Policies (ADR-0009) are evaluated only in the
+Keeper, at the points every request already passes through:
+
+- The **Scheduler** resolves the Policies that govern a Run when it first
+  schedules it: its Colony's, its AgentVersion's and, for a child, its
+  parent's. It stores a copy in `status.policy` and fails the Run if a Policy
+  denies its model, a limit is over a ceiling, or a named Policy is missing.
+- The **Tool Broker** leaves denied tools out of the list a Run gets and
+  refuses a call to one, and caps child Runs at the Policies' `maxChildren`.
+- The **Model Gateway** refuses a denied model and enforces the effective
+  `maxTokens`.
+- **Bootstrap** gives the Drone the effective `maxSteps` and `timeout`, which
+  it already enforces. The Drone itself decides nothing.
+
+Every check reads the copy stored with the Run, so a Policy changed later
+reaches only Runs scheduled after the change. Each refusal is a
+`PolicyDenied` Event. See [Policy](./resources.md#policy).
+
 ## How the store works
 
 `internal/store` is one generic implementation shared by every kind, not one

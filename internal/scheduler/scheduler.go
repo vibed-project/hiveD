@@ -45,6 +45,7 @@ import (
 	"github.com/vibed-project/hiveD/internal/events"
 	"github.com/vibed-project/hiveD/internal/executor"
 	"github.com/vibed-project/hiveD/internal/identity"
+	"github.com/vibed-project/hiveD/internal/policy"
 	"github.com/vibed-project/hiveD/internal/runs"
 	"github.com/vibed-project/hiveD/internal/store"
 )
@@ -326,7 +327,7 @@ func (s *Scheduler) checkTimeout(ctx context.Context, r *runs.Run) (bool, error)
 	if err != nil {
 		return false, err
 	}
-	limit := av.GetLimits().GetTimeout()
+	limit := policy.Limits(r.Status.GetPolicy(), av.GetLimits()).GetTimeout()
 	if limit == nil || limit.AsDuration() <= 0 || s.cfg.Now().Sub(r.Status.StartedAt.AsTime()) < limit.AsDuration() {
 		return false, nil
 	}
@@ -350,6 +351,10 @@ func (s *Scheduler) schedule(ctx context.Context, r *runs.Run) error {
 	if err == nil {
 		err = s.checkRunnable(av)
 	}
+	var eff *v1alpha1.EffectivePolicy
+	if err == nil {
+		eff, err = s.resolvePolicy(ctx, r, av)
+	}
 	var perm permanent
 	if errors.As(err, &perm) {
 		return s.fail(ctx, r, perm.msg)
@@ -357,18 +362,95 @@ func (s *Scheduler) schedule(ctx context.Context, r *runs.Run) error {
 	if err != nil {
 		return err
 	}
+	if what, subject, d := checkPolicy(eff, av); d != nil {
+		if err := s.fail(ctx, r, d.Error()); err != nil {
+			return err
+		}
+		s.emit(ctx, events.PolicyDenied(ref(r), 0, what, subject, d.Policy, d.Reason))
+		return nil
+	}
 	now := s.cfg.Now()
 	r.Status.Phase = v1alpha1.RunPhase_RUN_PHASE_SCHEDULING
 	r.Status.Attempt = 1
 	r.Status.Executor = s.executorName
 	r.Status.AgentVersionRef = name
+	r.Status.Policy = eff
 	r.Status.Message = ""
 	runs.SetCondition(r.Status, runs.ConditionAttemptStarted, "Scheduled", now)
 	if err := runs.Save(ctx, s.resources, r); err != nil {
 		return err
 	}
 	s.emit(ctx, events.RunScheduled(ref(r), name, s.executorName, 1))
+	s.emitDeniedTools(ctx, r, av)
 	return s.provision(ctx, r)
+}
+
+// resolvePolicy fixes the Policies that govern the Run (ADR-0009). A child
+// Run is also governed by its parent's, so starting a child never escapes a
+// rule. A missing Policy or parent fails the Run: it never means "no rules".
+func (s *Scheduler) resolvePolicy(ctx context.Context, r *runs.Run, av *v1alpha1.AgentVersionSpec) (*v1alpha1.EffectivePolicy, error) {
+	var parent *v1alpha1.EffectivePolicy
+	if name := r.Spec.GetParentRunRef(); name != "" {
+		p, err := runs.Get(ctx, s.resources, r.Resource.Colony, name)
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, permanentf("the parent Run %q does not exist, so its Policies cannot be applied", name)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("scheduler: parent Run %s/%s: %w", r.Resource.Colony, name, err)
+		}
+		parent = p.Status.GetPolicy()
+	}
+	eff, err := policy.Resolve(ctx, s.resources, r.Resource.Colony, av, parent)
+	if errors.Is(err, policy.ErrMissing) {
+		return nil, permanent{err.Error()}
+	}
+	return eff, err
+}
+
+// checkPolicy refuses a Run whose model a Policy denies or whose limits are
+// over a ceiling. It says what was refused, for the PolicyDenied Event.
+func checkPolicy(eff *v1alpha1.EffectivePolicy, av *v1alpha1.AgentVersionSpec) (what, subject string, d *policy.Denial) {
+	if m := av.GetModel(); m.GetProvider() != "" || m.GetName() != "" {
+		if d := policy.CheckModel(eff, m.GetProvider(), m.GetName()); d != nil {
+			return events.DeniedModel, m.GetProvider() + "/" + m.GetName(), d
+		}
+	}
+	if d := policy.CheckLimits(eff, av.GetLimits()); d != nil {
+		return events.DeniedLimit, "limits", d
+	}
+	return "", "", nil
+}
+
+// emitDeniedTools records each declared tool the Run's policy takes away, once,
+// when the Run is scheduled. The Tool Broker leaves them out without a word.
+func (s *Scheduler) emitDeniedTools(ctx context.Context, r *runs.Run, av *v1alpha1.AgentVersionSpec) {
+	if len(r.Status.GetPolicy().GetPolicies()) == 0 {
+		return
+	}
+	for _, tr := range av.GetTools() {
+		res, err := s.resources.Get(ctx, "Tool", r.Resource.Colony, tr.GetName())
+		if err != nil {
+			continue
+		}
+		spec := &v1alpha1.ToolSpec{}
+		if err := protojson.Unmarshal(res.Spec, spec); err != nil {
+			continue
+		}
+		tools := []policy.Tool{{Name: tr.GetName(), RiskClass: spec.GetRiskClass()}}
+		if spec.GetType() == v1alpha1.ToolType_TOOL_TYPE_MCP {
+			tools = tools[:0]
+			for _, remote := range strings.Split(tr.GetConfig()["tools"], ",") {
+				if remote = strings.TrimSpace(remote); remote != "" {
+					tools = append(tools, policy.Tool{Name: tr.GetName(), ServerTool: remote, RiskClass: spec.GetRiskClass()})
+				}
+			}
+		}
+		for _, t := range tools {
+			if d := policy.CheckTool(r.Status.GetPolicy(), t); d != nil {
+				s.emit(ctx, events.PolicyDenied(ref(r), r.Status.Attempt, events.DeniedTool, t.String(), d.Policy, d.Reason))
+			}
+		}
+	}
 }
 
 func (s *Scheduler) agentVersion(ctx context.Context, colony, name string) (*v1alpha1.AgentVersionSpec, error) {

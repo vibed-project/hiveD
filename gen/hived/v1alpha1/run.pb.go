@@ -347,8 +347,12 @@ type RunStatus struct {
 	// BootstrappedAttempt is the latest attempt whose Drone has bootstrapped.
 	// It makes DroneService.Bootstrap succeed at most once per attempt.
 	BootstrappedAttempt int32 `protobuf:"varint,18,opt,name=bootstrapped_attempt,json=bootstrappedAttempt,proto3" json:"bootstrapped_attempt,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Policy is the effective policy, fixed when the Run was first scheduled.
+	// Every check the Keeper makes for the Run reads it, never the Policies as
+	// they are now. Unset on a Run scheduled before Policies were enforced.
+	Policy        *EffectivePolicy `protobuf:"bytes,19,opt,name=policy,proto3" json:"policy,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RunStatus) Reset() {
@@ -507,11 +511,18 @@ func (x *RunStatus) GetBootstrappedAttempt() int32 {
 	return 0
 }
 
+func (x *RunStatus) GetPolicy() *EffectivePolicy {
+	if x != nil {
+		return x.Policy
+	}
+	return nil
+}
+
 var File_hived_v1alpha1_run_proto protoreflect.FileDescriptor
 
 const file_hived_v1alpha1_run_proto_rawDesc = "" +
 	"\n" +
-	"\x18hived/v1alpha1/run.proto\x12\x0ehived.v1alpha1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19hived/v1alpha1/meta.proto\"P\n" +
+	"\x18hived/v1alpha1/run.proto\x12\x0ehived.v1alpha1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19hived/v1alpha1/meta.proto\x1a\x1bhived/v1alpha1/policy.proto\"P\n" +
 	"\n" +
 	"TokenUsage\x12\x14\n" +
 	"\x05input\x18\x01 \x01(\x03R\x05input\x12\x16\n" +
@@ -529,7 +540,7 @@ const file_hived_v1alpha1_run_proto_rawDesc = "" +
 	"sessionRef\x12$\n" +
 	"\x0eparent_run_ref\x18\x05 \x01(\tR\fparentRunRef\x12#\n" +
 	"\rexecutor_hint\x18\x06 \x01(\tR\fexecutorHint\x12\x16\n" +
-	"\x06cancel\x18\a \x01(\bR\x06cancel\"\xfc\x05\n" +
+	"\x06cancel\x18\a \x01(\bR\x06cancel\"\xb5\x06\n" +
 	"\tRunStatus\x12.\n" +
 	"\x05phase\x18\x01 \x01(\x0e2\x18.hived.v1alpha1.RunPhaseR\x05phase\x12\x19\n" +
 	"\bcell_ref\x18\x02 \x01(\tR\acellRef\x12\x1a\n" +
@@ -555,7 +566,8 @@ const file_hived_v1alpha1_run_proto_rawDesc = "" +
 	"\x13observed_generation\x18\x0f \x01(\x03R\x12observedGeneration\x12F\n" +
 	"\x11last_heartbeat_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x0flastHeartbeatAt\x12*\n" +
 	"\x11agent_version_ref\x18\x11 \x01(\tR\x0fagentVersionRef\x121\n" +
-	"\x14bootstrapped_attempt\x18\x12 \x01(\x05R\x13bootstrappedAttempt*\xe4\x01\n" +
+	"\x14bootstrapped_attempt\x18\x12 \x01(\x05R\x13bootstrappedAttempt\x127\n" +
+	"\x06policy\x18\x13 \x01(\v2\x1f.hived.v1alpha1.EffectivePolicyR\x06policy*\xe4\x01\n" +
 	"\bRunPhase\x12\x19\n" +
 	"\x15RUN_PHASE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11RUN_PHASE_PENDING\x10\x01\x12\x18\n" +
@@ -592,6 +604,7 @@ var file_hived_v1alpha1_run_proto_goTypes = []any{
 	(*structpb.Struct)(nil),       // 6: google.protobuf.Struct
 	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
 	(*Condition)(nil),             // 8: hived.v1alpha1.Condition
+	(*EffectivePolicy)(nil),       // 9: hived.v1alpha1.EffectivePolicy
 }
 var file_hived_v1alpha1_run_proto_depIdxs = []int32{
 	5,  // 0: hived.v1alpha1.Run.metadata:type_name -> hived.v1alpha1.ObjectMeta
@@ -605,11 +618,12 @@ var file_hived_v1alpha1_run_proto_depIdxs = []int32{
 	6,  // 8: hived.v1alpha1.RunStatus.result:type_name -> google.protobuf.Struct
 	8,  // 9: hived.v1alpha1.RunStatus.conditions:type_name -> hived.v1alpha1.Condition
 	7,  // 10: hived.v1alpha1.RunStatus.last_heartbeat_at:type_name -> google.protobuf.Timestamp
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	9,  // 11: hived.v1alpha1.RunStatus.policy:type_name -> hived.v1alpha1.EffectivePolicy
+	12, // [12:12] is the sub-list for method output_type
+	12, // [12:12] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_hived_v1alpha1_run_proto_init() }
@@ -618,6 +632,7 @@ func file_hived_v1alpha1_run_proto_init() {
 		return
 	}
 	file_hived_v1alpha1_meta_proto_init()
+	file_hived_v1alpha1_policy_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

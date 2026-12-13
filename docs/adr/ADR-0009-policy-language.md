@@ -1,9 +1,9 @@
 # ADR-0009: Policy language v1
 
 ## Status
-Draft. Contract only: nothing enforces it yet. M2 builds it in steps: the
-`Policy` resource, then enforcement of tools, models and limits, then approval
-gates.
+Draft. M2 builds it in steps. The `Policy` resource shipped in v0.3.0
+(stored and validated). Enforcement of tools, models and limits is on `main`.
+Approval gates come next.
 
 ## Context
 

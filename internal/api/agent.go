@@ -2,10 +2,12 @@ package api
 
 import (
 	"context"
+	"fmt"
 
 	"connectrpc.com/connect"
 
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
+	"github.com/vibed-project/hiveD/internal/policy"
 	"github.com/vibed-project/hiveD/internal/store"
 )
 
@@ -198,6 +200,20 @@ func (h *AgentVersionHandler) Apply(ctx context.Context, req *connect.Request[v1
 		if err := requireExists(ctx, h.store, "Policy", r.Colony, name, "spec.policies"); err != nil {
 			return nil, err
 		}
+	}
+	// Refuse what could never run under the Policies known now. The check
+	// when a Run is scheduled is the one that counts.
+	eff, err := policy.ResolveKnown(ctx, h.store, r.Colony, obj.GetSpec())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	if m := obj.GetSpec().GetModel(); m.GetProvider() != "" || m.GetName() != "" {
+		if d := policy.CheckModel(eff, m.GetProvider(), m.GetName()); d != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("api: spec.model: %w", d))
+		}
+	}
+	if d := policy.CheckLimits(eff, obj.GetSpec().GetLimits()); d != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("api: spec.limits: %w", d))
 	}
 	saved, err := h.store.Apply(ctx, r, req.Msg.IfResourceVersion)
 	if err != nil {

@@ -9,6 +9,30 @@ between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- Policy enforcement for tools, models and limits (ADR-0009, M2). The
+  Scheduler copies the Policies that govern a Run (its Colony's, its
+  AgentVersion's and, for a child, its parent's) into `RunStatus.policy` when
+  it first schedules the Run, and every check reads that copy. A Run fails
+  when a Policy denies its model, a limit is over a ceiling, a named Policy is
+  missing, or a child's parent is gone. The Tool Broker leaves denied tools out
+  and refuses calls to them, the Model Gateway refuses denied models, limits
+  the AgentVersion leaves unset get the Policies' ceilings, and `maxChildren`
+  lowers the child Run cap. Approval rules are not enforced yet.
+- `PolicyDenied` Events (ADR-0005) from the Scheduler, the Tool Broker and
+  the Model Gateway, naming what was refused and by which Policy.
+
+### Changed
+
+- **Breaking:** `Tool.spec.riskClass` must be `read`, `write`, `destructive`,
+  `external-money` or empty; any other value is refused with
+  `InvalidArgument`. A Tool without one counts as `destructive` for every
+  Policy rule. Re-apply Tools stored with another value.
+- Applying an AgentVersion is refused with `FailedPrecondition` when a Policy
+  that exists then denies its model or sets a ceiling below one of its
+  limits.
+
 ## [0.3.1] - 2026-12-13
 
 v0.3.0 was tagged and its images were published, but its release failed

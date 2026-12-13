@@ -2,10 +2,12 @@ package api
 
 import (
 	"context"
+	"fmt"
 
 	"connectrpc.com/connect"
 
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
+	"github.com/vibed-project/hiveD/internal/policy"
 	"github.com/vibed-project/hiveD/internal/store"
 )
 
@@ -41,6 +43,11 @@ func toolToResource(t *v1alpha1.Tool) (store.Resource, error) {
 		}
 	default:
 		return store.Resource{}, invalidArgument("api: spec.type is required")
+	}
+	// The set is closed (ADR-0009). An empty class is allowed and counts as
+	// destructive for every Policy rule.
+	if rc := spec.GetRiskClass(); rc != "" && !policy.ValidRiskClass(rc) {
+		return store.Resource{}, invalidArgument(fmt.Sprintf("api: spec.risk_class %q is invalid: want read, write, destructive or external-money", rc))
 	}
 	specJSON, err := marshalSpec(spec)
 	if err != nil {

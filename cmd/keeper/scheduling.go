@@ -152,13 +152,15 @@ func planModels(cfg config.Config) (*modelPlan, error) {
 
 // modelGateway builds the Model Gateway this plan serves, or nil.
 func (p *schedulingPlan) modelGateway(verifier identity.Verifier, rs store.ResourceStore, usage store.UsageStore,
-	logger *slog.Logger,
+	es store.EventStore, logger *slog.Logger,
 ) (http.Handler, error) {
 	if p.models == nil {
 		logger.Warn("no model provider configured: Drones get no Model Gateway")
 		return nil, nil
 	}
-	return gateway.New(p.models.config, verifier, rs, usage, logger)
+	cfg := p.models.config
+	cfg.Events = es
+	return gateway.New(cfg, verifier, rs, usage, logger)
 }
 
 type memoryPlan struct {

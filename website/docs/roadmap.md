@@ -143,8 +143,14 @@ its last checkpoint in a new Cell. Met: the acceptance test
 Shipped in v0.3.0: the `Policy` resource
 ([ADR-0009](https://github.com/vibed-project/hiveD/blob/main/docs/adr/ADR-0009-policy-language.md)).
 `hived apply`, `get` and `watch` handle it, and the Keeper validates it, but
-nothing enforces it yet. `Colony.spec.modelAllowlist` is deprecated in its
+nothing enforces it there. `Colony.spec.modelAllowlist` is deprecated in its
 favour.
+
+On `main`, not released yet: **enforcement of tools, models and limits.** The
+Scheduler copies a Run's Policies into it when it is scheduled, and the Tool
+Broker, the Model Gateway and the Drone's limits follow that copy. Each
+refusal is a `PolicyDenied` Event. `Tool.spec.riskClass` is a closed set. See
+[Policy](./resources.md#enforcement).
 
 | Planned | What it will do |
 |---|---|
@@ -182,10 +188,11 @@ parent that ends, leaves its children running until they finish or time out.
 and `HIVED_CELL_RETENTION` has passed, its output is gone. `RunService.Logs`
 refuses `since` for now.
 
-**Policy is stored, not evaluated** until later in M2. A `Policy` can be
-applied and is validated, but changes nothing a Run can do.
-`Tool.spec.riskClass` is recorded and not enforced, and `hived approve` exits
-non-zero by design.
+**Policy is stored, not evaluated** in v0.3.0. A `Policy` can be applied and
+is validated, but changes nothing a Run can do, and `Tool.spec.riskClass` is
+not enforced. On `main` the tool, model and limit rules are enforced. Approval
+rules are not enforced anywhere yet, and `hived approve` exits non-zero by
+design.
 
 **A timed-out Run usually ends `FAILED`** ("ran past its time limit"), not
 `TIMED_OUT`: the Drone and the Keeper both enforce the limit, and the Drone

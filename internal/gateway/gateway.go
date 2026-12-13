@@ -30,7 +30,9 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
+	"github.com/vibed-project/hiveD/internal/events"
 	"github.com/vibed-project/hiveD/internal/identity"
+	"github.com/vibed-project/hiveD/internal/policy"
 	"github.com/vibed-project/hiveD/internal/runs"
 	"github.com/vibed-project/hiveD/internal/store"
 )
@@ -58,6 +60,9 @@ type Config struct {
 	// limit itself: "max_tokens" (the default) or "max_completion_tokens".
 	MaxTokensField string
 	CallTimeout    time.Duration
+	// Events, if set, receives a PolicyDenied Event for each model call a
+	// Policy refuses.
+	Events store.EventStore
 }
 
 // Gateway serves model calls.
@@ -184,7 +189,11 @@ func (g *Gateway) spec(ctx context.Context, run *runs.Run) (*v1alpha1.AgentVersi
 		return nil, err
 	}
 	spec := &v1alpha1.AgentVersionSpec{}
-	return spec, protojson.Unmarshal(res.Spec, spec)
+	if err := protojson.Unmarshal(res.Spec, spec); err != nil {
+		return nil, err
+	}
+	// The Run's limits are the AgentVersion's under its Policies' ceilings.
+	return policy.WithLimits(run.Status.GetPolicy(), spec), nil
 }
 
 // claim lets one call per Run run at a time.
@@ -259,6 +268,18 @@ func (g *Gateway) serve(w http.ResponseWriter, r *http.Request) ([]byte, *apiErr
 			return nil, refuse(http.StatusForbidden, "permission_error", CodeModelNotAllowed, err.Error())
 		}
 		return nil, refuse(http.StatusBadRequest, "invalid_request_error", "invalid_request", err.Error())
+	}
+	// The Scheduler already refused a Run whose model a Policy denies; this
+	// is the check at the point of use (ADR-0009).
+	if d := policy.CheckModel(run.Status.GetPolicy(), model.GetProvider(), model.GetName()); d != nil {
+		if g.cfg.Events != nil {
+			e := events.PolicyDenied(events.Ref{Colony: p.Colony, Run: p.Run}, p.Attempt, events.DeniedModel,
+				model.GetProvider()+"/"+model.GetName(), d.Policy, d.Reason)
+			if _, err := g.cfg.Events.Append(context.WithoutCancel(r.Context()), e); err != nil {
+				g.log.Warn("model call: append PolicyDenied", "colony", p.Colony, "run", p.Run, "error", err)
+			}
+		}
+		return nil, refuse(http.StatusForbidden, "permission_error", CodeModelNotAllowed, d.Error())
 	}
 	if err := applyParams(request, model.GetParams()); err != nil {
 		return nil, refuse(http.StatusBadRequest, "invalid_request_error", "invalid_model_params", err.Error())
