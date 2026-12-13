@@ -9,6 +9,26 @@ between minor versions.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
+Fourth tagged release. It completes the Policy half of M2: the Keeper
+enforces every rule of a Policy (ADR-0009), and approval gates hold risky tool
+calls until an operator decides them with `hived approve`. The acceptance test
+checks both end to end in CI. The vibeD Executor, the other half of M2, is not
+in it.
+
+Upgrading from v0.3.x:
+
+- Run the Keeper and the Drone of the same version: a v0.3.x Drone does not
+  know `CallToolResponse.pending`.
+- Migration `00006_approvals` runs on startup with `HIVED_AUTO_MIGRATE` (the
+  default); otherwise run `hived-keeper migrate up` first.
+- Re-apply any Tool whose `riskClass` is not `read`, `write`, `destructive`,
+  `external-money` or empty. A Tool without one counts as `destructive`.
+- Policies stored with v0.3.x are now enforced. Check that they say what you
+  mean before you upgrade a Keeper with running Runs: a new Run, or one
+  scheduled for the first time, gets the Policies of that moment.
+
 ### Added
 
 - Policy enforcement for tools, models and limits (ADR-0009, M2). The
@@ -505,7 +525,8 @@ real PASETO token issuance, real mindD memory integration, the Python SDK,
 the Helm chart, and OpenAPI publication. See `CLAUDE.md` for the full
 scope and out-of-scope breakdown of the current milestone.
 
-[Unreleased]: https://github.com/vibed-project/hiveD/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/vibed-project/hiveD/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/vibed-project/hiveD/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/vibed-project/hiveD/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/vibed-project/hiveD/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/vibed-project/hiveD/compare/v0.1.0...v0.2.0

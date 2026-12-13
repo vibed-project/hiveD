@@ -3,7 +3,7 @@
 ## Status
 Draft. M2 builds it in steps. The `Policy` resource shipped in v0.3.0
 (stored and validated). Enforcement of tools, models and limits, and approval
-gates, are on `main`. See the update at the end for how the Drone's wait was
+gates, shipped in v0.4.0. See the update at the end for how the Drone's wait was
 built.
 
 ## Context

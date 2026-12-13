@@ -29,8 +29,9 @@ use these words exactly, in code, docs, and UI, not synonyms:
 
 M0 (foundations) shipped in v0.1.0. M1 (first colony) shipped in v0.3.0: a
 Run executes end to end in a Cell and survives losing it, proven by
-`make test-acceptance` in CI. v0.3.0 also carries the `Policy` resource
-(stored and validated, not enforced). M2 is planned one work package at a time; each
+`make test-acceptance` in CI. M2's first part, the Policy engine and approval
+gates, shipped in v0.4.0 and is checked by the same acceptance test; the vibeD
+Executor is what remains. M2 is planned one work package at a time; each
 lands as its own PR and leaves `main` green and demoable.
 
 **In scope:** the vibeD Executor and lane hints (ADR-0003); the Policy engine

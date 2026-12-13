@@ -248,7 +248,7 @@ configured, and always in v0.1.0, a Run stays `PENDING`. See
 | `lastHeartbeatAt` | timestamp | |
 | `agentVersionRef` | string | Resource name of the AgentVersion every attempt executes (since v0.2.0). |
 | `bootstrappedAttempt` | int32 | Latest attempt whose Drone bootstrapped (since v0.2.0). |
-| `policy` | EffectivePolicy | On `main`. A copy of every [Policy](#policy) that governs the Run, made when it was first scheduled: each entry has the Policy's `name`, `generation`, `spec` and `source` (`colony`, `agent-version` or `parent`). |
+| `policy` | EffectivePolicy | Since v0.4.0. A copy of every [Policy](#policy) that governs the Run, made when it was first scheduled: each entry has the Policy's `name`, `generation`, `spec` and `source` (`colony`, `agent-version` or `parent`). |
 
 `RunPhase`:
 
@@ -258,7 +258,7 @@ configured, and always in v0.1.0, a Run stays `PENDING`. See
 | `RUN_PHASE_PENDING` | Created, not yet picked up. Every Run in v0.1.0, and every Run without an executor configured. |
 | `RUN_PHASE_SCHEDULING` | The provisioning window: Cell requested, Drone not yet bootstrapped. |
 | `RUN_PHASE_RUNNING` | |
-| `RUN_PHASE_WAITING_FOR_APPROVAL` | On `main`. Running, with a tool call held for an [Approval](#approval-gates). The Cell keeps running and the time limit keeps counting. |
+| `RUN_PHASE_WAITING_FOR_APPROVAL` | Since v0.4.0. Running, with a tool call held for an [Approval](#approval-gates). The Cell keeps running and the time limit keeps counting. |
 | `RUN_PHASE_PAUSED` | |
 | `RUN_PHASE_SUCCEEDED` | Terminal. |
 | `RUN_PHASE_FAILED` | Terminal. |
@@ -286,7 +286,7 @@ stored and not served.
 | `endpoint` | string | MCP server URL, for `TOOL_TYPE_MCP`. The Keeper contacts it only if it is inside a URL in `HIVED_TOOL_ENDPOINTS`. |
 | `builtin` | string | Names the broker-internal implementation, for `TOOL_TYPE_BUILTIN`. |
 | `agentRef` | string | Agent to spawn, for `TOOL_TYPE_AGENT`. For that type it must name an existing Agent in the same Colony (since v0.2.0). |
-| `riskClass` | string | `read`, `write`, `destructive` or `external-money`, matched by [Policy](#policy) rules. On `main`, any other value is refused with `InvalidArgument`, and a Tool without one counts as `destructive`. |
+| `riskClass` | string | `read`, `write`, `destructive` or `external-money`, matched by [Policy](#policy) rules. Since v0.4.0, any other value is refused with `InvalidArgument`, and a Tool without one counts as `destructive`. |
 
 `ToolType`:
 
@@ -367,8 +367,8 @@ New in v0.3.0. Colony-scoped rules that a Colony or an
 AgentVersion names in `spec.policies`. [ADR-0009](https://github.com/vibed-project/hiveD/blob/main/docs/adr/ADR-0009-policy-language.md)
 defines the language.
 
-**What is enforced.** In v0.3.0 a Policy is stored and validated but changes
-nothing a Run can do. On `main`, not released yet, the Keeper enforces the
+**What is enforced.** In v0.3.x a Policy is stored and validated but changes
+nothing a Run can do. Since v0.4.0 the Keeper enforces the
 `tools`, `models`, `limits` and `approvals` sections (see
 [Enforcement](#enforcement) and [Approval gates](#approval-gates) below).
 
@@ -404,7 +404,7 @@ ceiling; `0` or unset means none.
 
 ### Enforcement
 
-On `main`, not released yet.
+Since v0.4.0.
 
 **Which Policies apply.** A Run is governed by its Colony's Policies and its
 AgentVersion's together, and a child Run also by its parent's, so starting a
@@ -478,7 +478,7 @@ spec:
 
 ### Approval gates
 
-On `main`, not released yet.
+Since v0.4.0.
 
 A tool call that any Policy's `approvals` rule matches is held: the Tool
 Broker records it, with the arguments that would be sent, and does not send
@@ -538,9 +538,9 @@ Keeper-emitted, written by the Scheduler and the Tool Broker:
 | `RunTimedOut` | `limits.timeout` elapsed |
 | `RunCancelled` | `spec.cancel` honoured |
 | `ToolCalled` | A Tool Broker call returned, was repeated or was denied. The Broker writes it, not the Drone. |
-| `ApprovalRequested` | On `main`. A Policy holds a tool call for a person. The payload names the `approval`, `tool`, `risk_class`, `policy` and `deadline`. |
-| `ApprovalDecided` | On `main`. An Approval was decided: `decision` is `approved`, `denied` or `expired`, with `decided_by` and `reason`. |
-| `PolicyDenied` | On `main`. A Policy refused a tool, a model or a limit. The payload names `what` (`tool`, `model` or `limit`), the `subject` (a tool by the name the model calls it, such as `files__write`; a model as `provider/name`), the `policy` and its `reason`. Written by the Scheduler, the Tool Broker and the Model Gateway. |
+| `ApprovalRequested` | Since v0.4.0. A Policy holds a tool call for a person. The payload names the `approval`, `tool`, `risk_class`, `policy` and `deadline`. |
+| `ApprovalDecided` | Since v0.4.0. An Approval was decided: `decision` is `approved`, `denied` or `expired`, with `decided_by` and `reason`. |
+| `PolicyDenied` | Since v0.4.0. A Policy refused a tool, a model or a limit. The payload names `what` (`tool`, `model` or `limit`), the `subject` (a tool by the name the model calls it, such as `files__write`; a model as `provider/name`), the `policy` and its `reason`. Written by the Scheduler, the Tool Broker and the Model Gateway. |
 
 Drone-emitted, authenticated with the Run token:
 
@@ -559,7 +559,7 @@ the held call but not its arguments; the [Approval](#approval) holds them.
 
 ## Approval
 
-On `main`, not released yet. A tool call that a Policy holds for a person
+New in v0.4.0. A tool call that a Policy holds for a person
 (see [Approval gates](#approval-gates)). The Tool Broker creates it and an
 operator decides it with `hived approve`. It is a record, not a resource: it
 cannot be applied or watched, and it is deleted with its tool call record
@@ -662,7 +662,7 @@ versions and Runs.
 implemented, and none has a proto message:
 
 `Session`, `ModelBinding`, `Executor`, `Credential`.
-(`Policy` exists since v0.3.0. An Approval exists on `main`, as a record
+(`Policy` exists since v0.3.0. An Approval exists since v0.4.0, as a record
 rather than a resource: see [Approval](#approval).)
 
 `Run.spec.sessionRef` references a kind that has no resource behind it yet.
