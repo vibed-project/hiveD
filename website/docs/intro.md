@@ -12,6 +12,10 @@ governs and observes AI agents, running them inside isolated sandboxes
 
 > vibeD builds the cells, mindD keeps the memory, hiveD runs the colony.
 
+The [architecture diagram](./architecture.md#system-context) shows the Keeper,
+a Cell with its Drone, and how they connect to vibeD, mindD, routeD and
+StewarD.
+
 ## Why it exists
 
 Agent frameworks (CrewAI, LangGraph, ADK, the OpenAI and Anthropic SDKs)
@@ -104,7 +108,7 @@ The full list is in [Roadmap and known limitations](./roadmap.md).
 
 - [Quickstart](./quickstart.md): install, start a Keeper, apply your first
   Colony and Agent.
-- [Architecture](./architecture.md): the Keeper/Drone split, the invariants,
+- [Architecture](./architecture.md): the diagram, the Keeper/Drone split, the invariants,
   and how the store works.
 - [Resource reference](./resources.md): every kind and every spec field.
 - [CLI reference](./cli.md): every command and flag.
