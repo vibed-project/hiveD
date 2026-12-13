@@ -118,6 +118,10 @@ type toolFake struct {
 	// err, if set, is returned for the next calls instead of running them.
 	err   func(name string) error
 	tools []*v1alpha1.ToolDescriptor
+	// held is how many times a call is answered as pending, as a call held
+	// for an Approval is, before it runs; asks counts them per call.
+	held int
+	asks map[string]int
 }
 
 func newTools(c *crash) *toolFake {
@@ -144,6 +148,15 @@ func (t *toolFake) CallTool(_ context.Context, req *connect.Request[v1alpha1.Cal
 		}
 	}
 	key := fmt.Sprintf("%d/%s", m.GetStep(), m.GetCallId())
+	if _, done := t.records[key]; !done && t.asks[key] < t.held {
+		if t.asks == nil {
+			t.asks = map[string]int{}
+		}
+		t.asks[key]++
+		t.mu.Unlock()
+		s, _ := structpb.NewStruct(map[string]any{"done": false, "status": "waiting_for_approval"})
+		return connect.NewResponse(&v1alpha1.CallToolResponse{Content: s, Pending: true}), nil
+	}
 	content, seen := t.records[key]
 	if !seen {
 		t.runs[m.GetName()]++
@@ -716,3 +729,28 @@ func TestAPauseHoldsTheLoopUntilResume(t *testing.T) {
 }
 
 var errTransport = drone.Unreachable(errors.New("connection refused"))
+
+// A pending answer is asked for again under the same call id until it is
+// final, and only the final answer reaches the model. The Drone decides
+// nothing about it.
+func TestAPendingCallIsAskedForAgainUntilAnswered(t *testing.T) {
+	r := newRig()
+	r.model.script = []drone.Reply{
+		{ToolCalls: []drone.ToolCall{toolCall("a", "echo", `{"x":1}`)}},
+		{Content: "ok"},
+	}
+	r.tools.held = 3
+	out, err, _ := r.run(t, 1)
+	if err != nil || out != drone.Finished {
+		t.Fatalf("outcome %v, err %v", out, err)
+	}
+	if r.tools.asks["0/a"] != 3 || r.tools.runs["echo"] != 1 {
+		t.Fatalf("asks = %v, runs = %v; want three pending answers for call a, then one run", r.tools.asks, r.tools.runs)
+	}
+	cp, _ := r.mem.Load(context.Background())
+	for _, m := range cp.Messages {
+		if m.Role == "tool" && (strings.Contains(m.Content, "waiting_for_approval") || !strings.Contains(m.Content, "echoed")) {
+			t.Fatalf("the model saw %q", m.Content)
+		}
+	}
+}

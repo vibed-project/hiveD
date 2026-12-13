@@ -18,7 +18,9 @@ func resolveKind(alias string) (string, error) {
 		return "Tool", nil
 	case "policy", "policies", "pol":
 		return "Policy", nil
+	case "approval", "approvals", "ap":
+		return "Approval", nil
 	default:
-		return "", fmt.Errorf("unknown resource kind %q (want colony, agent, agentversion, run, tool, or policy)", alias)
+		return "", fmt.Errorf("unknown resource kind %q (want colony, agent, agentversion, run, tool, policy, or approval)", alias)
 	}
 }

@@ -60,6 +60,7 @@ func TestAuthorizationTable(t *testing.T) {
 			"RunService/Apply", "RunService/Get", "RunService/List", "RunService/Watch", "RunService/Logs",
 			"ToolService/Apply", "ToolService/Get", "ToolService/List", "ToolService/Watch",
 			"PolicyService/Apply", "PolicyService/Get", "PolicyService/List", "PolicyService/Watch",
+			"ApprovalService/Get", "ApprovalService/List", "ApprovalService/Decide",
 			"EventService/List", "EventService/Watch",
 		},
 		identity.Kind(""):      nil,

@@ -33,6 +33,8 @@ const (
 	ToolServiceName = "hived.v1alpha1.ToolService"
 	// PolicyServiceName is the fully-qualified name of the PolicyService service.
 	PolicyServiceName = "hived.v1alpha1.PolicyService"
+	// ApprovalServiceName is the fully-qualified name of the ApprovalService service.
+	ApprovalServiceName = "hived.v1alpha1.ApprovalService"
 	// EventServiceName is the fully-qualified name of the EventService service.
 	EventServiceName = "hived.v1alpha1.EventService"
 )
@@ -98,6 +100,12 @@ const (
 	PolicyServiceListProcedure = "/hived.v1alpha1.PolicyService/List"
 	// PolicyServiceWatchProcedure is the fully-qualified name of the PolicyService's Watch RPC.
 	PolicyServiceWatchProcedure = "/hived.v1alpha1.PolicyService/Watch"
+	// ApprovalServiceGetProcedure is the fully-qualified name of the ApprovalService's Get RPC.
+	ApprovalServiceGetProcedure = "/hived.v1alpha1.ApprovalService/Get"
+	// ApprovalServiceListProcedure is the fully-qualified name of the ApprovalService's List RPC.
+	ApprovalServiceListProcedure = "/hived.v1alpha1.ApprovalService/List"
+	// ApprovalServiceDecideProcedure is the fully-qualified name of the ApprovalService's Decide RPC.
+	ApprovalServiceDecideProcedure = "/hived.v1alpha1.ApprovalService/Decide"
 	// EventServiceAppendProcedure is the fully-qualified name of the EventService's Append RPC.
 	EventServiceAppendProcedure = "/hived.v1alpha1.EventService/Append"
 	// EventServiceListProcedure is the fully-qualified name of the EventService's List RPC.
@@ -1039,6 +1047,134 @@ func (UnimplementedPolicyServiceHandler) List(context.Context, *connect.Request[
 
 func (UnimplementedPolicyServiceHandler) Watch(context.Context, *connect.Request[v1alpha1.WatchPoliciesRequest], *connect.ServerStream[v1alpha1.PolicyWatchEvent]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("hived.v1alpha1.PolicyService.Watch is not implemented"))
+}
+
+// ApprovalServiceClient is a client for the hived.v1alpha1.ApprovalService service.
+type ApprovalServiceClient interface {
+	Get(context.Context, *connect.Request[v1alpha1.GetApprovalRequest]) (*connect.Response[v1alpha1.Approval], error)
+	List(context.Context, *connect.Request[v1alpha1.ListApprovalsRequest]) (*connect.Response[v1alpha1.ListApprovalsResponse], error)
+	// Decide approves or denies a pending Approval. Deciding one that is no
+	// longer pending is refused with FailedPrecondition, unless it is the same
+	// decision again, which returns it unchanged.
+	Decide(context.Context, *connect.Request[v1alpha1.DecideApprovalRequest]) (*connect.Response[v1alpha1.Approval], error)
+}
+
+// NewApprovalServiceClient constructs a client for the hived.v1alpha1.ApprovalService service. By
+// default, it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses,
+// and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the
+// connect.WithGRPC() or connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewApprovalServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ApprovalServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	approvalServiceMethods := v1alpha1.File_hived_v1alpha1_service_proto.Services().ByName("ApprovalService").Methods()
+	return &approvalServiceClient{
+		get: connect.NewClient[v1alpha1.GetApprovalRequest, v1alpha1.Approval](
+			httpClient,
+			baseURL+ApprovalServiceGetProcedure,
+			connect.WithSchema(approvalServiceMethods.ByName("Get")),
+			connect.WithClientOptions(opts...),
+		),
+		list: connect.NewClient[v1alpha1.ListApprovalsRequest, v1alpha1.ListApprovalsResponse](
+			httpClient,
+			baseURL+ApprovalServiceListProcedure,
+			connect.WithSchema(approvalServiceMethods.ByName("List")),
+			connect.WithClientOptions(opts...),
+		),
+		decide: connect.NewClient[v1alpha1.DecideApprovalRequest, v1alpha1.Approval](
+			httpClient,
+			baseURL+ApprovalServiceDecideProcedure,
+			connect.WithSchema(approvalServiceMethods.ByName("Decide")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// approvalServiceClient implements ApprovalServiceClient.
+type approvalServiceClient struct {
+	get    *connect.Client[v1alpha1.GetApprovalRequest, v1alpha1.Approval]
+	list   *connect.Client[v1alpha1.ListApprovalsRequest, v1alpha1.ListApprovalsResponse]
+	decide *connect.Client[v1alpha1.DecideApprovalRequest, v1alpha1.Approval]
+}
+
+// Get calls hived.v1alpha1.ApprovalService.Get.
+func (c *approvalServiceClient) Get(ctx context.Context, req *connect.Request[v1alpha1.GetApprovalRequest]) (*connect.Response[v1alpha1.Approval], error) {
+	return c.get.CallUnary(ctx, req)
+}
+
+// List calls hived.v1alpha1.ApprovalService.List.
+func (c *approvalServiceClient) List(ctx context.Context, req *connect.Request[v1alpha1.ListApprovalsRequest]) (*connect.Response[v1alpha1.ListApprovalsResponse], error) {
+	return c.list.CallUnary(ctx, req)
+}
+
+// Decide calls hived.v1alpha1.ApprovalService.Decide.
+func (c *approvalServiceClient) Decide(ctx context.Context, req *connect.Request[v1alpha1.DecideApprovalRequest]) (*connect.Response[v1alpha1.Approval], error) {
+	return c.decide.CallUnary(ctx, req)
+}
+
+// ApprovalServiceHandler is an implementation of the hived.v1alpha1.ApprovalService service.
+type ApprovalServiceHandler interface {
+	Get(context.Context, *connect.Request[v1alpha1.GetApprovalRequest]) (*connect.Response[v1alpha1.Approval], error)
+	List(context.Context, *connect.Request[v1alpha1.ListApprovalsRequest]) (*connect.Response[v1alpha1.ListApprovalsResponse], error)
+	// Decide approves or denies a pending Approval. Deciding one that is no
+	// longer pending is refused with FailedPrecondition, unless it is the same
+	// decision again, which returns it unchanged.
+	Decide(context.Context, *connect.Request[v1alpha1.DecideApprovalRequest]) (*connect.Response[v1alpha1.Approval], error)
+}
+
+// NewApprovalServiceHandler builds an HTTP handler from the service implementation. It returns the
+// path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewApprovalServiceHandler(svc ApprovalServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	approvalServiceMethods := v1alpha1.File_hived_v1alpha1_service_proto.Services().ByName("ApprovalService").Methods()
+	approvalServiceGetHandler := connect.NewUnaryHandler(
+		ApprovalServiceGetProcedure,
+		svc.Get,
+		connect.WithSchema(approvalServiceMethods.ByName("Get")),
+		connect.WithHandlerOptions(opts...),
+	)
+	approvalServiceListHandler := connect.NewUnaryHandler(
+		ApprovalServiceListProcedure,
+		svc.List,
+		connect.WithSchema(approvalServiceMethods.ByName("List")),
+		connect.WithHandlerOptions(opts...),
+	)
+	approvalServiceDecideHandler := connect.NewUnaryHandler(
+		ApprovalServiceDecideProcedure,
+		svc.Decide,
+		connect.WithSchema(approvalServiceMethods.ByName("Decide")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/hived.v1alpha1.ApprovalService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case ApprovalServiceGetProcedure:
+			approvalServiceGetHandler.ServeHTTP(w, r)
+		case ApprovalServiceListProcedure:
+			approvalServiceListHandler.ServeHTTP(w, r)
+		case ApprovalServiceDecideProcedure:
+			approvalServiceDecideHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedApprovalServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedApprovalServiceHandler struct{}
+
+func (UnimplementedApprovalServiceHandler) Get(context.Context, *connect.Request[v1alpha1.GetApprovalRequest]) (*connect.Response[v1alpha1.Approval], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hived.v1alpha1.ApprovalService.Get is not implemented"))
+}
+
+func (UnimplementedApprovalServiceHandler) List(context.Context, *connect.Request[v1alpha1.ListApprovalsRequest]) (*connect.Response[v1alpha1.ListApprovalsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hived.v1alpha1.ApprovalService.List is not implemented"))
+}
+
+func (UnimplementedApprovalServiceHandler) Decide(context.Context, *connect.Request[v1alpha1.DecideApprovalRequest]) (*connect.Response[v1alpha1.Approval], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hived.v1alpha1.ApprovalService.Decide is not implemented"))
 }
 
 // EventServiceClient is a client for the hived.v1alpha1.EventService service.

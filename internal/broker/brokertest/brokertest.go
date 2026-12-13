@@ -91,6 +91,7 @@ type Backing interface {
 	store.ResourceStore
 	store.EventStore
 	store.ToolCallStore
+	store.ApprovalStore
 }
 
 type keeper struct {

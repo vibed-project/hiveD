@@ -22,6 +22,10 @@ enum RunPhase {
   // AgentVersion.spec.limits.timeout elapsed. SCHEDULING covers the
   // provisioning window (Cell requested, Drone not yet bootstrapped).
   RUN_PHASE_TIMED_OUT = 8;
+  // WAITING_FOR_APPROVAL is RUNNING with at least one tool call held for an
+  // Approval (ADR-0009). The Cell keeps running and the time limit keeps
+  // counting.
+  RUN_PHASE_WAITING_FOR_APPROVAL = 9;
 }
 
 message TokenUsage {

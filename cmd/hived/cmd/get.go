@@ -15,7 +15,7 @@ import (
 func newGetCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "get <kind> [name]",
-		Short: "Get a single resource by name, or list all resources of a kind.",
+		Short: "Get a single resource by name, or list all resources of a kind. Also lists Approvals.",
 		Args:  cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			kind, err := resolveKind(args[0])
@@ -26,6 +26,9 @@ func newGetCmd() *cobra.Command {
 			defer cancel()
 			if len(args) == 2 {
 				return getOne(ctx, kind, args[1])
+			}
+			if kind == "Approval" {
+				return listApprovals(cmd)
 			}
 			return listAll(ctx, kind)
 		},
@@ -66,6 +69,12 @@ func getOne(ctx context.Context, kind, name string) error {
 		return printObject(resp.Msg)
 	case "Policy":
 		resp, err := policyClient().Get(ctx, connect.NewRequest(&v1alpha1.GetPolicyRequest{Colony: flags.colony, Name: name}))
+		if err != nil {
+			return err
+		}
+		return printObject(resp.Msg)
+	case "Approval":
+		resp, err := approvalClient().Get(ctx, connect.NewRequest(&v1alpha1.GetApprovalRequest{Colony: flags.colony, Name: name}))
 		if err != nil {
 			return err
 		}

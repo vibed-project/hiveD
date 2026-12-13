@@ -46,4 +46,8 @@ message CallToolResponse {
   // Replayed is true when the broker served a recorded result for this
   // (run, step, call_id) rather than executing the tool again.
   bool replayed = 3;
+  // Pending is true when the call has no answer yet, because it waits for an
+  // Approval. Nothing has been sent. The Drone asks again with the same
+  // call_id until pending is false; content then is the answer.
+  bool pending = 4;
 }

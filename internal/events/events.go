@@ -5,6 +5,7 @@ package events
 
 import (
 	"encoding/json"
+	"time"
 
 	"github.com/vibed-project/hiveD/internal/store"
 )
@@ -21,6 +22,10 @@ const (
 	TypeToolCalled = "ToolCalled"
 	// TypePolicyDenied records that a Policy refused something (ADR-0009).
 	TypePolicyDenied = "PolicyDenied"
+	// TypeApprovalRequested and TypeApprovalDecided record a tool call held
+	// for an Approval, and its decision (ADR-0009).
+	TypeApprovalRequested = "ApprovalRequested"
+	TypeApprovalDecided   = "ApprovalDecided"
 )
 
 // Drone-emitted types. RunFinished is the only one accepted after a Run has
@@ -89,6 +94,24 @@ const (
 func PolicyDenied(r Ref, attempt int32, what, subject, policy, reason string) store.Event {
 	return event(r, TypePolicyDenied, map[string]any{
 		"attempt": attempt, "what": what, "subject": subject, "policy": policy, "reason": reason,
+	})
+}
+
+// ApprovalRequested records that a Policy holds a tool call for a person to
+// decide. The arguments are not in it; the Approval holds them.
+func ApprovalRequested(r Ref, attempt int32, step int64, callID, approval, tool, riskClass, policy string, deadline time.Time) store.Event {
+	return event(r, TypeApprovalRequested, map[string]any{
+		"attempt": attempt, "step": step, "call_id": callID, "approval": approval, "tool": tool,
+		"risk_class": riskClass, "policy": policy, "deadline": deadline.UTC().Format(time.RFC3339),
+	})
+}
+
+// ApprovalDecided records the decision on an Approval: approved, denied or
+// expired, who decided, and why.
+func ApprovalDecided(r Ref, attempt int32, callID, approval, decision, decidedBy, reason string) store.Event {
+	return event(r, TypeApprovalDecided, map[string]any{
+		"attempt": attempt, "call_id": callID, "approval": approval, "decision": decision,
+		"decided_by": decidedBy, "reason": reason,
 	})
 }
 

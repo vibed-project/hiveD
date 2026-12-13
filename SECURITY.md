@@ -5,9 +5,9 @@ policy, and audit model, see [docs/PROJECT.md](docs/PROJECT.md) sections 1 to 3.
 This document covers how to report a vulnerability and the security model
 the project is being built around. **hiveD is pre-alpha**: v0.3.0 is the latest
 tag, M1 is complete and M2 is in progress. Token issuance and verification
-are implemented. In v0.3.0 Policies can be applied but are not enforced; on
-`main` their tool, model and limit rules are enforced and approval gates are
-not built yet. vibeD executor egress control does not exist yet. See [docs/adr/](docs/adr/) for what is drafted versus
+are implemented. In v0.3.x Policies can be applied but are not enforced; on
+`main` all their rules are enforced, approval gates included. vibeD executor
+egress control does not exist yet. See [docs/adr/](docs/adr/) for what is drafted versus
 built, and treat this document as a statement of intent as much as current
 behavior.
 
@@ -249,15 +249,22 @@ Keeper, from a copy made when a Run is first scheduled.
 - **What they protect.** A Run is not offered, and cannot call, a tool its
   Policies deny; it cannot use a denied model; its limits cannot exceed a
   Policy's ceilings; and it cannot start more children than `maxChildren`. A
-  child Run inherits its parent's Policies.
+  child Run inherits its parent's Policies. A call an approval rule matches is
+  not sent until an operator approves it, and is sent exactly as it was held.
 - **Fail closed.** A Policy a Colony or AgentVersion names that does not exist
   fails the Run, and a Tool without a risk class counts as `destructive`.
-- **What they do not protect yet.** Approval rules are stored and not
-  enforced. Policies say nothing about egress, memory, arguments or cost. A
-  Policy tightened after a Run was scheduled does not reach that Run: cancel
-  it.
+- **What they do not protect yet.** Policies say nothing about egress, memory,
+  arguments or cost. A Policy tightened after a Run was scheduled does not
+  reach that Run: cancel it. Any operator of the Colony can decide an
+  Approval, including one who started the Run; an approver role comes with
+  colony RBAC.
 - **Who can change them.** Operator tokens for the Colony, or for all
-  Colonies. A Run token cannot read or write a Policy.
+  Colonies. A Run token cannot read or write a Policy, nor read or decide an
+  Approval, so no Run can approve its own call or another Run's.
+- **What an Approval shows.** It holds the held call's arguments, which are
+  tool content, so it is purged with the call record after
+  `HIVED_TOOL_CALL_RETENTION`. The `ApprovalRequested` Event does not carry
+  them.
 
 ### Cross-repository boundary
 

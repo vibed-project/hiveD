@@ -42,6 +42,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
+	"github.com/vibed-project/hiveD/internal/approval"
 	"github.com/vibed-project/hiveD/internal/events"
 	"github.com/vibed-project/hiveD/internal/executor"
 	"github.com/vibed-project/hiveD/internal/identity"
@@ -99,6 +100,9 @@ type Config struct {
 	Concurrency int
 	// Now is the clock.
 	Now func() time.Time
+	// Approvals, when set, lets the Scheduler expire the Approvals of a Run
+	// past their deadline or when the Run ends (ADR-0009).
+	Approvals store.ApprovalStore
 }
 
 // BootstrapIssuer signs the token a new Cell starts with. identity.Issuer
@@ -114,6 +118,7 @@ type Scheduler struct {
 	events    store.EventStore
 	exec      executor.Executor
 	issuer    BootstrapIssuer
+	desk      *approval.Desk // nil without Config.Approvals
 	log       *slog.Logger
 
 	// startedAt floors the timeouts that depend on a Drone reaching the
@@ -164,10 +169,14 @@ func New(ctx context.Context, cfg Config, resources store.ResourceStore, es stor
 	if err != nil {
 		return nil, fmt.Errorf("scheduler: executor capabilities: %w", err)
 	}
-	return &Scheduler{
+	s := &Scheduler{
 		cfg: cfg, resources: resources, events: es, exec: exec, issuer: issuer, log: log,
 		startedAt: cfg.Now(), executorName: caps.Name, retryAt: map[string]time.Time{},
-	}, nil
+	}
+	if cfg.Approvals != nil {
+		s.desk = approval.New(resources, cfg.Approvals, es, cfg.Now, log)
+	}
+	return s, nil
 }
 
 // Run makes a pass every Interval until ctx is done. Cells keep running when
@@ -268,6 +277,20 @@ func (s *Scheduler) reconcile(ctx context.Context, r *runs.Run) error {
 		return s.reconcileScheduling(ctx, r)
 	case v1alpha1.RunPhase_RUN_PHASE_RUNNING:
 		return s.reconcileRunning(ctx, r)
+	case v1alpha1.RunPhase_RUN_PHASE_WAITING_FOR_APPROVAL:
+		// Expiring an Approval changes the Run, so the rest waits for the
+		// next pass.
+		if expired, err := s.expireApprovals(ctx, r, false); expired > 0 || err != nil {
+			return err
+		}
+		// Normally the decision itself moves the Run back to RUNNING. This
+		// catches a decision whose phase change was lost.
+		if s.desk != nil {
+			if changed, err := s.desk.Sync(ctx, r.Resource.Colony, r.Resource.Name, r.Resource.UID); changed || err != nil {
+				return err
+			}
+		}
+		return s.reconcileRunning(ctx, r)
 	default:
 		return fmt.Errorf("scheduler: cannot handle phase %s", phase)
 	}
@@ -302,7 +325,20 @@ func (s *Scheduler) end(ctx context.Context, r *runs.Run, phase v1alpha1.RunPhas
 	}
 	s.forget(r)
 	s.log.Info("run ended", "colony", r.Resource.Colony, "run", r.Resource.Name, "phase", phase.String(), "message", message)
+	if _, err := s.expireApprovals(ctx, r, true); err != nil {
+		// Deciding one later finds the Run over and expires it then.
+		s.log.Warn("expire approvals of an ended run", "colony", r.Resource.Colony, "run", r.Resource.Name, "error", err)
+	}
 	return nil
+}
+
+// expireApprovals expires the Run's pending Approvals that are past their
+// deadline, or all of them when the Run has ended, and says how many.
+func (s *Scheduler) expireApprovals(ctx context.Context, r *runs.Run, ended bool) (int, error) {
+	if s.desk == nil {
+		return 0, nil
+	}
+	return s.desk.Expire(ctx, r.Resource.UID, ended)
 }
 
 func (s *Scheduler) fail(ctx context.Context, r *runs.Run, message string) error {

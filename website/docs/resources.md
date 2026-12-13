@@ -258,6 +258,7 @@ configured, and always in v0.1.0, a Run stays `PENDING`. See
 | `RUN_PHASE_PENDING` | Created, not yet picked up. Every Run in v0.1.0, and every Run without an executor configured. |
 | `RUN_PHASE_SCHEDULING` | The provisioning window: Cell requested, Drone not yet bootstrapped. |
 | `RUN_PHASE_RUNNING` | |
+| `RUN_PHASE_WAITING_FOR_APPROVAL` | On `main`. Running, with a tool call held for an [Approval](#approval-gates). The Cell keeps running and the time limit keeps counting. |
 | `RUN_PHASE_PAUSED` | |
 | `RUN_PHASE_SUCCEEDED` | Terminal. |
 | `RUN_PHASE_FAILED` | Terminal. |
@@ -368,9 +369,8 @@ defines the language.
 
 **What is enforced.** In v0.3.0 a Policy is stored and validated but changes
 nothing a Run can do. On `main`, not released yet, the Keeper enforces the
-`tools`, `models` and `limits` sections (see [Enforcement](#enforcement)
-below). `approvals` are stored and validated, and not enforced yet: approval
-gates are the next M2 step.
+`tools`, `models`, `limits` and `approvals` sections (see
+[Enforcement](#enforcement) and [Approval gates](#approval-gates) below).
 
 `spec` has up to four sections, each optional. An empty spec restricts
 nothing.
@@ -430,10 +430,13 @@ is missing fails; a missing Policy never means "no rules".
 | Model Gateway | A call to a denied model is refused (`model_not_allowed`), with a `PolicyDenied` Event. |
 | Limits | A limit the AgentVersion leaves unset gets the ceiling: the Drone gets the effective `maxSteps` and `timeout` at Bootstrap, the Gateway enforces the effective `maxTokens`, and the Scheduler the effective `timeout`. |
 | Child Runs | A Run may start the lower of 8 and `maxChildren` children. |
+| Approvals | A call an approval rule matches waits for a person. See [Approval gates](#approval-gates). |
 
 **Risk classes.** A rule matching `riskClass: destructive` also matches every
 Tool without a risk class, so forgetting to classify a Tool never makes it
 less guarded.
+
+### Validation and an example
 
 The Keeper refuses with `InvalidArgument`: a matcher with both or neither of
 `tool` and `riskClass`, an unknown risk class, `serverTools` without `tool`,
@@ -473,6 +476,35 @@ spec:
     maxChildren: 4
 ```
 
+### Approval gates
+
+On `main`, not released yet.
+
+A tool call that any Policy's `approvals` rule matches is held: the Tool
+Broker records it, with the arguments that would be sent, and does not send
+it. It creates an [Approval](#approval) for it, appends an `ApprovalRequested`
+Event, and the Run's phase becomes `RUN_PHASE_WAITING_FOR_APPROVAL`. The
+shortest `timeout` of the matching rules sets the deadline.
+
+- The Drone gets an answer that says the call is pending, and asks again with
+  the same call id until it is not. It decides nothing.
+- `hived approve <approval>` lets the call be sent, once, the next time the Run
+  asks. What is sent is exactly what was held.
+- `hived approve <approval> --deny --reason "..."` answers the model with an
+  `approval_denied` error that carries the reason. Nothing is sent.
+- No decision by the deadline is a deny: the model gets `approval_expired`.
+- The Run's time limit keeps counting while it waits, and it keeps its Cell.
+  A Cell lost while waiting is replaced, and the new one finds the call still
+  held. A Run that ends, by time limit, cancel or failure, expires its open
+  Approvals.
+- The Run returns to `RUN_PHASE_RUNNING` once nothing is held.
+- Only an operator token for the Run's Colony, or for all Colonies, can decide.
+  No Run token can, so a Run cannot approve its own call or another Run's.
+
+A rule matching `riskClass: destructive` also matches Tools without a risk
+class, including built-in ones such as `wait_run`. Classify those as `read`
+so a rule meant for risky tools does not hold them.
+
 ## Event
 
 Append-only and per Run. No `metadata`, no spec/status split, no update, no
@@ -506,6 +538,8 @@ Keeper-emitted, written by the Scheduler and the Tool Broker:
 | `RunTimedOut` | `limits.timeout` elapsed |
 | `RunCancelled` | `spec.cancel` honoured |
 | `ToolCalled` | A Tool Broker call returned, was repeated or was denied. The Broker writes it, not the Drone. |
+| `ApprovalRequested` | On `main`. A Policy holds a tool call for a person. The payload names the `approval`, `tool`, `risk_class`, `policy` and `deadline`. |
+| `ApprovalDecided` | On `main`. An Approval was decided: `decision` is `approved`, `denied` or `expired`, with `decided_by` and `reason`. |
 | `PolicyDenied` | On `main`. A Policy refused a tool, a model or a limit. The payload names `what` (`tool`, `model` or `limit`), the `subject`, the `policy` and its `reason`. Written by the Scheduler, the Tool Broker and the Model Gateway. |
 
 Drone-emitted, authenticated with the Run token:
@@ -520,9 +554,37 @@ Drone-emitted, authenticated with the Run token:
 
 Payloads carry identifiers and counts, never prompt text, tool arguments or
 tool results. Those belong in mindD's episodic block, which keeps the Postgres
-event log small and free of user data by default. Approval and policy events
-(`ApprovalRequested`, `ApprovalDecided`, `PolicyDenied`) are deliberately
-absent; they arrive with the Policy engine.
+event log small and free of user data by default. `ApprovalRequested` names
+the held call but not its arguments; the [Approval](#approval) holds them.
+
+## Approval
+
+On `main`, not released yet. A tool call that a Policy holds for a person
+(see [Approval gates](#approval-gates)). The Tool Broker creates it and an
+operator decides it with `hived approve`. It is a record, not a resource: it
+cannot be applied or watched, and it is deleted with its tool call record
+after `HIVED_TOOL_CALL_RETENTION`, because it holds the call's arguments. One
+still pending is kept.
+
+`ApprovalService` has `Get`, `List` (filtered by `run` and `state`, oldest
+first) and `Decide`. All three take operator tokens only, within their Colony.
+
+| Field | Meaning |
+|---|---|
+| `name` | Identifies the Approval in its Colony, such as `ap-019b3c2e4f1a07c9e2d`. |
+| `colony`, `run`, `attempt`, `step`, `callId` | The held call. |
+| `tool` | The name the model called, as in `ToolCalled`. |
+| `riskClass` | The Tool's risk class as the Policy saw it: `destructive` for one without. |
+| `policy` | The Policy whose rule holds the call. |
+| `arguments` | What will be sent if it is approved, exactly. |
+| `state` | `APPROVAL_STATE_PENDING`, `_APPROVED`, `_DENIED` or `_EXPIRED`. Only a pending one changes, once. |
+| `requestedAt`, `deadline` | When it was held, and when it expires undecided. |
+| `decidedBy`, `decidedAt`, `reason` | Who decided (the operator token's subject, or `hived-keeper` for an expiry), when and why. |
+
+`Decide` takes `APPROVAL_STATE_APPROVED` or `APPROVAL_STATE_DENIED`, and a
+`reason` of at most 1024 bytes. It answers `FailedPrecondition` for an
+Approval that is already decided differently, has expired or whose Run has
+ended; the same decision again returns it unchanged.
 
 ## List and Watch
 
@@ -599,8 +661,9 @@ versions and Runs.
 `docs/PROJECT.md` describes several more resources. None of them is
 implemented, and none has a proto message:
 
-`Session`, `ModelBinding`, `Executor`, `Credential`, `Approval`.
-(`Policy` exists since v0.3.0.)
+`Session`, `ModelBinding`, `Executor`, `Credential`.
+(`Policy` exists since v0.3.0. An Approval exists on `main`, as a record
+rather than a resource: see [Approval](#approval).)
 
 `Run.spec.sessionRef` references a kind that has no resource behind it yet.
 It is stored as a string.

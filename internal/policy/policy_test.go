@@ -237,3 +237,57 @@ func TestResolve(t *testing.T) {
 		t.Fatalf("ResolveKnown = %v, %v; want base, shared and strict", known, err)
 	}
 }
+
+func TestNeedsApproval(t *testing.T) {
+	rule := func(tool, risk string, timeout time.Duration, serverTools ...string) *v1alpha1.ApprovalRule {
+		r := &v1alpha1.ApprovalRule{Tool: tool, RiskClass: risk, ServerTools: serverTools}
+		if timeout > 0 {
+			r.Timeout = durationpb.New(timeout)
+		}
+		return r
+	}
+	gated := func(rules ...*v1alpha1.ApprovalRule) *v1alpha1.PolicySpec {
+		return &v1alpha1.PolicySpec{Approvals: rules}
+	}
+	pay := Tool{Name: "bank", ServerTool: "pay", RiskClass: RiskExternalMoney}
+	balance := Tool{Name: "bank", ServerTool: "balance", RiskClass: RiskRead}
+	unclassified := Tool{Name: "mystery"}
+	tests := []struct {
+		name        string
+		eff         *v1alpha1.EffectivePolicy
+		tool        Tool
+		wantPolicy  string
+		wantTimeout time.Duration
+	}{
+		{"no policy", nil, pay, "", 0},
+		{"no approval rules", effective(applied("p", toolRules(nil, nil))), pay, "", 0},
+		{"by risk class, default timeout", effective(applied("p", gated(rule("", RiskExternalMoney, 0)))), pay, "p", DefaultApprovalTimeout},
+		{"another risk class", effective(applied("p", gated(rule("", RiskExternalMoney, 0)))), balance, "", 0},
+		{"by tool and server tool", effective(applied("p", gated(rule("bank", "", 0, "pay")))), pay, "p", time.Hour},
+		{"a server tool not named", effective(applied("p", gated(rule("bank", "", 0, "pay")))), balance, "", 0},
+		{"a whole tool", effective(applied("p", gated(rule("bank", "", 10*time.Minute)))), balance, "p", 10 * time.Minute},
+		{"unclassified is destructive", effective(applied("p", gated(rule("", RiskDestructive, 0)))), unclassified, "p", time.Hour},
+		{
+			"the shortest timeout of every match wins",
+			effective(
+				applied("slow", gated(rule("bank", "", 2*time.Hour))),
+				applied("quick", gated(rule("", RiskExternalMoney, 5*time.Minute), rule("bank", "", 30*time.Minute))),
+			),
+			pay, "quick", 5 * time.Minute,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			g := NeedsApproval(tc.eff, tc.tool)
+			if tc.wantPolicy == "" {
+				if g != nil {
+					t.Fatalf("gate = %+v, want none", g)
+				}
+				return
+			}
+			if g == nil || g.Policy != tc.wantPolicy || g.Timeout != tc.wantTimeout {
+				t.Fatalf("gate = %+v, want %s for %s", g, tc.wantPolicy, tc.wantTimeout)
+			}
+		})
+	}
+}

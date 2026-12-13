@@ -4,6 +4,7 @@ package hived.v1alpha1;
 
 import "google/protobuf/timestamp.proto";
 import "hived/v1alpha1/agent.proto";
+import "hived/v1alpha1/approval.proto";
 import "hived/v1alpha1/colony.proto";
 import "hived/v1alpha1/event.proto";
 import "hived/v1alpha1/meta.proto";
@@ -288,6 +289,48 @@ service PolicyService {
   rpc Get(GetPolicyRequest) returns (Policy);
   rpc List(ListPoliciesRequest) returns (ListPoliciesResponse);
   rpc Watch(WatchPoliciesRequest) returns (stream PolicyWatchEvent);
+}
+
+// --- Approval ---
+
+message GetApprovalRequest {
+  string colony = 1;
+  string name = 2;
+}
+
+message ListApprovalsRequest {
+  string colony = 1;
+  // Run, when set, lists only that Run's Approvals.
+  string run = 2;
+  // State, when set, lists only Approvals in that state.
+  ApprovalState state = 3;
+  int32 page_size = 4;
+  string page_token = 5;
+}
+
+message ListApprovalsResponse {
+  // Items are oldest first.
+  repeated Approval items = 1;
+  string next_page_token = 2;
+}
+
+message DecideApprovalRequest {
+  string colony = 1;
+  string name = 2;
+  // Decision is APPROVAL_STATE_APPROVED or APPROVAL_STATE_DENIED.
+  ApprovalState decision = 3;
+  string reason = 4;
+}
+
+// ApprovalService lets an operator see and decide the tool calls Policies
+// hold (ADR-0009). A Run token cannot call it.
+service ApprovalService {
+  rpc Get(GetApprovalRequest) returns (Approval);
+  rpc List(ListApprovalsRequest) returns (ListApprovalsResponse);
+  // Decide approves or denies a pending Approval. Deciding one that is no
+  // longer pending is refused with FailedPrecondition, unless it is the same
+  // decision again, which returns it unchanged.
+  rpc Decide(DecideApprovalRequest) returns (Approval);
 }
 
 // --- Event ---

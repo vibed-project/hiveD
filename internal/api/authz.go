@@ -78,6 +78,11 @@ var rules = map[string]rule{
 	v1alpha1connect.PolicyServiceListProcedure:  operatorOnly,
 	v1alpha1connect.PolicyServiceWatchProcedure: operatorOnly,
 
+	// No Run may decide a call, its own or another's (ADR-0009).
+	v1alpha1connect.ApprovalServiceGetProcedure:    operatorOnly,
+	v1alpha1connect.ApprovalServiceListProcedure:   operatorOnly,
+	v1alpha1connect.ApprovalServiceDecideProcedure: operatorOnly,
+
 	v1alpha1connect.EventServiceListProcedure:  operatorOnly,
 	v1alpha1connect.EventServiceWatchProcedure: operatorOnly,
 	v1alpha1connect.EventServiceAppendProcedure: {

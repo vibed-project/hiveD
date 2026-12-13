@@ -178,8 +178,8 @@ EOF
 # configures no executor.
 ```
 
-`./bin/hived approve run-1` exits non-zero with a "not implemented" message.
-That is expected until the Policy engine lands. `./bin/hived logs run-1` needs
+In v0.3.x `./bin/hived approve run-1` exits non-zero with a "not implemented"
+message. On `main` it decides tool calls a Policy holds, by Approval name. `./bin/hived logs run-1` needs
 a Keeper that runs Cells (`deploy/compose/cells.yaml`).
 
 ## Contributing

@@ -108,17 +108,29 @@ func toolError(code, msg string) string {
 
 // callTool sends one call to the Broker. The same call id is used for every
 // retry, so the Broker, which sends a call at most once, answers a repeat from
-// its record.
+// its record. An answer that says the call is pending, as a call held for an
+// Approval is, is asked for again until it is final: the Drone only waits,
+// and the Keeper decides (ADR-0009).
 func (d *Drone) callTool(ctx context.Context, client toolClient, step int64, id, name string, args map[string]any) (string, error) {
 	s, err := structFrom(args)
 	if err != nil {
 		return toolError("invalid_arguments", "the arguments cannot be sent"), nil
 	}
-	internal := 0
+	internal, waits := 0, 0
 	for n := 0; ; n++ {
 		res, err := client.CallTool(ctx, connect.NewRequest(&v1alpha1.CallToolRequest{
 			Colony: d.cfg.Colony, Run: d.cfg.Run, Attempt: d.cfg.Attempt, Step: step, CallId: id, Name: name, Arguments: s,
 		}))
+		if err == nil && res.Msg.GetPending() {
+			if waits == 0 {
+				d.log.Info("tool call is pending; asking again until it is answered", "tool", name, "call", id)
+			}
+			if err := sleep(ctx, d.cfg.Backoff.delay(waits)); err != nil {
+				return "", err
+			}
+			waits++
+			continue
+		}
 		if err == nil {
 			b, merr := json.Marshal(res.Msg.GetContent().AsMap())
 			if merr != nil {

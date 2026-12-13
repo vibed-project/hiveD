@@ -22,6 +22,9 @@ const (
 	// ToolCallUnknown means the call may or may not have run: the Broker sent
 	// it and then lost the connection or ran out of time.
 	ToolCallUnknown ToolCallState = "unknown"
+	// ToolCallPending means the call waits for an Approval and has not been
+	// sent. Approving it moves it to started; denying it, to completed.
+	ToolCallPending ToolCallState = "pending"
 )
 
 // ToolCall is the record of one call a Run made through the Tool Broker. It
@@ -56,11 +59,13 @@ type ToolCallStore interface {
 	BeginToolCall(ctx context.Context, c ToolCall) (earlier ToolCall, created bool, err error)
 	// GetToolCall returns a call's record, or ErrNotFound.
 	GetToolCall(ctx context.Context, runUID string, step int64, callID string) (ToolCall, error)
-	// FinishToolCall moves a started call to completed or unknown. It returns
-	// ErrNotFound if the call is not started: a record never changes twice.
+	// FinishToolCall moves a started call to completed or unknown, or a
+	// pending one to completed when its Approval is denied. It returns
+	// ErrNotFound otherwise: a record never changes twice.
 	FinishToolCall(ctx context.Context, runUID string, step int64, callID string, state ToolCallState, result []byte, isError bool) error
-	// PurgeToolCalls deletes records that started before the given time, and
-	// returns how many.
+	// PurgeToolCalls deletes records that started before the given time, with
+	// their Approvals, and returns how many. A call still waiting for its
+	// Approval is kept.
 	PurgeToolCalls(ctx context.Context, before time.Time) (int64, error)
 }
 
@@ -128,7 +133,9 @@ func (m *MemoryStore) FinishToolCall(_ context.Context, runUID string, step int6
 	defer m.mu.Unlock()
 	k := toolCallKey{runUID, step, callID}
 	c, ok := m.toolCalls[k]
-	if !ok || c.State != ToolCallStarted {
+	// A pending call may only be answered, as a denied one is.
+	finishable := c.State == ToolCallStarted || (c.State == ToolCallPending && state == ToolCallCompleted)
+	if !ok || !finishable {
 		return ErrNotFound
 	}
 	c.State = state
@@ -144,9 +151,14 @@ func (m *MemoryStore) PurgeToolCalls(_ context.Context, before time.Time) (int64
 	defer m.mu.Unlock()
 	var n int64
 	for k, c := range m.toolCalls {
-		if c.StartedAt.Before(before) {
+		if c.StartedAt.Before(before) && c.State != ToolCallPending {
 			delete(m.toolCalls, k)
 			n++
+		}
+	}
+	for id, a := range m.approvals {
+		if !m.approvalLive(a) {
+			delete(m.approvals, id)
 		}
 	}
 	return n, nil
@@ -201,7 +213,8 @@ func (s *PostgresStore) FinishToolCall(ctx context.Context, runUID string, step 
 	}
 	tag, err := s.pool.Exec(ctx, `
 		UPDATE tool_calls SET state = $4, result = $5, is_error = $6, finished_at = now()
-		WHERE run_uid = $1 AND step = $2 AND call_id = $3 AND state = 'started'`,
+		WHERE run_uid = $1 AND step = $2 AND call_id = $3
+			AND (state = 'started' OR (state = 'pending' AND $4 = 'completed'))`,
 		runUID, step, callID, string(state), result, isError)
 	if err != nil {
 		return fmt.Errorf("store: finish tool call: %w", err)
@@ -213,7 +226,7 @@ func (s *PostgresStore) FinishToolCall(ctx context.Context, runUID string, step 
 }
 
 func (s *PostgresStore) PurgeToolCalls(ctx context.Context, before time.Time) (int64, error) {
-	tag, err := s.pool.Exec(ctx, `DELETE FROM tool_calls WHERE started_at < $1`, before)
+	tag, err := s.pool.Exec(ctx, `DELETE FROM tool_calls WHERE started_at < $1 AND state <> 'pending'`, before)
 	if err != nil {
 		return 0, fmt.Errorf("store: purge tool calls: %w", err)
 	}

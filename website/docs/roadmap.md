@@ -152,9 +152,15 @@ Broker, the Model Gateway and the Drone's limits follow that copy. Each
 refusal is a `PolicyDenied` Event. `Tool.spec.riskClass` is a closed set. See
 [Policy](./resources.md#enforcement).
 
+On `main`, not released yet: **approval gates.** A tool call an approval rule
+matches is held, not sent, until an operator decides it with `hived approve`
+or its deadline passes. The Run is `WAITING_FOR_APPROVAL` meanwhile, and the
+decision is recorded as `ApprovalRequested` and `ApprovalDecided` Events. See
+[Approval gates](./resources.md#approval-gates).
+
 | Planned | What it will do |
 |---|---|
-| The Policy engine and approval flow | Policies, evaluated only in the Keeper, decide which tools and models a Run gets and cap its limits. Risky tool calls wait for a person: `hived approve` lets them through. Tools get a closed set of risk classes. |
+| Policy acceptance and close-out | End-to-end acceptance checks of policy and approvals, including a Cell killed and a Keeper restarted while a call waits, and the M2 release. |
 | The vibeD Executor and lane hints | Run Cells in vibeD, under the contract of ADR-0003. It needs vibeD to run a workload to completion and report its exit, which vibeD does not do yet, so it comes after the Policy engine. |
 
 ## Explicitly out of scope until a later milestone
@@ -188,11 +194,14 @@ parent that ends, leaves its children running until they finish or time out.
 and `HIVED_CELL_RETENTION` has passed, its output is gone. `RunService.Logs`
 refuses `since` for now.
 
-**Policy is stored, not evaluated** in v0.3.0. A `Policy` can be applied and
-is validated, but changes nothing a Run can do, and `Tool.spec.riskClass` is
-not enforced. On `main` the tool, model and limit rules are enforced. Approval
-rules are not enforced anywhere yet, and `hived approve` exits non-zero by
-design.
+**Policy is stored, not evaluated** in v0.3.x. A `Policy` can be applied and
+is validated, but changes nothing a Run can do, `Tool.spec.riskClass` is not
+enforced, and `hived approve` exits non-zero by design. On `main` every rule
+is enforced and `hived approve` works.
+
+**A waiting Run keeps its Cell** on `main`. A call held for approval keeps
+the Run's Cell running until the decision, and the Run's time limit keeps
+counting.
 
 **A timed-out Run usually ends `FAILED`** ("ran past its time limit"), not
 `TIMED_OUT`: the Drone and the Keeper both enforce the limit, and the Drone
