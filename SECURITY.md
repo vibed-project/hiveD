@@ -188,6 +188,9 @@ Keeper.
   counted.
 - The budget assumes one Keeper replica.
 - The gateway shares the Keeper's API port, which has no TLS.
+- The `fake` provider (`HIVED_MODEL_FAKE`) is for tests and demos. Its script
+  is trusted configuration; a reply can hold the gateway's call for up to a
+  minute, and quotes tool results back to the Cell.
 
 ### Tool Broker
 
@@ -251,5 +254,8 @@ internals.
   trusted inputs.
 - A Keeper running with insecure dev auth is unauthenticated by design. A way
   to reach that mode without setting it explicitly is a vulnerability.
+- `examples/` and the acceptance test's stack are demonstrations: the example
+  MCP server has no authentication, and the acceptance stack issues an
+  all-colonies operator token. Do not expose either.
 
 Thank you for helping keep hiveD and its users safe.

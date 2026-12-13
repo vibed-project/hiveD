@@ -97,6 +97,8 @@ internal/identity/  PASETO issuance and verification
 proto/hived/v1alpha1/  resource + service definitions (source of truth)
 gen/                generated Go code from proto/ — do not hand-edit
 deploy/compose/     local dev docker-compose stack
+examples/           runnable examples, starting with hello-agent
+test/acceptance/    the M1 acceptance test against a real stack
 docs/adr/           architecture decision records
 ```
 

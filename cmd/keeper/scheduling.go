@@ -109,11 +109,10 @@ func planModels(cfg config.Config) (*modelPlan, error) {
 	if cfg.ModelFake {
 		fake := &gateway.Fake{}
 		if cfg.ModelFakeScript != "" {
-			script, err := gateway.LoadFakeScript(cfg.ModelFakeScript)
-			if err != nil {
+			var err error
+			if fake, err = gateway.LoadFakeScript(cfg.ModelFakeScript); err != nil {
 				return nil, fmt.Errorf("HIVED_MODEL_FAKE_SCRIPT: %w", err)
 			}
-			fake.Script = script
 		}
 		out.config.Providers[fakeProvider] = fake
 	}

@@ -1,0 +1,28 @@
+# The Colony, the Agent and the MCP Tool of examples/hello-agent. Apply it
+# together with one of the AgentVersions: version-fake.yaml or
+# version-ollama.yaml.
+apiVersion: hived/v1alpha1
+kind: Colony
+metadata:
+  name: demo
+spec:
+  displayName: hello-agent demo
+---
+apiVersion: hived/v1alpha1
+kind: Tool
+metadata:
+  name: hello-tools
+  colony: demo
+spec:
+  type: TOOL_TYPE_MCP
+  description: the example's MCP server (greet, sleep)
+  endpoint: http://hello-tools:9000/mcp
+  riskClass: read
+---
+apiVersion: hived/v1alpha1
+kind: Agent
+metadata:
+  name: hello
+  colony: demo
+spec:
+  description: greets someone through an MCP tool

@@ -70,6 +70,12 @@ test-executor:
 test-mind:
 	./scripts/test-mind.sh
 
+# The M1 acceptance test against a real stack, which the script starts and
+# removes (Docker only). See scripts/acceptance.sh.
+.PHONY: test-acceptance
+test-acceptance:
+	HIVED_CONTAINER_ENGINE=docker ./scripts/acceptance.sh
+
 .PHONY: lint boundary
 lint: boundary
 	$(GO) run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...

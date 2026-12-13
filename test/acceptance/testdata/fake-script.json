@@ -1,0 +1,21 @@
+{
+  "hello": [
+    {"tool_calls": [{"name": "hello-tools__greet", "arguments": "{\"name\": \"colony\"}"}]},
+    {"content": "{{tool.structuredContent.greeting}}"}
+  ],
+  "slow": [
+    {"delay_ms": 1000, "tool_calls": [{"name": "hello-tools__sleep", "arguments": "{\"seconds\": 2}"}]},
+    {"delay_ms": 1000, "tool_calls": [{"name": "hello-tools__sleep", "arguments": "{\"seconds\": 2}"}]},
+    {"delay_ms": 1000, "tool_calls": [{"name": "hello-tools__sleep", "arguments": "{\"seconds\": 2}"}]},
+    {"delay_ms": 1000, "tool_calls": [{"name": "hello-tools__sleep", "arguments": "{\"seconds\": 2}"}]},
+    {"delay_ms": 1000, "content": "slept four times"}
+  ],
+  "parent": [
+    {"tool_calls": [{"name": "worker", "arguments": "{\"input\": {\"task\": \"answer\"}}"}]},
+    {"tool_calls": [{"name": "wait", "arguments": "{\"run\": \"{{tool.run}}\", \"timeout_seconds\": 20}"}]},
+    {"content": "the child said: {{tool.result.output}}"}
+  ],
+  "child": [
+    {"delay_ms": 3000, "content": "child done"}
+  ]
+}

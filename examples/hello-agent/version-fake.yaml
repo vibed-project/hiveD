@@ -1,0 +1,23 @@
+# hello on the built-in fake model, which follows fake-script.json. No model
+# is called. This is what CI runs.
+apiVersion: hived/v1alpha1
+kind: AgentVersion
+metadata:
+  name: hello-fake
+  colony: demo
+spec:
+  agent: hello
+  version: fake
+  instructions: >-
+    Greet the person named in the input with the hello-tools__greet tool,
+    then answer with the greeting and nothing else.
+  model:
+    provider: fake
+    name: hello
+  tools:
+    - name: hello-tools
+      config:
+        tools: greet
+  limits:
+    maxSteps: 4
+    timeout: 120s

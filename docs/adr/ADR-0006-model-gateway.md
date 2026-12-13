@@ -61,7 +61,11 @@ Keeper's connect services.
   AgentVersion sets it, because there is no price table to enforce it with.
 - **Providers:** an OpenAI-compatible API, and `fake`, which calls nothing and
   picks a scripted reply by the number of assistant messages in the request,
-  so a resumed Run gets the same continuation.
+  so a resumed Run gets the same continuation. A script may be kept per model
+  name, a reply may be delayed, and a reply may quote a field of the latest
+  tool result, which is what lets a scripted Run pass a child Run's name from
+  `spawn_run` to `wait_run`. All of it reads only the request, so a replayed
+  request still gets the same reply.
 
 ## Consequences
 

@@ -177,10 +177,29 @@ jobs:
           HIVED_MIND_GO: ""
           HIVED_MIND_HOST: 127.0.0.1
 
+  # M1's acceptance test: the whole stack in compose, a real Drone in real
+  # Cells, the fake model and examples/hello-agent's MCP server. It runs
+  # twice to catch a scenario that passes only by luck.
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
+      - run: docker version
+      - run: ./scripts/acceptance.sh
+        env:
+          HIVED_CONTAINER_ENGINE: docker
+          HIVED_ACCEPTANCE_GO: ""
+          HIVED_ACCEPTANCE_COUNT: "2"
+
   container:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    needs: [build, race, boundary, proto, lint, vuln, store, executor, mind]
+    needs: [build, race, boundary, proto, lint, vuln, store, executor, mind, acceptance]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     permissions:
       contents: read

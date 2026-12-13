@@ -1,0 +1,6 @@
+{
+  "hello": [
+    {"tool_calls": [{"name": "hello-tools__greet", "arguments": "{\"name\": \"colony\"}"}]},
+    {"content": "{{tool.structuredContent.greeting}}"}
+  ]
+}

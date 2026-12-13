@@ -88,4 +88,13 @@ What the overlay changes, and what that costs:
   Cells are removed when the Run ends; export `HIVED_CELL_RETENTION` (such as
   `10m`) before `up` to read them afterwards.
 - **The fake model** answers `done` unless `HIVED_MODEL_FAKE_SCRIPT` names a
-  JSON script. Set `spec.model.provider` to `fake` in the AgentVersion.
+  JSON script (format in `examples/hello-agent/README.md`). Set
+  `spec.model.provider` to `fake` in the AgentVersion.
+- **Each Cell gets a network of its own**, and keeps it while it is kept.
+  Docker's default address pools hold about 30 networks, which bounds how many
+  Cells, running and retained, one host can have. Add pools to the daemon's
+  `default-address-pools`, or keep `HIVED_CELL_RETENTION` short.
+
+`make test-acceptance` (Docker only) starts this stack with
+`test/acceptance/compose.yaml` on top, runs M1's acceptance test against it,
+and removes it again.

@@ -1,0 +1,25 @@
+# hello on a local model served by Ollama. The Keeper needs
+# HIVED_MODEL_BASE_URL=http://<ollama>:11434/v1 and HIVED_MODEL_PROVIDER=ollama,
+# and the model must support tool calls (qwen3 does).
+apiVersion: hived/v1alpha1
+kind: AgentVersion
+metadata:
+  name: hello-ollama
+  colony: demo
+spec:
+  agent: hello
+  version: ollama
+  instructions: >-
+    Greet the person named in the input with the hello-tools__greet tool,
+    then answer with the greeting and nothing else.
+  model:
+    provider: ollama
+    name: qwen3:8b
+  tools:
+    - name: hello-tools
+      config:
+        tools: greet
+  limits:
+    maxSteps: 4
+    maxTokens: 20000
+    timeout: 300s

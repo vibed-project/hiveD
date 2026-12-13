@@ -106,6 +106,9 @@ third_party/mindd/ mindD's kv and episodic protos, vendored unmodified
 scripts/           check-import-boundary.sh, go-in-podman.sh,
                    buf-in-podman.sh, goreleaser-in-podman.sh
 deploy/compose/    local dev docker-compose stack
+examples/          hello-agent: manifests, a fake script, an MCP server
+test/acceptance/   M1 acceptance test (tag acceptance), run by
+                   scripts/acceptance.sh / make test-acceptance (Docker)
 ```
 
 ## Codegen
