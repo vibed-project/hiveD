@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
+	"github.com/vibed-project/hiveD/internal/policy"
 	"github.com/vibed-project/hiveD/internal/runs"
 	"github.com/vibed-project/hiveD/internal/store"
 )
@@ -224,7 +225,11 @@ func (b *Broker) spawn(ctx context.Context, r *runs.Run, agent string, input any
 	if err != nil {
 		return nil, false, fmt.Errorf("count children: %w", err)
 	}
-	if len(children.Items) >= b.cfg.MaxChildren {
+	limit := b.cfg.MaxChildren
+	if c := policy.MaxChildren(r.Status.GetPolicy()); c > 0 && c < limit {
+		limit = c
+	}
+	if len(children.Items) >= limit {
 		return errorContent("too_many_children",
 			fmt.Sprintf("this Run has started %d child Runs, the most it may start", len(children.Items))), true, nil
 	}

@@ -5,8 +5,9 @@ policy, and audit model, see [docs/PROJECT.md](docs/PROJECT.md) sections 1 to 3.
 This document covers how to report a vulnerability and the security model
 the project is being built around. **hiveD is pre-alpha**: v0.3.0 is the latest
 tag, M1 is complete and M2 is in progress. Token issuance and verification
-are implemented. Policies can be applied but are not enforced yet, and vibeD
-executor egress control does not exist yet. See [docs/adr/](docs/adr/) for what is drafted versus
+are implemented. In v0.3.0 Policies can be applied but are not enforced; on
+`main` their tool, model and limit rules are enforced and approval gates are
+not built yet. vibeD executor egress control does not exist yet. See [docs/adr/](docs/adr/) for what is drafted versus
 built, and treat this document as a statement of intent as much as current
 behavior.
 
@@ -239,6 +240,24 @@ checks every call it makes.
   notices, which the Broker and Gateway refuse for a stale attempt.
 - The Drone image is distroless and runs as an unprivileged user. An Agent that
   builds its own image from it runs its own code there.
+
+### Policy
+
+On `main`, not released yet. Policies (ADR-0009) are evaluated only in the
+Keeper, from a copy made when a Run is first scheduled.
+
+- **What they protect.** A Run is not offered, and cannot call, a tool its
+  Policies deny; it cannot use a denied model; its limits cannot exceed a
+  Policy's ceilings; and it cannot start more children than `maxChildren`. A
+  child Run inherits its parent's Policies.
+- **Fail closed.** A Policy a Colony or AgentVersion names that does not exist
+  fails the Run, and a Tool without a risk class counts as `destructive`.
+- **What they do not protect yet.** Approval rules are stored and not
+  enforced. Policies say nothing about egress, memory, arguments or cost. A
+  Policy tightened after a Run was scheduled does not reach that Run: cancel
+  it.
+- **Who can change them.** Operator tokens for the Colony, or for all
+  Colonies. A Run token cannot read or write a Policy.
 
 ### Cross-repository boundary
 

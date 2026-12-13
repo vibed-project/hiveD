@@ -140,7 +140,7 @@ func newHarness(t *testing.T, providers map[string]gateway.Provider, limits stri
 	if providers == nil {
 		providers = map[string]gateway.Provider{"p": h.provider}
 	}
-	g, err := gateway.New(gateway.Config{Providers: providers}, verifier, h.store, h.store,
+	g, err := gateway.New(gateway.Config{Providers: providers, Events: h.store}, verifier, h.store, h.store,
 		slog.New(slog.NewTextHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	if err != nil {
 		t.Fatal(err)

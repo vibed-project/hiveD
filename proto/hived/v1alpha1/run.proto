@@ -5,6 +5,7 @@ package hived.v1alpha1;
 import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 import "hived/v1alpha1/meta.proto";
+import "hived/v1alpha1/policy.proto";
 
 option go_package = "github.com/vibed-project/hiveD/gen/hived/v1alpha1;hivedv1alpha1";
 
@@ -86,4 +87,8 @@ message RunStatus {
   // BootstrappedAttempt is the latest attempt whose Drone has bootstrapped.
   // It makes DroneService.Bootstrap succeed at most once per attempt.
   int32 bootstrapped_attempt = 18;
+  // Policy is the effective policy, fixed when the Run was first scheduled.
+  // Every check the Keeper makes for the Run reads it, never the Policies as
+  // they are now. Unset on a Run scheduled before Policies were enforced.
+  EffectivePolicy policy = 19;
 }

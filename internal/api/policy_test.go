@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -194,5 +195,81 @@ func requireCode(t *testing.T, err error, want connect.Code) {
 	}
 	if connect.CodeOf(err) != want {
 		t.Fatalf("err = %v, want code %v", err, want)
+	}
+}
+
+// The risk class set is closed (ADR-0009). An empty one is allowed.
+func TestToolRiskClassIsAClosedSet(t *testing.T) {
+	s := store.NewMemoryStore()
+	seed(t, s, []string{"acme"})
+	h := NewToolHandler(s)
+	for i, tc := range []struct {
+		class string
+		want  connect.Code
+	}{
+		{"", 0}, {"read", 0}, {"write", 0}, {"destructive", 0}, {"external-money", 0},
+		{"Read", connect.CodeInvalidArgument}, {"dangerous", connect.CodeInvalidArgument}, {"external_money", connect.CodeInvalidArgument},
+	} {
+		t.Run(tc.class, func(t *testing.T) {
+			_, err := h.Apply(devCtx(), connect.NewRequest(&v1alpha1.ApplyToolRequest{Object: &v1alpha1.Tool{
+				Metadata: &v1alpha1.ObjectMeta{Colony: "acme", Name: fmt.Sprintf("t%d", i)},
+				Spec:     &v1alpha1.ToolSpec{Type: v1alpha1.ToolType_TOOL_TYPE_MCP, Endpoint: "http://x/mcp", RiskClass: tc.class},
+			}}))
+			requireCode(t, err, tc.want)
+		})
+	}
+}
+
+// An AgentVersion that no Run of could ever pass its Policies is refused at
+// apply, judged by the Policies that exist then.
+func TestAgentVersionApplyChecksItsPolicies(t *testing.T) {
+	s := store.NewMemoryStore()
+	seed(t, s, []string{"acme"}, "bot")
+	ctx := devCtx()
+	policies := NewPolicyHandler(s)
+	for name, spec := range map[string]*v1alpha1.PolicySpec{
+		"ollama-only": {Models: &v1alpha1.ModelRules{Allow: []*v1alpha1.ModelMatcher{{Provider: "ollama"}}}},
+		"short":       {Limits: &v1alpha1.PolicyLimits{MaxSteps: 10, Timeout: durationpb.New(time.Minute)}},
+	} {
+		if _, err := policies.Apply(ctx, connect.NewRequest(&v1alpha1.ApplyPolicyRequest{Object: &v1alpha1.Policy{
+			Metadata: &v1alpha1.ObjectMeta{Colony: "acme", Name: name}, Spec: spec,
+		}})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The Colony names one that exists and one that does not yet.
+	if _, err := NewColonyHandler(s).Apply(ctx, connect.NewRequest(&v1alpha1.ApplyColonyRequest{Object: &v1alpha1.Colony{
+		Metadata: &v1alpha1.ObjectMeta{Name: "acme"}, Spec: &v1alpha1.ColonySpec{Policies: []string{"ollama-only", "later"}},
+	}})); err != nil {
+		t.Fatal(err)
+	}
+
+	model := func(provider string) *v1alpha1.ModelSpec { return &v1alpha1.ModelSpec{Provider: provider, Name: "m"} }
+	for i, tc := range []struct {
+		name     string
+		spec     *v1alpha1.AgentVersionSpec
+		want     connect.Code
+		mentions string
+	}{
+		{"allowed model", &v1alpha1.AgentVersionSpec{Model: model("ollama")}, 0, ""},
+		{"no model", &v1alpha1.AgentVersionSpec{}, 0, ""},
+		{"model the Colony's Policy denies", &v1alpha1.AgentVersionSpec{Model: model("openai")}, connect.CodeFailedPrecondition, `Policy "ollama-only"`},
+		{"limits within its own Policy", &v1alpha1.AgentVersionSpec{Policies: []string{"short"},
+			Limits: &v1alpha1.LimitsSpec{MaxSteps: 10, Timeout: durationpb.New(time.Minute)}}, 0, ""},
+		{"steps over its own Policy", &v1alpha1.AgentVersionSpec{Policies: []string{"short"},
+			Limits: &v1alpha1.LimitsSpec{MaxSteps: 11}}, connect.CodeFailedPrecondition, "max_steps 11"},
+		{"timeout over its own Policy", &v1alpha1.AgentVersionSpec{Policies: []string{"short"},
+			Limits: &v1alpha1.LimitsSpec{Timeout: durationpb.New(time.Hour)}}, connect.CodeFailedPrecondition, "limits.timeout"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.spec.Agent = "bot"
+			_, err := NewAgentVersionHandler(s).Apply(ctx, connect.NewRequest(&v1alpha1.ApplyAgentVersionRequest{Object: &v1alpha1.AgentVersion{
+				Metadata: &v1alpha1.ObjectMeta{Colony: "acme", Name: fmt.Sprintf("v%d", i)}, Spec: tc.spec,
+			}}))
+			requireCode(t, err, tc.want)
+			if tc.mentions != "" && !strings.Contains(err.Error(), tc.mentions) {
+				t.Fatalf("err = %v, want it to mention %q", err, tc.mentions)
+			}
+		})
 	}
 }

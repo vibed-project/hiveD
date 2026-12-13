@@ -151,8 +151,9 @@ type ToolSpec struct {
 	Builtin string `protobuf:"bytes,4,opt,name=builtin,proto3" json:"builtin,omitempty"`
 	// AgentRef names the Agent to spawn for TOOL_TYPE_AGENT.
 	AgentRef string `protobuf:"bytes,5,opt,name=agent_ref,json=agentRef,proto3" json:"agent_ref,omitempty"`
-	// RiskClass feeds policy: read | write | destructive | external-money.
-	// Policy evaluation is M2; the field is stored but not enforced in M1.
+	// RiskClass is read, write, destructive or external-money, and Policy
+	// rules match on it (ADR-0009). Any other value is refused. A Tool without
+	// one counts as destructive.
 	RiskClass     string `protobuf:"bytes,6,opt,name=risk_class,json=riskClass,proto3" json:"risk_class,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

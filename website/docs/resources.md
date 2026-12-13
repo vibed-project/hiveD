@@ -248,6 +248,7 @@ configured, and always in v0.1.0, a Run stays `PENDING`. See
 | `lastHeartbeatAt` | timestamp | |
 | `agentVersionRef` | string | Resource name of the AgentVersion every attempt executes (since v0.2.0). |
 | `bootstrappedAttempt` | int32 | Latest attempt whose Drone bootstrapped (since v0.2.0). |
+| `policy` | EffectivePolicy | On `main`. A copy of every [Policy](#policy) that governs the Run, made when it was first scheduled: each entry has the Policy's `name`, `generation`, `spec` and `source` (`colony`, `agent-version` or `parent`). |
 
 `RunPhase`:
 
@@ -284,7 +285,7 @@ stored and not served.
 | `endpoint` | string | MCP server URL, for `TOOL_TYPE_MCP`. The Keeper contacts it only if it is inside a URL in `HIVED_TOOL_ENDPOINTS`. |
 | `builtin` | string | Names the broker-internal implementation, for `TOOL_TYPE_BUILTIN`. |
 | `agentRef` | string | Agent to spawn, for `TOOL_TYPE_AGENT`. For that type it must name an existing Agent in the same Colony (since v0.2.0). |
-| `riskClass` | string | `read`, `write`, `destructive` or `external-money`. Feeds policy. Stored, **not enforced**: policy evaluation is a later milestone. |
+| `riskClass` | string | `read`, `write`, `destructive` or `external-money`, matched by [Policy](#policy) rules. On `main`, any other value is refused with `InvalidArgument`, and a Tool without one counts as `destructive`. |
 
 `ToolType`:
 
@@ -365,10 +366,11 @@ New in v0.3.0. Colony-scoped rules that a Colony or an
 AgentVersion names in `spec.policies`. [ADR-0009](https://github.com/vibed-project/hiveD/blob/main/docs/adr/ADR-0009-policy-language.md)
 defines the language.
 
-**Stored and validated, not enforced yet.** The Keeper checks a Policy when it
-is applied and refuses one that is malformed, but nothing evaluates it against
-a Run. Enforcement of tools, models and limits, and then approvals, are the
-next M2 steps. Until then a Policy changes nothing a Run can do.
+**What is enforced.** In v0.3.0 a Policy is stored and validated but changes
+nothing a Run can do. On `main`, not released yet, the Keeper enforces the
+`tools`, `models` and `limits` sections (see [Enforcement](#enforcement)
+below). `approvals` are stored and validated, and not enforced yet: approval
+gates are the next M2 step.
 
 `spec` has up to four sections, each optional. An empty spec restricts
 nothing.
@@ -400,12 +402,38 @@ hour); at most `86400s` (24 hours).
 PolicyLimits: `maxSteps`, `maxTokens`, `timeout` and `maxChildren`. Each is a
 ceiling; `0` or unset means none.
 
-How Policies will combine, once enforced: a Run is governed by its Colony's
-Policies and its AgentVersion's together, and a child Run also by its
-parent's. Adding a Policy can only restrict: a tool or model is allowed when
-no Policy denies it and every Policy with an `allow` list matches it, and each
-limit is the lowest any Policy sets. The effective policy is fixed when the
-Run is first scheduled.
+### Enforcement
+
+On `main`, not released yet.
+
+**Which Policies apply.** A Run is governed by its Colony's Policies and its
+AgentVersion's together, and a child Run also by its parent's, so starting a
+child never escapes a rule. No Policy anywhere means no restriction beyond the
+AgentVersion itself.
+
+**How they combine.** Adding a Policy can only restrict. A tool or model is
+allowed when no Policy denies it and every Policy with an `allow` list matches
+it. Each limit is the lowest any Policy sets.
+
+**When.** The Scheduler copies the Policies into the Run's
+`status.policy` when it first schedules the Run. Every later check uses that
+copy: a Policy changed afterwards reaches only Runs scheduled after the
+change. To stop a Run now, cancel it. A Run scheduled while a Policy it names
+is missing fails; a missing Policy never means "no rules".
+
+| Where | What happens |
+|---|---|
+| AgentVersion apply | Refused with `FailedPrecondition` if a Policy that exists then denies its model or sets a ceiling below one of its limits. A convenience: scheduling is the check that counts. |
+| Scheduling | The Run fails if a Policy denies its model, a limit is over a ceiling, a named Policy is missing, or a child's parent Run is gone. Each declared tool a Policy takes away is recorded once as a `PolicyDenied` Event. |
+| Tool list | The Tool Broker leaves out every tool the Run's Policies deny. `spawn_run` goes too when no allowed `AGENT` Tool is left. |
+| Tool call | A call to a denied tool is refused with `PermissionDenied` and a `PolicyDenied` Event, and nothing is sent. |
+| Model Gateway | A call to a denied model is refused (`model_not_allowed`), with a `PolicyDenied` Event. |
+| Limits | A limit the AgentVersion leaves unset gets the ceiling: the Drone gets the effective `maxSteps` and `timeout` at Bootstrap, the Gateway enforces the effective `maxTokens`, and the Scheduler the effective `timeout`. |
+| Child Runs | A Run may start the lower of 8 and `maxChildren` children. |
+
+**Risk classes.** A rule matching `riskClass: destructive` also matches every
+Tool without a risk class, so forgetting to classify a Tool never makes it
+less guarded.
 
 The Keeper refuses with `InvalidArgument`: a matcher with both or neither of
 `tool` and `riskClass`, an unknown risk class, `serverTools` without `tool`,
@@ -478,6 +506,7 @@ Keeper-emitted, written by the Scheduler and the Tool Broker:
 | `RunTimedOut` | `limits.timeout` elapsed |
 | `RunCancelled` | `spec.cancel` honoured |
 | `ToolCalled` | A Tool Broker call returned, was repeated or was denied. The Broker writes it, not the Drone. |
+| `PolicyDenied` | On `main`. A Policy refused a tool, a model or a limit. The payload names `what` (`tool`, `model` or `limit`), the `subject`, the `policy` and its `reason`. Written by the Scheduler, the Tool Broker and the Model Gateway. |
 
 Drone-emitted, authenticated with the Run token:
 

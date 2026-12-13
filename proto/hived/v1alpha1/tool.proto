@@ -36,8 +36,9 @@ message ToolSpec {
   string builtin = 4;
   // AgentRef names the Agent to spawn for TOOL_TYPE_AGENT.
   string agent_ref = 5;
-  // RiskClass feeds policy: read | write | destructive | external-money.
-  // Policy evaluation is M2; the field is stored but not enforced in M1.
+  // RiskClass is read, write, destructive or external-money, and Policy
+  // rules match on it (ADR-0009). Any other value is refused. A Tool without
+  // one counts as destructive.
   string risk_class = 6;
 }
 

@@ -233,8 +233,9 @@ hived approve <run>
 
 No flags. **Always exits non-zero** with a "not implemented" message.
 Approving a pending tool call requires approval gates and an Approval
-record, which come later in M2. Since v0.3.0 Policies can be applied but are
-not enforced yet.
+record, which come later in M2. Since v0.3.0 Policies can be applied; on
+`main` their tool, model and limit rules are enforced, and their approval
+rules are not yet.
 
 ### `hived version`
 

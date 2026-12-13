@@ -88,9 +88,9 @@ What works:
 
 What does not work yet:
 
-- Policy is not evaluated. A `Policy` can be applied and is validated, but
-  nothing enforces it yet. `Tool.spec.riskClass` is recorded and not
-  enforced.
+- Policy is not evaluated in v0.3.0. A `Policy` can be applied and is
+  validated, but nothing enforces it. On `main`, not released yet, its tool,
+  model and limit rules are enforced; approval rules are not yet.
 - `hived approve` exits non-zero on purpose: approvals come later in M2.
 - Cells run only with `local-docker`. The vibeD Executor is M2 and needs a
   feature vibeD does not have yet.

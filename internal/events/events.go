@@ -19,6 +19,8 @@ const (
 	// TypeToolCalled is written by the Tool Broker, not by a Drone, so that a
 	// Cell cannot invent or hide tool calls in the log.
 	TypeToolCalled = "ToolCalled"
+	// TypePolicyDenied records that a Policy refused something (ADR-0009).
+	TypePolicyDenied = "PolicyDenied"
 )
 
 // Drone-emitted types. RunFinished is the only one accepted after a Run has
@@ -70,6 +72,23 @@ func ToolCalled(r Ref, attempt int32, step int64, callID, tool, outcome string, 
 	return event(r, TypeToolCalled, map[string]any{
 		"attempt": attempt, "step": step, "call_id": callID, "tool": tool, "outcome": outcome,
 		"is_error": isError, "replayed": replayed, "latency_ms": latencyMS,
+	})
+}
+
+// Things a Policy can refuse, for PolicyDenied.
+const (
+	DeniedTool  = "tool"
+	DeniedModel = "model"
+	DeniedLimit = "limit"
+)
+
+// PolicyDenied records that a Policy refused a tool, a model or a limit. what
+// is one of the Denied constants, subject names what was refused (a tool, a
+// model or a limit field), and reason is the Policy's reason. Arguments are
+// not in it.
+func PolicyDenied(r Ref, attempt int32, what, subject, policy, reason string) store.Event {
+	return event(r, TypePolicyDenied, map[string]any{
+		"attempt": attempt, "what": what, "subject": subject, "policy": policy, "reason": reason,
 	})
 }
 

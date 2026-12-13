@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
+	"github.com/vibed-project/hiveD/internal/policy"
 	"github.com/vibed-project/hiveD/internal/store"
 )
 
@@ -21,15 +22,6 @@ type PolicyHandler struct {
 
 func NewPolicyHandler(s store.ResourceStore) *PolicyHandler {
 	return &PolicyHandler{store: s}
-}
-
-// riskClasses is the closed set of risk classes a Policy may match on
-// (ADR-0009).
-var riskClasses = map[string]bool{
-	"read":           true,
-	"write":          true,
-	"destructive":    true,
-	"external-money": true,
 }
 
 // maxApprovalTimeout bounds how long a held tool call may wait. An approval
@@ -122,7 +114,7 @@ func validateToolMatcher(field, tool string, serverTools []string, riskClass str
 	case tool != "" && riskClass != "":
 		return invalidArgument(fmt.Sprintf("api: %s sets both tool and risk_class; use two matchers", field))
 	case riskClass != "":
-		if !riskClasses[riskClass] {
+		if !policy.ValidRiskClass(riskClass) {
 			return invalidArgument(fmt.Sprintf("api: %s.risk_class %q is invalid: want read, write, destructive or external-money", field, riskClass))
 		}
 		if len(serverTools) > 0 {

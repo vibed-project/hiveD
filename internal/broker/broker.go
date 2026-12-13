@@ -28,6 +28,7 @@ import (
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
 	"github.com/vibed-project/hiveD/internal/events"
 	"github.com/vibed-project/hiveD/internal/identity"
+	"github.com/vibed-project/hiveD/internal/policy"
 	"github.com/vibed-project/hiveD/internal/runs"
 	"github.com/vibed-project/hiveD/internal/store"
 )
@@ -225,7 +226,32 @@ var modelName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 // name of an MCP tool is <tool>__<remote name>; a built-in or AGENT Tool is
 // called by the name of its Tool. A Run that is itself a child gets no tool
 // that starts or waits for Runs, which keeps the tree one level deep.
-func (b *Broker) grants(ctx context.Context, r *runs.Run) ([]granted, error) {
+//
+// Tools the Run's effective policy denies are left out, and returned in
+// refused by model-facing name, so that a call to one can be reported.
+func (b *Broker) grants(ctx context.Context, r *runs.Run) (gs []granted, refused map[string]*policy.Denial, err error) {
+	all, err := b.declared(ctx, r)
+	if err != nil {
+		return nil, nil, err
+	}
+	eff := r.Status.GetPolicy()
+	for _, g := range all {
+		t := policy.Tool{Name: g.tool.GetMetadata().GetName(), ServerTool: g.remote, RiskClass: g.tool.GetSpec().GetRiskClass()}
+		if d := policy.CheckTool(eff, t); d != nil {
+			if refused == nil {
+				refused = map[string]*policy.Denial{}
+			}
+			refused[g.name] = d
+			continue
+		}
+		gs = append(gs, g)
+	}
+	// spawn_run is useful only with an AGENT Tool the policy still allows.
+	return dropUselessSpawn(gs), refused, nil
+}
+
+// declared is every tool the AgentVersion declares, before any Policy.
+func (b *Broker) declared(ctx context.Context, r *runs.Run) ([]granted, error) {
 	res, err := b.resources.Get(ctx, "AgentVersion", r.Resource.Colony, r.Status.AgentVersionRef)
 	if err != nil {
 		return nil, fmt.Errorf("get AgentVersion: %w", err)
@@ -276,7 +302,7 @@ func (b *Broker) grants(ctx context.Context, r *runs.Run) ([]granted, error) {
 			out = append(out, granted{name: name, kind: grantMCP, tool: tool, remote: remote})
 		}
 	}
-	return dropUselessSpawn(out), nil
+	return out, nil
 }
 
 func (b *Broker) ListRunTools(ctx context.Context, req *connect.Request[v1alpha1.ListRunToolsRequest]) (*connect.Response[v1alpha1.ListRunToolsResponse], error) {
@@ -288,7 +314,7 @@ func (b *Broker) ListRunTools(ctx context.Context, req *connect.Request[v1alpha1
 	if err != nil {
 		return nil, err
 	}
-	gs, err := b.grants(ctx, r)
+	gs, _, err := b.grants(ctx, r)
 	if err != nil {
 		b.log.Error("tool broker: resolve tools", "colony", p.Colony, "run", p.Run, "error", err)
 		return nil, connect.NewError(connect.CodeInternal, errors.New("broker: internal error"))
@@ -436,10 +462,20 @@ func (b *Broker) CallTool(ctx context.Context, req *connect.Request[v1alpha1.Cal
 		}
 	}
 
-	gs, err := b.grants(ctx, r)
+	gs, refused, err := b.grants(ctx, r)
 	if err != nil {
 		b.log.Error("tool broker: resolve tools", "colony", p.Colony, "run", p.Run, "error", err)
 		return nil, connect.NewError(connect.CodeInternal, errors.New("broker: internal error"))
+	}
+	if d := refused[m.GetName()]; d != nil {
+		// Not offered, so the model asked for it anyway. Refused again here,
+		// in case the list it saw was not this one (ADR-0009).
+		emit(outcomeDenied, true, false)
+		pd := events.PolicyDenied(ref, p.Attempt, events.DeniedTool, m.GetName(), d.Policy, d.Reason)
+		if _, err := b.events.Append(context.WithoutCancel(ctx), pd); err != nil {
+			b.log.Warn("tool broker: append PolicyDenied", "colony", p.Colony, "run", p.Run, "error", err)
+		}
+		return nil, denied(d.Error())
 	}
 	var g *granted
 	for i := range gs {

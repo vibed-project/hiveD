@@ -13,6 +13,7 @@ import (
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
 	"github.com/vibed-project/hiveD/internal/identity"
 	"github.com/vibed-project/hiveD/internal/memory"
+	"github.com/vibed-project/hiveD/internal/policy"
 	"github.com/vibed-project/hiveD/internal/runs"
 	"github.com/vibed-project/hiveD/internal/store"
 )
@@ -159,6 +160,9 @@ func (h *DroneHandler) agentVersion(ctx context.Context, r *runs.Run) (*v1alpha1
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	// The Drone enforces max_steps and the timeout from the manifest, so it
+	// gets the limits the Run's Policies leave it (ADR-0009).
+	av.Spec = policy.WithLimits(r.Status.GetPolicy(), av.GetSpec())
 	return av, nil
 }
 

@@ -624,8 +624,7 @@ type AgentVersionSpec struct {
 	Memory       *MemorySpec            `protobuf:"bytes,6,opt,name=memory,proto3" json:"memory,omitempty"`
 	// Policies are names of Policy resources in the same Colony that govern
 	// Runs of this version, together with the Colony's (ADR-0009). Each must
-	// exist when the AgentVersion is applied. Stored; enforcement comes later
-	// in M2.
+	// exist when the AgentVersion is applied.
 	Policies      []string     `protobuf:"bytes,7,rep,name=policies,proto3" json:"policies,omitempty"`
 	Runtime       *RuntimeSpec `protobuf:"bytes,8,opt,name=runtime,proto3" json:"runtime,omitempty"`
 	Limits        *LimitsSpec  `protobuf:"bytes,9,opt,name=limits,proto3" json:"limits,omitempty"`
