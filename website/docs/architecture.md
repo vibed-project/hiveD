@@ -36,7 +36,7 @@ OpenAI-compatible HTTP.
 v0.2.0 adds the `Executor` interface, the `local-docker` Executor, a
 Scheduler, `DroneService`, the [Model Gateway](#model-gateway) and the
 [Tool Broker](#tool-broker).
-On `main` the [Drone](#the-drone) is built too. See
+v0.3.0 adds the [Drone](#the-drone), so an agent runs end to end. See
 [How a Run is scheduled](#how-a-run-is-scheduled).
 
 ## The Keeper / Drone split
@@ -48,7 +48,7 @@ hiveD is two binaries with one hard line between them.
 | Where it runs | Control plane, alongside Postgres | Inside every Cell |
 | Owns | Resources, scheduling, identity, policy, budgets, audit | The agent loop, checkpoints, tool and model calls |
 | Never does | Executes agent logic | Makes a policy decision |
-| Status | Implemented, with the Scheduler since v0.2.0 | On `main` after v0.2.0, not released yet |
+| Status | Implemented, with the Scheduler since v0.2.0 | Implemented since v0.3.0 |
 
 The reason for the split is that agent code is untrusted. It is arbitrary
 user code, often driven by model output, running in a sandbox. If the
@@ -135,8 +135,8 @@ then fails. If the Executor cannot report on a Cell, that alone loses nothing.
 
 **No two Cells.** The new attempt is recorded first, which locks the old
 Cell's tokens out. Its Cell is created only once the Executor has confirmed
-that every earlier Cell has stopped. v0.2.0 removes a lost Cell at once. On
-`main` it is stopped and kept, with its logs for `hived logs`, until the Run
+that every earlier Cell has stopped. v0.2.0 removes a lost Cell at once. Since
+v0.3.0 it is stopped and kept, with its logs for `hived logs`, until the Run
 is finished, and for `HIVED_CELL_RETENTION` after that.
 
 **One winner.** Every status write is conditional on the version it was
@@ -215,7 +215,7 @@ not sent again. A server that answers with a tool error is a normal answer.
 Records hold tool arguments and results and are deleted after
 `HIVED_TOOL_CALL_RETENTION`.
 
-**Child Runs.** On `main` after v0.2.0, the Keeper serves `spawn_run`, `wait_run` and `AGENT` Tools
+**Child Runs.** Since v0.3.0, the Keeper serves `spawn_run`, `wait_run` and `AGENT` Tools
 itself. An `AGENT` Tool starts a child Run of its Agent; `spawn_run` does the
 same for any Agent an `AGENT` Tool of the AgentVersion names. A child is named
 from (Run, step, call id), so repeating the call never starts a second one. A
@@ -228,7 +228,7 @@ Tools in the AgentVersion; see [Tool](./resources.md#tool).
 
 ## The Drone
 
-On `main` after v0.2.0. `hived-drone` is the runtime inside a Cell (ADR-0008).
+New in v0.3.0. `hived-drone` is the runtime inside a Cell (ADR-0008).
 It reads its Run from the Keeper with the bootstrap token, then loops: ask the
 model through the Model Gateway, run the tool calls through the Tool Broker,
 add the results to the transcript, ask again. A reply with no tool calls is the Run's output, and

@@ -3,9 +3,10 @@
 hiveD is a control plane for running AI agents with an explicit identity,
 policy, and audit model, see [docs/PROJECT.md](docs/PROJECT.md) sections 1 to 3.
 This document covers how to report a vulnerability and the security model
-the project is being built around. **hiveD is pre-alpha**: v0.2.0 is the latest
-tag and M1 is in progress. Token issuance and verification are implemented;
-policy enforcement and vibeD executor egress control are not yet. See [docs/adr/](docs/adr/) for what is drafted versus
+the project is being built around. **hiveD is pre-alpha**: v0.3.0 is the latest
+tag, M1 is complete and M2 is in progress. Token issuance and verification
+are implemented. Policies can be applied but are not enforced yet, and vibeD
+executor egress control does not exist yet. See [docs/adr/](docs/adr/) for what is drafted versus
 built, and treat this document as a statement of intent as much as current
 behavior.
 
@@ -41,13 +42,13 @@ the next tagged release; there are no backports to earlier tags.
 | Version | Supported |
 |---------|-----------|
 | `main` | ✅ |
-| `v0.2.x` (latest tag) | ✅ |
+| `v0.3.x` (latest tag) | ✅ |
 | Older tags | ❌ |
 
 ### Verifying releases
 
-Releases after v0.2.0 sign the Keeper image and `checksums.txt` with Sigstore
-cosign (keyless). The certificate identity is
+Since v0.3.0, releases sign the Keeper and Drone images and `checksums.txt`
+with Sigstore cosign (keyless). The certificate identity is
 `https://github.com/vibed-project/hiveD/.github/workflows/ci.yaml@refs/tags/<tag>`
 with issuer `https://token.actions.githubusercontent.com`; images built from
 `main` carry `…@refs/heads/main`. See the
@@ -221,7 +222,7 @@ tool server is contacted.
 
 ### The Drone
 
-On `main` the Drone, `hived-drone`, runs inside a Cell (ADR-0008). It holds the
+Since v0.3.0 the Drone, `hived-drone`, runs inside a Cell (ADR-0008). It holds the
 Run's tokens and the code of the agent, and is treated as untrusted: the Keeper
 checks every call it makes.
 

@@ -5,9 +5,8 @@ title: Resource reference
 
 # Resource reference
 
-Six resource kinds exist on `main`: `Colony`, `Agent`, `AgentVersion`, `Run`,
-`Tool` and `Policy`, plus the append-only `Event`. `Policy` is not in a
-release yet. All are defined in
+Six resource kinds exist: `Colony`, `Agent`, `AgentVersion`, `Run`, `Tool`
+and, since v0.3.0, `Policy`, plus the append-only `Event`. All are defined in
 `proto/hived/v1alpha1`, which is the source of truth.
 
 **Field names.** The proto uses `snake_case`; the JSON and YAML wire form uses
@@ -75,10 +74,10 @@ quotas, tool registrations and a memory scope root.
 |---|---|---|
 | `displayName` | string | Human-readable name. |
 | `quotas` | Quotas | See below. Stored, not enforced. |
-| `policies` | []string | Names of [Policy](#policy) resources in this Colony that govern its Runs. A name may refer to a Policy that does not exist yet. On `main`, each name must be a valid name and appear once. Stored, not evaluated yet. |
+| `policies` | []string | Names of [Policy](#policy) resources in this Colony that govern its Runs. A name may refer to a Policy that does not exist yet. Since v0.3.0, each name must be a valid name and appear once. Stored, not evaluated yet. |
 | `memoryRoot` | string | The mindD path root this Colony's Runs are scoped under. See ADR-0004 for the interim mapping onto mindD's flat tenant claim. |
 | `executorAllowlist` | []string | Executors Runs here may use. Stored, not enforced. |
-| `modelAllowlist` | []string | Models Runs here may use. Stored, not enforced. |
+| `modelAllowlist` | []string | **Deprecated** since v0.3.0 and never enforced. Use a [Policy](#policy)'s `models` rules instead. It will be removed before v1. |
 
 `spec.quotas`:
 
@@ -140,7 +139,7 @@ change an agent, create a new version.
 | `model` | ModelSpec | |
 | `tools` | []ToolRef | References to Tool resources. |
 | `memory` | MemorySpec | |
-| `policies` | []string | Names of [Policy](#policy) resources in the same Colony. On `main`, each must exist when the AgentVersion is applied, because an AgentVersion cannot change later, or the apply fails with `FailedPrecondition`. Stored, not evaluated yet. |
+| `policies` | []string | Names of [Policy](#policy) resources in the same Colony. Since v0.3.0, each must exist when the AgentVersion is applied, because an AgentVersion cannot change later, or the apply fails with `FailedPrecondition`. Stored, not evaluated yet. |
 | `runtime` | RuntimeSpec | |
 | `limits` | LimitsSpec | |
 | `io` | IOSpec | |
@@ -180,7 +179,7 @@ change an agent, create a new version.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `maxSteps` | int64 | Model replies a Run may take, over all attempts. Enforced by the [Drone](./architecture.md#the-drone) on `main` after v0.2.0; `0` or unset means 100. |
+| `maxSteps` | int64 | Model replies a Run may take, over all attempts. Enforced by the [Drone](./architecture.md#the-drone) since v0.3.0; `0` or unset means 100. |
 | `maxTokens` | int64 | Total model tokens for a Run, over all attempts. Enforced by the [Model Gateway](./architecture.md#model-gateway) since v0.2.0. `0` means no limit. |
 | `maxCost` | string | Decimal string. Refused since v0.2.0: there is no price table to enforce it with. |
 | `timeout` | duration | Run wall clock, for example `300s`. |
@@ -224,7 +223,7 @@ configured, and always in v0.1.0, a Run stays `PENDING`. See
 | `version` | string | AgentVersion to pin, by its `spec.version` or resource name. Checked when the Run is scheduled, not when it is applied. |
 | `input` | struct | Arbitrary JSON object passed to the Run. |
 | `sessionRef` | string | Session grouping. Session is not a resource yet. |
-| `parentRunRef` | string | Set when a Run was spawned by another Run. On `main` after v0.2.0 the Tool Broker sets it on child Runs, together with the label `hived.io/parent-run`. |
+| `parentRunRef` | string | Set when a Run was spawned by another Run. Since v0.3.0 the Tool Broker sets it on child Runs, together with the label `hived.io/parent-run`. |
 | `executorHint` | string | Maps to an Executor lane per ADR-0003. Consumed by nothing today. |
 | `cancel` | bool | Desired state, Kubernetes style: setting it asks the Scheduler to stop the Run and move it to `RUN_PHASE_CANCELLED`. It has no effect on a terminal Run. Once set it cannot be cleared (since v0.2.0). |
 
@@ -272,7 +271,7 @@ references Tools by name in `spec.tools`.
 The design point: the Tool Broker resolves those references and is the only
 component that ever contacts `spec.endpoint`. The Drone never sees a Tool's
 endpoint or credentials. Since v0.2.0 the Broker serves `TOOL_TYPE_MCP`
-Tools. On `main` after v0.2.0 it also serves `TOOL_TYPE_BUILTIN` Tools for
+Tools. Since v0.3.0 it also serves `TOOL_TYPE_BUILTIN` Tools for
 `spawn_run` and `wait_run`, and `TOOL_TYPE_AGENT` Tools; in v0.2.0 they are
 stored and not served.
 
@@ -300,7 +299,7 @@ stored and not served.
 
 ### Child Runs
 
-On `main` after v0.2.0. The model calls a `BUILTIN` or `AGENT` Tool by the
+Since v0.3.0. The model calls a `BUILTIN` or `AGENT` Tool by the
 name of the Tool resource, so the name may not contain `.`: the model accepts
 only letters, digits, `_` and `-`, and resource names allow no `_`.
 Reference it in the AgentVersion's `spec.tools` by name; it needs no `config`.
@@ -362,7 +361,7 @@ spec:
 
 ## Policy
 
-On `main`, not released yet. Colony-scoped rules that a Colony or an
+New in v0.3.0. Colony-scoped rules that a Colony or an
 AgentVersion names in `spec.policies`. [ADR-0009](https://github.com/vibed-project/hiveD/blob/main/docs/adr/ADR-0009-policy-language.md)
 defines the language.
 
@@ -466,7 +465,7 @@ delete. Since v0.2.0, `Append` requires the Run to exist.
 ADR-0005 fixes a closed vocabulary of UpperCamelCase names and splits it by
 emitter. **Nothing emits any of these in v0.1.0**, because neither emitter
 exists there. Since v0.2.0 the Keeper emits its types when it has an executor
-configured. The Drone on `main` does not append its types yet. The vocabulary is fixed in advance so that `hived events`, a future
+configured. The Drone does not append its types yet. The vocabulary is fixed in advance so that `hived events`, a future
 run inspector and any SIEM export can key off `type` without churn.
 
 Keeper-emitted, written by the Scheduler and the Tool Broker:
@@ -572,7 +571,7 @@ versions and Runs.
 implemented, and none has a proto message:
 
 `Session`, `ModelBinding`, `Executor`, `Credential`, `Approval`.
-(`Policy` exists on `main`; in v0.2.0 it does not.)
+(`Policy` exists since v0.3.0.)
 
 `Run.spec.sessionRef` references a kind that has no resource behind it yet.
 It is stored as a string.

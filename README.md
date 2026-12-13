@@ -1,15 +1,15 @@
 # hiveD
 
-**Status: pre-alpha. v0.2.0 released; M1 complete on `main`, M2 next.** hiveD is a
+**Status: pre-alpha. v0.3.0 released: M1 complete, M2 under way.** hiveD is a
 standalone, open-source control plane that defines, schedules, governs, and
 observes AI agents, running them inside isolated sandboxes (vibeD by default)
 and giving them durable memory (mindD by default).
 
 The resource API and the `hived` CLI work. A Keeper with an executor
-configured also schedules Runs into Cells, can give them access to mindD,
-and can serve them models and MCP tools. The Drone, the program
-that does an agent's work inside a Cell, is on `main` but not in a release
-yet, so with v0.2.0 no agent runs end to end.
+configured schedules Runs into Cells, gives them access to mindD, and serves
+them models and MCP tools. The Drone, the program that does an agent's work
+inside a Cell, runs the agent loop there, so since v0.3.0 an agent runs end
+to end and survives losing its Cell.
 
 > vibeD builds the cells, mindD keeps the memory, hiveD runs the colony.
 
@@ -31,33 +31,31 @@ See [docs/PROJECT.md](docs/PROJECT.md) for the full design brief and
 | Tool | A registered capability a Worker may call: an MCP server, a built-in, or a child-agent spawn. |
 | Policy | Rules attached to a Colony or Agent: allowlists, budgets, egress, approval gates, data classes. |
 | Keeper | The hiveD control plane process itself (API server + controllers). Binary `hived-keeper`. |
-| Drone | The runtime binary injected into every Cell that executes the agent loop and talks to the Keeper. Binary `hived-drone`. On `main`, not released yet. |
+| Drone | The runtime binary injected into every Cell that executes the agent loop and talks to the Keeper. Binary `hived-drone`. Since v0.3.0. |
 
-## What's in v0.2.0
+## What's in v0.3.0
 
-v0.2.0 is the second tagged release and carries the first M1 work packages
-on top of the v0.1.0 foundations (resource proto and API, Postgres-backed
-store, `hived` CLI, docker-compose dev loop):
+v0.3.0 is the third tagged release. It completes M1 on top of v0.2.0
+(authentication, Colony scoping, the Scheduler and `local-docker` Executor,
+the Model Gateway, Tool Broker and mindD access) and v0.1.0 (resource proto
+and API, Postgres-backed store, `hived` CLI, docker-compose dev loop):
 
-- **Authentication and authorization.** The Keeper verifies PASETO tokens
-  (ADR-0002), is default deny, and does not start without a signing key
-  unless `HIVED_INSECURE_DEV_AUTH=true` is set, as the compose dev stack does
-  (see the [Quickstart](website/docs/quickstart.md#authentication)). Operator
-  tokens last at most 7 days, and request bodies are size-limited.
-- **Colony scoping.** Colony-scoped commands need `--colony`, writes check
-  that the referenced Colony, Agent or Run exists, and names must be DNS-1123
-  subdomains.
-- **Scheduler and `local-docker` Executor.** With `HIVED_EXECUTOR=local-docker`
-  the Keeper runs each Run as a hardened container (a Cell), retries lost
-  Cells, and enforces cancel and `limits.timeout`.
-- **Model Gateway, Tool Broker and mindD access** for Drones (ADR-0006,
-  ADR-0007, ADR-0004).
+- **The Drone** (ADR-0008). It runs the agent loop in a Cell, saves a
+  checkpoint to mindD after every model reply, and resumes from it in a new
+  Cell without asking the model again or running a tool twice.
+- **Child Runs.** `spawn_run`, `wait_run` and `AGENT` Tools let a Run start
+  child Runs and wait for their results.
+- **`hived logs`**, with `--follow`, shows the output of a Run's Cells.
+- **`examples/hello-agent`** and the M1 acceptance test
+  (`make test-acceptance`), which kills Cells mid-run and checks the Run
+  resumes.
+- **The `Policy` resource** (ADR-0009), the first M2 step: stored and
+  validated, not enforced yet.
+- **Signed releases**: the Keeper and Drone images and `checksums.txt` are signed with
+  Sigstore cosign.
 
-The Drone is not in v0.2.0, so no agent runs end to end with it. `main` has
-the Drone, child Runs, `hived logs` and `examples/hello-agent` (see the
-Unreleased section of [CHANGELOG.md](CHANGELOG.md)). Upgrading from
-v0.1.0 needs configuration changes: see [CHANGELOG.md](CHANGELOG.md). See
-[CLAUDE.md](CLAUDE.md) for the full scope/out-of-scope list and
+Upgrading from v0.2.0 needs no migration: see [CHANGELOG.md](CHANGELOG.md).
+See [CLAUDE.md](CLAUDE.md) for the current milestone's scope and
 [docs/PROJECT.md](docs/PROJECT.md) for the design brief behind it.
 
 ## Architecture
@@ -84,9 +82,9 @@ v0.1.0 needs configuration changes: see [CHANGELOG.md](CHANGELOG.md). See
 
 The Keeper never executes agent logic. The Drone never makes policy
 decisions. Only the Keeper (control plane) and its Postgres-backed
-resource API exist in M0 — the Cell, Drone, Executors, and Model Gateway
-are M1, and the vibeD Executor is M2. Since v0.2.0 the Keeper can run Cells with `local-docker` and serve
-them the Model Gateway and Tool Broker; the Drone is on `main` after v0.2.0.
+resource API exist in M0. The Cell, Drone, `local-docker` Executor, Model
+Gateway and Tool Broker are M1, complete in v0.3.0. Policy and the vibeD
+Executor are M2.
 
 ## Repository layout
 
@@ -117,7 +115,8 @@ go install github.com/vibed-project/hiveD/cmd/hived@latest
 The Keeper also ships as a container image:
 
 ```bash
-docker pull ghcr.io/vibed-project/hived-keeper:v0.2.0
+docker pull ghcr.io/vibed-project/hived-keeper:v0.3.0
+docker pull ghcr.io/vibed-project/hived-drone:v0.3.0
 ```
 
 ## Quickstart

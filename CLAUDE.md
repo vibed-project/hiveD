@@ -27,9 +27,10 @@ use these words exactly, in code, docs, and UI, not synonyms:
 
 ## Current milestone: M2 (vibeD and policy)
 
-M0 (foundations) shipped in v0.1.0. M1 (first colony) is complete: a Run
-executes end to end in a Cell and survives losing it, proven by
-`make test-acceptance` in CI. M2 is planned one work package at a time; each
+M0 (foundations) shipped in v0.1.0. M1 (first colony) shipped in v0.3.0: a
+Run executes end to end in a Cell and survives losing it, proven by
+`make test-acceptance` in CI. v0.3.0 also carries the `Policy` resource
+(stored and validated, not enforced). M2 is planned one work package at a time; each
 lands as its own PR and leaves `main` green and demoable.
 
 **In scope:** the vibeD Executor and lane hints (ADR-0003); the Policy engine
