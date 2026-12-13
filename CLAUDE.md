@@ -130,6 +130,13 @@ run `make proto` after touching a `.proto` file and commit the result.
 
 ## Docs
 
+Every PR that adds or changes user-visible behaviour (a `feat`, or a `fix`
+that changes how something is used, configured, deployed or what it outputs)
+updates the website docs in `website/docs/` (and `website/sidebars.ts` for a
+new page) in the same PR. If no docs change is needed, say why in the PR
+description. Say whether a change is in a release or only on `main`, and keep
+`website/docs/roadmap.md` in step with it.
+
 Architecture decisions that establish a cross-cutting contract — identity
 and token shape, the vibeD executor contract, mindD usage, the event
 schema, the policy language, API style — belong in `docs/adr/` as a new or

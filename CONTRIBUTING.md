@@ -95,6 +95,11 @@ it: `bin/hived apply -f colony.yaml`, `bin/hived get colonies`, etc.
 
 ## Documentation
 
+Every pull request that adds or changes user-visible behaviour (a `feat`, or
+a `fix` that changes how something is used, configured, deployed or what it
+outputs) updates the website docs in [`website/docs/`](website/docs/) in the
+same pull request. If no docs change is needed, say why in the description.
+
 Architecture and design context live in [`docs/PROJECT.md`](docs/PROJECT.md)
 and [`docs/adr/`](docs/adr/). If your change affects a cross-cutting
 decision recorded there (identity/token shape, resource model, executor
