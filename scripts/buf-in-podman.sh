@@ -3,6 +3,7 @@
 # buf-in-podman.sh — run buf (plus the protoc-gen-go / protoc-gen-connect-go
 # plugins it shells out to) inside a pinned golang container, since this
 # development environment has no host Go toolchain and no local buf install.
+# Works with podman or docker: see scripts/container-engine.sh.
 #
 # Usage: scripts/buf-in-podman.sh generate
 #        scripts/buf-in-podman.sh lint
@@ -18,12 +19,13 @@ BUF_VERSION="${HIVED_BUF_VERSION:-v1.47.2}"
 PROTOC_GEN_GO_VERSION="${HIVED_PROTOC_GEN_GO_VERSION:-v1.36.12}"
 PROTOC_GEN_CONNECT_GO_VERSION="${HIVED_PROTOC_GEN_CONNECT_GO_VERSION:-v1.21.1}"
 
-mkdir -p "${REPO_ROOT}/.gocache" "${REPO_ROOT}/.gomodcache" "${REPO_ROOT}/.gotools"
+# shellcheck source=scripts/container-engine.sh
+. "${REPO_ROOT}/scripts/container-engine.sh"
 
-exec podman run --rm -t \
+exec "${ENGINE}" run --rm -t \
+	"${ENGINE_ARGS[@]}" \
 	-v "${REPO_ROOT}:/src:Z" \
-	-v "${REPO_ROOT}/.gocache:/root/.cache/go-build:Z" \
-	-v "${REPO_ROOT}/.gomodcache:/go/pkg/mod:Z" \
+	"${GO_CACHE_ARGS[@]}" \
 	-v "${REPO_ROOT}/.gotools:/go/bin:Z" \
 	-w /src \
 	-e GOWORK=off \

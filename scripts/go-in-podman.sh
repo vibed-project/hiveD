@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
-# go-in-podman.sh — run a Go toolchain command inside a pinned golang
+# go-in-podman.sh: run a Go toolchain command inside a pinned golang
 # container, since this development environment has no host Go toolchain.
+# Works with podman or docker: see scripts/container-engine.sh.
 #
 # Usage: scripts/go-in-podman.sh go build ./...
 #        scripts/go-in-podman.sh go test ./... -short
@@ -9,17 +10,16 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GO_IMAGE="${HIVED_GO_IMAGE:-docker.io/library/golang:1.27}"
+# shellcheck source=scripts/container-engine.sh
+. "${REPO_ROOT}/scripts/container-engine.sh"
 
-mkdir -p "${REPO_ROOT}/.gocache" "${REPO_ROOT}/.gomodcache"
-
-# allow_host_loopback lets the container reach a Postgres published on the
-# host (host.containers.internal). Without it the integration tests resolved
+# ENGINE_ARGS lets the container reach a Postgres published on the host as
+# host.containers.internal. Without that the integration tests resolved
 # "localhost" to the container itself and silently skipped.
-exec podman run --rm -t \
-	--network "slirp4netns:allow_host_loopback=true" \
+exec "${ENGINE}" run --rm -t \
+	"${ENGINE_ARGS[@]}" \
 	-v "${REPO_ROOT}:/src:Z" \
-	-v "${REPO_ROOT}/.gocache:/root/.cache/go-build:Z" \
-	-v "${REPO_ROOT}/.gomodcache:/go/pkg/mod:Z" \
+	"${GO_CACHE_ARGS[@]}" \
 	-w /src \
 	-e GOWORK=off \
 	-e GOFLAGS=-mod=mod \

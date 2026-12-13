@@ -29,6 +29,10 @@ between minor versions.
 - The Scheduler stops the Cell of a lost attempt and keeps it, with its logs,
   until the Run is finished, instead of removing it at once. The next Cell is
   still created only once every earlier one has stopped.
+- The toolchain scripts and the Makefile run on podman or docker
+  (`HIVED_CONTAINER_ENGINE`, default podman when installed). On podman 6,
+  which removed `slirp4netns`, they use pasta with the host's loopback mapped,
+  so the integration tests still reach a Postgres on the host.
 
 ## [0.2.0] - 2026-12-06
 

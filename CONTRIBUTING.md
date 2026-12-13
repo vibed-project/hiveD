@@ -15,7 +15,11 @@ licensed under the same terms — see [LICENSE](LICENSE).
   [`scripts/go-in-podman.sh`](scripts/go-in-podman.sh), because this project
   is developed without a host Go toolchain.
 - **Podman** (or Docker) — the container runtime used for the Go toolchain
-  shim, `docker-compose`/`podman compose`, and image builds.
+  shim, `docker-compose`/`podman compose`, and image builds. The Makefile and
+  the scripts use podman when it is installed and docker otherwise; set
+  `HIVED_CONTAINER_ENGINE=docker` (or `podman`) to choose. With docker the
+  toolchain runs as your user on the host network (Linux only). See
+  [`scripts/container-engine.sh`](scripts/container-engine.sh).
 - **[buf](https://buf.build)** — only required if you're changing `proto/`.
   If you don't have `buf` installed locally, run it through the same podman
   pattern (see `make proto`).

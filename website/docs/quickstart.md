@@ -80,7 +80,8 @@ make compose-down   # tears down, including volumes
 ```
 
 `make compose-up` runs `podman compose -f deploy/compose/docker-compose.yaml
-up -d --build`. If you use docker instead, the same file works directly:
+up -d --build`, or `docker compose` when podman is not installed or
+`HIVED_CONTAINER_ENGINE=docker` is set. The same file also works directly:
 
 ```bash
 docker compose -f deploy/compose/docker-compose.yaml up -d --build

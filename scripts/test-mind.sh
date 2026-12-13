@@ -6,15 +6,20 @@
 # compose file's mindD configuration and a throwaway signing key, runs the
 # tests tagged "mind", and removes everything again.
 #
-# Defaults suit a machine with no host Go toolchain: podman, and Go in a
-# container (scripts/go-in-podman.sh). For Docker with a host toolchain:
+# Defaults suit a machine with no host Go toolchain: the engine of
+# HIVED_CONTAINER_ENGINE (podman when installed, otherwise docker), and Go in a
+# container (scripts/go-in-podman.sh). With a host toolchain:
 #
-#   HIVED_MIND_ENGINE=docker HIVED_MIND_GO= HIVED_MIND_HOST=127.0.0.1 scripts/test-mind.sh
+#   HIVED_MIND_GO= HIVED_MIND_HOST=127.0.0.1 scripts/test-mind.sh
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-engine="${HIVED_MIND_ENGINE:-podman}"
+default_engine="${HIVED_CONTAINER_ENGINE:-}"
+if [ -z "${default_engine}" ]; then
+	default_engine="$(command -v podman >/dev/null 2>&1 && echo podman || echo docker)"
+fi
+engine="${HIVED_MIND_ENGINE:-${default_engine}}"
 # Empty means: run go directly.
 runner="${HIVED_MIND_GO-./scripts/go-in-podman.sh}"
 # The name under which the tests reach a port published on this machine.
