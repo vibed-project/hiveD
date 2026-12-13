@@ -63,11 +63,14 @@ builds:
 archives:
   # One archive per platform containing the binaries that run there, so
   # `hived` and the `hived-keeper` it talks to always come from the same build.
+  # `hived-drone` runs only in a Linux Cell, so only the Linux archives carry
+  # it, and the archives hold different numbers of binaries on purpose.
   - id: hived
     ids:
       - hived
       - hived-keeper
       - hived-drone
+    allow_different_binary_count: true
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     formats:
       - tar.gz
