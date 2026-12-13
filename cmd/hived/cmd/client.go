@@ -99,6 +99,10 @@ func toolClient() v1alpha1connect.ToolServiceClient {
 	return v1alpha1connect.NewToolServiceClient(httpClient(), flags.server, clientOptions()...)
 }
 
+func policyClient() v1alpha1connect.PolicyServiceClient {
+	return v1alpha1connect.NewPolicyServiceClient(httpClient(), flags.server, clientOptions()...)
+}
+
 func eventClient() v1alpha1connect.EventServiceClient {
 	return v1alpha1connect.NewEventServiceClient(httpClient(), flags.server, clientOptions()...)
 }

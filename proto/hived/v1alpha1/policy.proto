@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package hived.v1alpha1;
+
+import "google/protobuf/duration.proto";
+import "hived/v1alpha1/meta.proto";
+
+option go_package = "github.com/vibed-project/hiveD/gen/hived/v1alpha1;hivedv1alpha1";
+
+// Policy is a colony-scoped set of rules that a Colony or an AgentVersion
+// names in spec.policies. ADR-0009 defines the language and how Policies
+// combine: adding one only ever restricts. Policies are evaluated only in the
+// Keeper, never in the Drone.
+message Policy {
+  ObjectMeta metadata = 1;
+  PolicySpec spec = 2;
+  PolicyStatus status = 3;
+}
+
+// PolicySpec has up to four sections, each optional. An empty spec restricts
+// nothing.
+message PolicySpec {
+  ToolRules tools = 1;
+  ModelRules models = 2;
+  // Approvals lists the tool calls that wait for a person to decide.
+  repeated ApprovalRule approvals = 3;
+  PolicyLimits limits = 4;
+}
+
+// ToolMatcher matches a Tool resource by name, optionally narrowed to some of
+// an MCP server's tools, or every Tool of a risk class. Exactly one of tool
+// and risk_class is set.
+message ToolMatcher {
+  // Tool names a Tool resource in the same Colony.
+  string tool = 1;
+  // ServerTools narrows tool to these tools of an MCP server. Empty means
+  // every tool the server offers.
+  repeated string server_tools = 2;
+  // RiskClass is read, write, destructive or external-money. A Tool without
+  // a risk class counts as destructive.
+  string risk_class = 3;
+}
+
+// ToolRules decide which tools a Run is offered. Deny wins. A Policy with an
+// allow list allows only what that list matches.
+message ToolRules {
+  repeated ToolMatcher allow = 1;
+  repeated ToolMatcher deny = 2;
+}
+
+// ModelMatcher matches the AgentVersion's model by provider and, optionally,
+// exact model name.
+message ModelMatcher {
+  string provider = 1;
+  // Name is the exact model name. Empty means every model of the provider.
+  string name = 2;
+}
+
+// ModelRules decide which models a Run may call, the same way ToolRules do.
+message ModelRules {
+  repeated ModelMatcher allow = 1;
+  repeated ModelMatcher deny = 2;
+}
+
+// ApprovalRule holds a matching tool call until a person approves or denies
+// it. The matcher fields mean what they mean in ToolMatcher.
+message ApprovalRule {
+  string tool = 1;
+  repeated string server_tools = 2;
+  string risk_class = 3;
+  // Timeout is how long a call waits for a decision before it is denied as
+  // expired. Unset means one hour; at most 24 hours.
+  google.protobuf.Duration timeout = 4;
+}
+
+// PolicyLimits are ceilings on an AgentVersion's limits and on how many child
+// Runs a Run may start. Zero or unset means no ceiling.
+message PolicyLimits {
+  int64 max_steps = 1;
+  int64 max_tokens = 2;
+  google.protobuf.Duration timeout = 3;
+  int32 max_children = 4;
+}
+
+message PolicyStatus {
+  repeated Condition conditions = 1;
+  int64 observed_generation = 2;
+}

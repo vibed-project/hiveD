@@ -31,6 +31,8 @@ const (
 	RunServiceName = "hived.v1alpha1.RunService"
 	// ToolServiceName is the fully-qualified name of the ToolService service.
 	ToolServiceName = "hived.v1alpha1.ToolService"
+	// PolicyServiceName is the fully-qualified name of the PolicyService service.
+	PolicyServiceName = "hived.v1alpha1.PolicyService"
 	// EventServiceName is the fully-qualified name of the EventService service.
 	EventServiceName = "hived.v1alpha1.EventService"
 )
@@ -88,6 +90,14 @@ const (
 	ToolServiceListProcedure = "/hived.v1alpha1.ToolService/List"
 	// ToolServiceWatchProcedure is the fully-qualified name of the ToolService's Watch RPC.
 	ToolServiceWatchProcedure = "/hived.v1alpha1.ToolService/Watch"
+	// PolicyServiceApplyProcedure is the fully-qualified name of the PolicyService's Apply RPC.
+	PolicyServiceApplyProcedure = "/hived.v1alpha1.PolicyService/Apply"
+	// PolicyServiceGetProcedure is the fully-qualified name of the PolicyService's Get RPC.
+	PolicyServiceGetProcedure = "/hived.v1alpha1.PolicyService/Get"
+	// PolicyServiceListProcedure is the fully-qualified name of the PolicyService's List RPC.
+	PolicyServiceListProcedure = "/hived.v1alpha1.PolicyService/List"
+	// PolicyServiceWatchProcedure is the fully-qualified name of the PolicyService's Watch RPC.
+	PolicyServiceWatchProcedure = "/hived.v1alpha1.PolicyService/Watch"
 	// EventServiceAppendProcedure is the fully-qualified name of the EventService's Append RPC.
 	EventServiceAppendProcedure = "/hived.v1alpha1.EventService/Append"
 	// EventServiceListProcedure is the fully-qualified name of the EventService's List RPC.
@@ -877,6 +887,158 @@ func (UnimplementedToolServiceHandler) List(context.Context, *connect.Request[v1
 
 func (UnimplementedToolServiceHandler) Watch(context.Context, *connect.Request[v1alpha1.WatchToolsRequest], *connect.ServerStream[v1alpha1.ToolWatchEvent]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("hived.v1alpha1.ToolService.Watch is not implemented"))
+}
+
+// PolicyServiceClient is a client for the hived.v1alpha1.PolicyService service.
+type PolicyServiceClient interface {
+	// Apply validates the rules (ADR-0009) and stores them. A Policy changed
+	// later reaches only Runs scheduled after the change.
+	Apply(context.Context, *connect.Request[v1alpha1.ApplyPolicyRequest]) (*connect.Response[v1alpha1.Policy], error)
+	Get(context.Context, *connect.Request[v1alpha1.GetPolicyRequest]) (*connect.Response[v1alpha1.Policy], error)
+	List(context.Context, *connect.Request[v1alpha1.ListPoliciesRequest]) (*connect.Response[v1alpha1.ListPoliciesResponse], error)
+	Watch(context.Context, *connect.Request[v1alpha1.WatchPoliciesRequest]) (*connect.ServerStreamForClient[v1alpha1.PolicyWatchEvent], error)
+}
+
+// NewPolicyServiceClient constructs a client for the hived.v1alpha1.PolicyService service. By
+// default, it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses,
+// and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the
+// connect.WithGRPC() or connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewPolicyServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) PolicyServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	policyServiceMethods := v1alpha1.File_hived_v1alpha1_service_proto.Services().ByName("PolicyService").Methods()
+	return &policyServiceClient{
+		apply: connect.NewClient[v1alpha1.ApplyPolicyRequest, v1alpha1.Policy](
+			httpClient,
+			baseURL+PolicyServiceApplyProcedure,
+			connect.WithSchema(policyServiceMethods.ByName("Apply")),
+			connect.WithClientOptions(opts...),
+		),
+		get: connect.NewClient[v1alpha1.GetPolicyRequest, v1alpha1.Policy](
+			httpClient,
+			baseURL+PolicyServiceGetProcedure,
+			connect.WithSchema(policyServiceMethods.ByName("Get")),
+			connect.WithClientOptions(opts...),
+		),
+		list: connect.NewClient[v1alpha1.ListPoliciesRequest, v1alpha1.ListPoliciesResponse](
+			httpClient,
+			baseURL+PolicyServiceListProcedure,
+			connect.WithSchema(policyServiceMethods.ByName("List")),
+			connect.WithClientOptions(opts...),
+		),
+		watch: connect.NewClient[v1alpha1.WatchPoliciesRequest, v1alpha1.PolicyWatchEvent](
+			httpClient,
+			baseURL+PolicyServiceWatchProcedure,
+			connect.WithSchema(policyServiceMethods.ByName("Watch")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// policyServiceClient implements PolicyServiceClient.
+type policyServiceClient struct {
+	apply *connect.Client[v1alpha1.ApplyPolicyRequest, v1alpha1.Policy]
+	get   *connect.Client[v1alpha1.GetPolicyRequest, v1alpha1.Policy]
+	list  *connect.Client[v1alpha1.ListPoliciesRequest, v1alpha1.ListPoliciesResponse]
+	watch *connect.Client[v1alpha1.WatchPoliciesRequest, v1alpha1.PolicyWatchEvent]
+}
+
+// Apply calls hived.v1alpha1.PolicyService.Apply.
+func (c *policyServiceClient) Apply(ctx context.Context, req *connect.Request[v1alpha1.ApplyPolicyRequest]) (*connect.Response[v1alpha1.Policy], error) {
+	return c.apply.CallUnary(ctx, req)
+}
+
+// Get calls hived.v1alpha1.PolicyService.Get.
+func (c *policyServiceClient) Get(ctx context.Context, req *connect.Request[v1alpha1.GetPolicyRequest]) (*connect.Response[v1alpha1.Policy], error) {
+	return c.get.CallUnary(ctx, req)
+}
+
+// List calls hived.v1alpha1.PolicyService.List.
+func (c *policyServiceClient) List(ctx context.Context, req *connect.Request[v1alpha1.ListPoliciesRequest]) (*connect.Response[v1alpha1.ListPoliciesResponse], error) {
+	return c.list.CallUnary(ctx, req)
+}
+
+// Watch calls hived.v1alpha1.PolicyService.Watch.
+func (c *policyServiceClient) Watch(ctx context.Context, req *connect.Request[v1alpha1.WatchPoliciesRequest]) (*connect.ServerStreamForClient[v1alpha1.PolicyWatchEvent], error) {
+	return c.watch.CallServerStream(ctx, req)
+}
+
+// PolicyServiceHandler is an implementation of the hived.v1alpha1.PolicyService service.
+type PolicyServiceHandler interface {
+	// Apply validates the rules (ADR-0009) and stores them. A Policy changed
+	// later reaches only Runs scheduled after the change.
+	Apply(context.Context, *connect.Request[v1alpha1.ApplyPolicyRequest]) (*connect.Response[v1alpha1.Policy], error)
+	Get(context.Context, *connect.Request[v1alpha1.GetPolicyRequest]) (*connect.Response[v1alpha1.Policy], error)
+	List(context.Context, *connect.Request[v1alpha1.ListPoliciesRequest]) (*connect.Response[v1alpha1.ListPoliciesResponse], error)
+	Watch(context.Context, *connect.Request[v1alpha1.WatchPoliciesRequest], *connect.ServerStream[v1alpha1.PolicyWatchEvent]) error
+}
+
+// NewPolicyServiceHandler builds an HTTP handler from the service implementation. It returns the
+// path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewPolicyServiceHandler(svc PolicyServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	policyServiceMethods := v1alpha1.File_hived_v1alpha1_service_proto.Services().ByName("PolicyService").Methods()
+	policyServiceApplyHandler := connect.NewUnaryHandler(
+		PolicyServiceApplyProcedure,
+		svc.Apply,
+		connect.WithSchema(policyServiceMethods.ByName("Apply")),
+		connect.WithHandlerOptions(opts...),
+	)
+	policyServiceGetHandler := connect.NewUnaryHandler(
+		PolicyServiceGetProcedure,
+		svc.Get,
+		connect.WithSchema(policyServiceMethods.ByName("Get")),
+		connect.WithHandlerOptions(opts...),
+	)
+	policyServiceListHandler := connect.NewUnaryHandler(
+		PolicyServiceListProcedure,
+		svc.List,
+		connect.WithSchema(policyServiceMethods.ByName("List")),
+		connect.WithHandlerOptions(opts...),
+	)
+	policyServiceWatchHandler := connect.NewServerStreamHandler(
+		PolicyServiceWatchProcedure,
+		svc.Watch,
+		connect.WithSchema(policyServiceMethods.ByName("Watch")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/hived.v1alpha1.PolicyService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case PolicyServiceApplyProcedure:
+			policyServiceApplyHandler.ServeHTTP(w, r)
+		case PolicyServiceGetProcedure:
+			policyServiceGetHandler.ServeHTTP(w, r)
+		case PolicyServiceListProcedure:
+			policyServiceListHandler.ServeHTTP(w, r)
+		case PolicyServiceWatchProcedure:
+			policyServiceWatchHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedPolicyServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedPolicyServiceHandler struct{}
+
+func (UnimplementedPolicyServiceHandler) Apply(context.Context, *connect.Request[v1alpha1.ApplyPolicyRequest]) (*connect.Response[v1alpha1.Policy], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hived.v1alpha1.PolicyService.Apply is not implemented"))
+}
+
+func (UnimplementedPolicyServiceHandler) Get(context.Context, *connect.Request[v1alpha1.GetPolicyRequest]) (*connect.Response[v1alpha1.Policy], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hived.v1alpha1.PolicyService.Get is not implemented"))
+}
+
+func (UnimplementedPolicyServiceHandler) List(context.Context, *connect.Request[v1alpha1.ListPoliciesRequest]) (*connect.Response[v1alpha1.ListPoliciesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hived.v1alpha1.PolicyService.List is not implemented"))
+}
+
+func (UnimplementedPolicyServiceHandler) Watch(context.Context, *connect.Request[v1alpha1.WatchPoliciesRequest], *connect.ServerStream[v1alpha1.PolicyWatchEvent]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("hived.v1alpha1.PolicyService.Watch is not implemented"))
 }
 
 // EventServiceClient is a client for the hived.v1alpha1.EventService service.

@@ -50,8 +50,17 @@ acceptance test checks it in CI.
 - The fake model's script (`HIVED_MODEL_FAKE_SCRIPT`) may be an object keyed
   by model name with `"*"` as the default, a reply may set `delay_ms`, and
   `{{tool.<path>}}` in a reply quotes a field of the latest tool result.
+- The `Policy` resource (ADR-0009, M2): `PolicyService` with Apply, Get, List
+  and Watch, and `hived apply`, `get` and `watch` for it (aliases `policy`,
+  `policies`, `pol`). The Keeper validates a Policy's tool, model, approval
+  and limit rules when it is applied. Nothing enforces a Policy yet.
 
 ### Changed
+
+- An AgentVersion's `spec.policies` must name Policies that exist, or the
+  apply fails with `FailedPrecondition`. A Colony's `spec.policies` may name
+  ones that do not exist yet. In both, a name must be a valid resource name
+  and may appear only once, or the apply fails with `InvalidArgument`.
 
 - The Scheduler stops the Cell of a lost attempt and keeps it, with its logs,
   until the Run is finished, instead of removing it at once. The next Cell is

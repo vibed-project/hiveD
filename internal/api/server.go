@@ -52,7 +52,7 @@ func WithDroneService(h *DroneHandler) Option {
 	return func(o *options) { o.drone = h }
 }
 
-// NewHandler builds the Keeper's API mux: the six resource connect-go
+// NewHandler builds the Keeper's API mux: the resource connect-go
 // services plus /healthz and /readyz. /metrics is intentionally not mounted here —
 // see internal/obs and cmd/keeper, which serve it on a separate port so
 // scraping never shares a listener with application traffic.
@@ -82,6 +82,7 @@ func NewHandler(rs store.ResourceStore, es store.EventStore, verifier identity.V
 	}
 	mux.Handle(v1alpha1connect.NewRunServiceHandler(runHandler, interceptor))
 	mux.Handle(v1alpha1connect.NewToolServiceHandler(NewToolHandler(rs), interceptor))
+	mux.Handle(v1alpha1connect.NewPolicyServiceHandler(NewPolicyHandler(rs), interceptor))
 	mux.Handle(v1alpha1connect.NewEventServiceHandler(NewEventHandler(es, rs), interceptor))
 
 	if o.drone != nil {

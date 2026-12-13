@@ -73,6 +73,11 @@ var rules = map[string]rule{
 	v1alpha1connect.ToolServiceListProcedure:  operatorOnly,
 	v1alpha1connect.ToolServiceWatchProcedure: operatorOnly,
 
+	v1alpha1connect.PolicyServiceApplyProcedure: operatorOnly,
+	v1alpha1connect.PolicyServiceGetProcedure:   operatorOnly,
+	v1alpha1connect.PolicyServiceListProcedure:  operatorOnly,
+	v1alpha1connect.PolicyServiceWatchProcedure: operatorOnly,
+
 	v1alpha1connect.EventServiceListProcedure:  operatorOnly,
 	v1alpha1connect.EventServiceWatchProcedure: operatorOnly,
 	v1alpha1connect.EventServiceAppendProcedure: {

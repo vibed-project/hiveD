@@ -120,7 +120,18 @@ func applyOne(ctx context.Context, m manifest) error {
 		}
 		return printObject(resp.Msg)
 
+	case "Policy":
+		obj := &v1alpha1.Policy{}
+		if err := unmarshalOpts.Unmarshal(m.JSON, obj); err != nil {
+			return err
+		}
+		resp, err := policyClient().Apply(ctx, connect.NewRequest(&v1alpha1.ApplyPolicyRequest{Object: obj}))
+		if err != nil {
+			return err
+		}
+		return printObject(resp.Msg)
+
 	default:
-		return fmt.Errorf("unknown kind %q (want Colony, Agent, AgentVersion, Run, or Tool)", m.Kind)
+		return fmt.Errorf("unknown kind %q (want Colony, Agent, AgentVersion, Run, Tool, or Policy)", m.Kind)
 	}
 }

@@ -26,9 +26,9 @@ message Quotas {
 message ColonySpec {
   string display_name = 1;
   Quotas quotas = 2;
-  // Policies are names of Policy resources evaluated for Runs in this
-  // Colony. Policy is not implemented in M0; this field is accepted and
-  // stored but not yet enforced.
+  // Policies are names of Policy resources in this Colony that govern its
+  // Runs (ADR-0009). A name may refer to a Policy that does not exist yet.
+  // Stored; enforcement comes later in M2.
   repeated string policies = 3;
   // MemoryRoot is the mindD path root this Colony's Runs are scoped under.
   // See ADR-0004 for the interim mapping onto mindD's tenant claim.

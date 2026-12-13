@@ -7,6 +7,7 @@ import "hived/v1alpha1/agent.proto";
 import "hived/v1alpha1/colony.proto";
 import "hived/v1alpha1/event.proto";
 import "hived/v1alpha1/meta.proto";
+import "hived/v1alpha1/policy.proto";
 import "hived/v1alpha1/run.proto";
 import "hived/v1alpha1/tool.proto";
 
@@ -246,6 +247,47 @@ service ToolService {
   rpc Get(GetToolRequest) returns (Tool);
   rpc List(ListToolsRequest) returns (ListToolsResponse);
   rpc Watch(WatchToolsRequest) returns (stream ToolWatchEvent);
+}
+
+// --- Policy ---
+
+message ApplyPolicyRequest {
+  Policy object = 1;
+  optional int64 if_resource_version = 2;
+}
+
+message GetPolicyRequest {
+  string colony = 1;
+  string name = 2;
+}
+
+message ListPoliciesRequest {
+  ListOptions options = 1;
+}
+
+message ListPoliciesResponse {
+  repeated Policy items = 1;
+  ListMeta list_meta = 2;
+}
+
+message WatchPoliciesRequest {
+  ListOptions options = 1;
+  int64 since_resource_version = 2;
+}
+
+message PolicyWatchEvent {
+  WatchEventType type = 1;
+  int64 resource_version = 2;
+  Policy object = 3;
+}
+
+service PolicyService {
+  // Apply validates the rules (ADR-0009) and stores them. A Policy changed
+  // later reaches only Runs scheduled after the change.
+  rpc Apply(ApplyPolicyRequest) returns (Policy);
+  rpc Get(GetPolicyRequest) returns (Policy);
+  rpc List(ListPoliciesRequest) returns (ListPoliciesResponse);
+  rpc Watch(WatchPoliciesRequest) returns (stream PolicyWatchEvent);
 }
 
 // --- Event ---

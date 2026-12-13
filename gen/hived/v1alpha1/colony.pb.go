@@ -157,9 +157,9 @@ type ColonySpec struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	DisplayName string                 `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	Quotas      *Quotas                `protobuf:"bytes,2,opt,name=quotas,proto3" json:"quotas,omitempty"`
-	// Policies are names of Policy resources evaluated for Runs in this
-	// Colony. Policy is not implemented in M0; this field is accepted and
-	// stored but not yet enforced.
+	// Policies are names of Policy resources in this Colony that govern its
+	// Runs (ADR-0009). A name may refer to a Policy that does not exist yet.
+	// Stored; enforcement comes later in M2.
 	Policies []string `protobuf:"bytes,3,rep,name=policies,proto3" json:"policies,omitempty"`
 	// MemoryRoot is the mindD path root this Colony's Runs are scoped under.
 	// See ADR-0004 for the interim mapping onto mindD's tenant claim.
