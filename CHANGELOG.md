@@ -15,6 +15,20 @@ between minor versions.
   multi-arch index and every platform image, by digest; images from `main`
   too) and `checksums.txt`, which covers every archive, with a
   `checksums.txt.sigstore.json` bundle. See SECURITY.md, "Verifying releases".
+- `hived logs <run>` and `RunService.Logs`: the output of a Run's Cells,
+  oldest attempt first, with a line on stderr where each attempt starts. With
+  `--follow` (`-f`) it keeps printing across new attempts until the Run is
+  finished. Operator tokens only. `RunLogChunk.attempt` names the attempt of
+  each chunk, and each Cell's part starts with a chunk without data. `since` is
+  refused for now.
+- `HIVED_CELL_RETENTION` (default `0s`): how long the stopped Cells of a
+  finished Run, and with them its logs, are kept after it ends.
+
+### Changed
+
+- The Scheduler stops the Cell of a lost attempt and keeps it, with its logs,
+  until the Run is finished, instead of removing it at once. The next Cell is
+  still created only once every earlier one has stopped.
 
 ## [0.2.0] - 2026-12-06
 

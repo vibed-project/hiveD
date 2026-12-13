@@ -53,8 +53,12 @@ type flakyExecutor struct {
 	*fake.Executor
 	mu                             sync.Mutex
 	statusErr, destroyErr, listErr error
-	beforeStatus                   func()
-	provisions                     int
+	signalErr                      error
+	// signalIgnored accepts Signal and does nothing, like an engine whose
+	// Cell has not stopped yet.
+	signalIgnored bool
+	beforeStatus  func()
+	provisions    int
 }
 
 func (f *flakyExecutor) get(err *error) error {
@@ -88,6 +92,19 @@ func (f *flakyExecutor) Status(ctx context.Context, h executor.CellHandle) (exec
 		return executor.CellStatus{}, err
 	}
 	return f.Executor.Status(ctx, h)
+}
+
+func (f *flakyExecutor) Signal(ctx context.Context, h executor.CellHandle, s executor.Signal) error {
+	if err := f.get(&f.signalErr); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	ignored := f.signalIgnored
+	f.mu.Unlock()
+	if ignored {
+		return nil
+	}
+	return f.Executor.Signal(ctx, h, s)
 }
 
 func (f *flakyExecutor) Destroy(ctx context.Context, h executor.CellHandle) error {
@@ -149,6 +166,10 @@ type harness struct {
 	server *httptest.Server
 	sched  *scheduler.Scheduler
 	drones *api.DroneHandler
+	// retention is the Scheduler's CellRetention from the next restart on.
+	retention time.Duration
+	// operator is an operator token for acme.
+	operator string
 }
 
 func newHarness(t *testing.T) *harness {
@@ -167,7 +188,11 @@ func newHarness(t *testing.T) *harness {
 	}
 	h.drones = api.NewDroneHandler(h.store, h.issuer, h.clock.Now)
 	h.server = httptest.NewServer(api.NewHandler(h.store, h.store, verifier, quiet(), nil,
-		api.WithDroneService(h.drones)))
+		api.WithDroneService(h.drones), api.WithRunLogs(h.exec)))
+	h.operator, err = h.issuer.Operator(identity.OperatorGrant{Subject: "op", Colony: "acme", TTL: time.Hour})
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(h.server.Close)
 	h.restart()
 	h.apply("Colony", "", "acme", &v1alpha1.ColonySpec{})
@@ -179,7 +204,9 @@ func newHarness(t *testing.T) *harness {
 // the Executor's Cells survive.
 func (h *harness) restart() {
 	h.t.Helper()
-	s, err := scheduler.New(context.Background(), scheduler.Config{KeeperURL: keeperURL, Now: h.clock.Now},
+	s, err := scheduler.New(context.Background(), scheduler.Config{
+		KeeperURL: keeperURL, Now: h.clock.Now, CellRetention: h.retention,
+	},
 		h.store, h.store, h.exec, h.issuer, quiet())
 	if err != nil {
 		h.t.Fatal(err)
@@ -265,13 +292,34 @@ func (h *harness) cells() []executor.CellInfo {
 	return c
 }
 
+// oneCell returns the only Cell that has not exited, which must belong to
+// the attempt. Exited Cells of earlier attempts are kept for their logs.
 func (h *harness) oneCell(attempt int32) executor.CellHandle {
 	h.t.Helper()
-	c := h.cells()
-	if len(c) != 1 || c[0].ID.Attempt != attempt {
-		h.t.Fatalf("cells = %+v, want exactly one for attempt %d", c, attempt)
+	var live []executor.CellInfo
+	for _, c := range h.cells() {
+		switch {
+		case c.Status.State != executor.StateExited:
+			live = append(live, c)
+		case c.ID.Attempt >= attempt:
+			h.t.Fatalf("cells = %+v, want only earlier attempts besides %d", h.cells(), attempt)
+		}
 	}
-	return c[0].Handle
+	if len(live) != 1 || live[0].ID.Attempt != attempt {
+		h.t.Fatalf("cells = %+v, want exactly one live for attempt %d", h.cells(), attempt)
+	}
+	return live[0].Handle
+}
+
+// keptAttempts returns the attempts of the Cells that exist, live or not.
+func (h *harness) keptAttempts() []int32 {
+	h.t.Helper()
+	var out []int32
+	for _, c := range h.cells() {
+		out = append(out, c.ID.Attempt)
+	}
+	slices.Sort(out)
+	return out
 }
 
 func (h *harness) eventTypes(run string) []string {

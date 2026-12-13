@@ -37,6 +37,8 @@ services:
       HIVED_MIND_SIGNING_KEY_FILE: /run/keys/mind.key
       HIVED_MIND_CONTAINER: hived-mind
       HIVED_MODEL_FAKE: "true"
+      # Keeps a finished Run's stopped Cells, and so `hived logs`, this long.
+      HIVED_CELL_RETENTION: "${HIVED_CELL_RETENTION:-0s}"
 
   mind:
     container_name: hived-mind

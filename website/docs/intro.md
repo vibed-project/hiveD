@@ -84,7 +84,8 @@ What does not work yet:
   callers.
 - Policy is stored but never evaluated. `Tool.spec.riskClass` is recorded and
   not enforced.
-- `hived logs` and `hived approve` exit non-zero on purpose.
+- `hived approve` exits non-zero on purpose. `hived logs` needs a Keeper
+  that runs Cells.
 
 The full list is in [Roadmap and known limitations](./roadmap.md).
 

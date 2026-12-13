@@ -43,3 +43,29 @@ func TestBadToolDurationsAreRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestCellRetention(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		want  time.Duration
+		ok    bool
+	}{
+		{"", 0, true},
+		{"0s", 0, true},
+		{"10m", 10 * time.Minute, true},
+		{"-1s", 0, false},
+		{"later", 0, false},
+		{"10", 0, false},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			t.Setenv("HIVED_CELL_RETENTION", tc.value)
+			c, err := FromEnv()
+			if (err == nil) != tc.ok {
+				t.Fatalf("err = %v, want ok %v", err, tc.ok)
+			}
+			if err == nil && c.CellRetention != tc.want {
+				t.Fatalf("retention = %v, want %v", c.CellRetention, tc.want)
+			}
+		})
+	}
+}

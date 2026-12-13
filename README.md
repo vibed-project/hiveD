@@ -175,8 +175,9 @@ EOF
 # configures no executor.
 ```
 
-`./bin/hived logs run-1` and `./bin/hived approve run-1` exit non-zero with
-a "not implemented until M1" message. That is expected until M1 lands.
+`./bin/hived approve run-1` exits non-zero with a "not implemented" message.
+That is expected until the Policy engine lands. `./bin/hived logs run-1` needs
+a Keeper that runs Cells (`deploy/compose/cells.yaml`).
 
 ## Contributing
 

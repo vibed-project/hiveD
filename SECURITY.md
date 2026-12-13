@@ -106,6 +106,12 @@ by default.
 - Run one Keeper per hive. The Keeper removes every Cell of its hive that its
   database does not expect, so two Keepers with the same hive name on one
   engine, or a Keeper pointed at the wrong database, remove running Cells.
+- A Cell's output, `hived logs`, is readable by operators of its Colony, and
+  not by any Cell. Whatever a Cell prints, including secrets an agent writes
+  out, stays on the engine as long as the Cell is kept: a lost attempt's
+  stopped Cell until the Run is finished, and every Cell of a finished Run for
+  `HIVED_CELL_RETENTION` (none by default). Anyone with engine access can read
+  it there too.
 
 ### Keeper / Drone split
 

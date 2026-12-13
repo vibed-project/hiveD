@@ -194,16 +194,23 @@ hived --colony acme run greeter --name run-1 --input '{"question":"hi"}'
 ### `hived logs`
 
 ```
-hived logs <run>
+hived logs <run> [--follow]
 ```
 
 | Flag | Type | Default | Meaning |
 |---|---|---|---|
-| `--follow` | bool | `false` | Reserved. The flag is parsed; the command fails regardless. |
+| `--follow`, `-f` | bool | `false` | Keep printing, across new attempts, until the Run is finished. |
 
-**Always exits non-zero** with a "not implemented" message. Streaming a Cell's
-output through the Keeper is not built yet. The Keeper's `RunService.Logs` RPC
-likewise returns `CodeUnimplemented`.
+Prints what the Run's Cells wrote, oldest attempt first. stdout gets only the
+Cells' output. stderr gets a line where each attempt starts, such as
+`==> attempt 2 (cell hived-cell-...) <==`, so a Cell that was lost and
+replaced is easy to spot.
+
+The Keeper keeps the stopped Cell of a lost attempt until the Run is
+finished, and for `HIVED_CELL_RETENTION` after that (none by default). Once a
+Cell is removed its output is gone. Needs an operator token and a Keeper with
+an [executor](./quickstart.md#running-cells); without one the Keeper answers
+`CodeUnimplemented`.
 
 ### `hived approve`
 
