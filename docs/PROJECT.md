@@ -103,7 +103,7 @@ type Executor interface {
 ```
 Implementations, in order:
 1. `local-docker`: for development and CI. Runs the Drone in a container on the developer machine.
-2. `vibed`: calls vibeD's HTTP/MCP API (`deploy_artifact` and status), maps `lane` to vibeD's classifier hint (fast lane for workerd/static, general lane for Kata + Firecracker), waits for `running`, wires the Cell URL/handle back. Uses vibeD's warm pools for start latency. Contract details (artifact packaging, env injection, network policy, log access) go into ADR-0003.
+2. `vibed`: calls vibeD's REST API to run a Cell as a run-to-completion workload in its general lane (Kata + Firecracker), using vibeD's warm pools for start latency. Contract details, and the vibeD features it needs that vibeD does not have yet, are in ADR-0003.
 3. `process`: bare subprocess, for `hived dev` without Docker.
 4. Later: `kubernetes-job`, remote sandbox providers.
 The Drone binary and its IPC contract are the only things every Executor must be able to run.
@@ -115,7 +115,7 @@ To let user code written in any language or framework run inside a Cell while th
 ## 9. Integration contracts (write these as ADRs before coding)
 - **ADR-0001 hiveD scope and principles** (this document, condensed).
 - **ADR-0002 Identity and capability tokens**: PASETO v4 public tokens; claims: hive, colony, agent, agentVersion, run, session, parentRun, exp; the Keeper is the issuer for both Run identity and mindD capabilities; mapping from Agent memory declarations to mindD capability scopes; key rotation.
-- **ADR-0003 vibeD executor contract**: artifact layout (`/drone`, `/app`, `/run.json`), how vibeD receives the lane hint, env and secret injection, log and status retrieval, egress policy, timeout semantics, warm pool expectations, what happens when vibeD wipes a namespace.
+- **ADR-0003 vibeD executor contract**: the Cell contract every Executor meets (image, bootstrap environment, status, logs, egress, limits), what hiveD needs from vibeD, how vibeD receives the lane hint, secret injection, timeout semantics, warm pool expectations, what happens when vibeD wipes a namespace.
 - **ADR-0004 mindD usage**: which mindD blocks the Drone uses for what (kv: working state and checkpoints; episodic: transcript and tool call log; semantic: retrieval scopes; artifact: files produced; lease: coordination), path scheme `colony/<c>/agent/<a>/run/<r>` and `colony/<c>/session/<s>`, and the shared-service deployment mode with optional local proxy.
 - **ADR-0005 Event schema and OTel mapping**.
 - **ADR-0006 Policy language v1** (typed YAML) and evaluation points.
