@@ -154,6 +154,9 @@ func agentVersionToResource(av *v1alpha1.AgentVersion) (store.Resource, error) {
 	if av.GetSpec().GetLimits().GetMaxTokens() < 0 {
 		return store.Resource{}, invalidArgument("api: spec.limits.max_tokens must not be negative")
 	}
+	if err := validatePolicyNames(av.GetSpec().GetPolicies()); err != nil {
+		return store.Resource{}, err
+	}
 	spec, err := marshalSpec(av.GetSpec())
 	if err != nil {
 		return store.Resource{}, err
@@ -188,6 +191,13 @@ func (h *AgentVersionHandler) Apply(ctx context.Context, req *connect.Request[v1
 	}
 	if err := requireExists(ctx, h.store, "Agent", r.Colony, obj.GetSpec().GetAgent(), "spec.agent"); err != nil {
 		return nil, err
+	}
+	// An AgentVersion cannot be changed later, so a Policy it names must
+	// exist now (ADR-0009). A Colony may name one that does not exist yet.
+	for _, name := range obj.GetSpec().GetPolicies() {
+		if err := requireExists(ctx, h.store, "Policy", r.Colony, name, "spec.policies"); err != nil {
+			return nil, err
+		}
 	}
 	saved, err := h.store.Apply(ctx, r, req.Msg.IfResourceVersion)
 	if err != nil {

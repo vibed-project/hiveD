@@ -615,17 +615,21 @@ func (x *AgentVersion) GetStatus() *AgentVersionStatus {
 }
 
 type AgentVersionSpec struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Agent         string                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
-	Version       string                 `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
-	Instructions  string                 `protobuf:"bytes,3,opt,name=instructions,proto3" json:"instructions,omitempty"`
-	Model         *ModelSpec             `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`
-	Tools         []*ToolRef             `protobuf:"bytes,5,rep,name=tools,proto3" json:"tools,omitempty"`
-	Memory        *MemorySpec            `protobuf:"bytes,6,opt,name=memory,proto3" json:"memory,omitempty"`
-	Policies      []string               `protobuf:"bytes,7,rep,name=policies,proto3" json:"policies,omitempty"`
-	Runtime       *RuntimeSpec           `protobuf:"bytes,8,opt,name=runtime,proto3" json:"runtime,omitempty"`
-	Limits        *LimitsSpec            `protobuf:"bytes,9,opt,name=limits,proto3" json:"limits,omitempty"`
-	Io            *IOSpec                `protobuf:"bytes,10,opt,name=io,proto3" json:"io,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Agent        string                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	Version      string                 `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	Instructions string                 `protobuf:"bytes,3,opt,name=instructions,proto3" json:"instructions,omitempty"`
+	Model        *ModelSpec             `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`
+	Tools        []*ToolRef             `protobuf:"bytes,5,rep,name=tools,proto3" json:"tools,omitempty"`
+	Memory       *MemorySpec            `protobuf:"bytes,6,opt,name=memory,proto3" json:"memory,omitempty"`
+	// Policies are names of Policy resources in the same Colony that govern
+	// Runs of this version, together with the Colony's (ADR-0009). Each must
+	// exist when the AgentVersion is applied. Stored; enforcement comes later
+	// in M2.
+	Policies      []string     `protobuf:"bytes,7,rep,name=policies,proto3" json:"policies,omitempty"`
+	Runtime       *RuntimeSpec `protobuf:"bytes,8,opt,name=runtime,proto3" json:"runtime,omitempty"`
+	Limits        *LimitsSpec  `protobuf:"bytes,9,opt,name=limits,proto3" json:"limits,omitempty"`
+	Io            *IOSpec      `protobuf:"bytes,10,opt,name=io,proto3" json:"io,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

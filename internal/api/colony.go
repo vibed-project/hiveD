@@ -25,6 +25,12 @@ func colonyToResource(c *v1alpha1.Colony) (store.Resource, error) {
 	if err != nil {
 		return store.Resource{}, err
 	}
+	// The names are checked, not resolved: a Colony may name a Policy that
+	// does not exist yet, since a Policy can only be created inside an
+	// existing Colony (ADR-0009).
+	if err := validatePolicyNames(c.GetSpec().GetPolicies()); err != nil {
+		return store.Resource{}, err
+	}
 	spec, err := marshalSpec(c.GetSpec())
 	if err != nil {
 		return store.Resource{}, err

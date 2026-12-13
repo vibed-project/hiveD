@@ -78,6 +78,11 @@ func newIsolationEnv(t *testing.T, rs store.ResourceStore, es store.EventStore) 
 		})); err != nil {
 			t.Fatalf("seed run: %v", err)
 		}
+		if _, err := NewPolicyHandler(rs).Apply(devCtx(), connect.NewRequest(&v1alpha1.ApplyPolicyRequest{
+			Object: &v1alpha1.Policy{Metadata: &v1alpha1.ObjectMeta{Colony: c, Name: "careful"}},
+		})); err != nil {
+			t.Fatalf("seed policy: %v", err)
+		}
 	}
 
 	key := identity.GenerateSigningKey()
@@ -224,6 +229,36 @@ var colonyKinds = []colonyKind{
 				Object: &v1alpha1.Run{Metadata: &v1alpha1.ObjectMeta{Colony: colony, Name: name}, Spec: &v1alpha1.RunSpec{AgentRef: "bot"}},
 			})); err != nil {
 				t.Fatalf("create Run %s/%s: %v", colony, name, err)
+			}
+		},
+	},
+	{
+		name:   "Policy",
+		seeded: "careful",
+		list: func(ctx context.Context, e *isolationEnv, auth string, opts *v1alpha1.ListOptions) ([]*v1alpha1.ObjectMeta, int64, error) {
+			res, err := v1alpha1connect.NewPolicyServiceClient(e.srv.Client(), e.srv.URL).List(ctx,
+				withAuth(connect.NewRequest(&v1alpha1.ListPoliciesRequest{Options: opts}), auth))
+			if err != nil {
+				return nil, 0, err
+			}
+			var out []*v1alpha1.ObjectMeta
+			for _, item := range res.Msg.Items {
+				out = append(out, item.GetMetadata())
+			}
+			return out, res.Msg.GetListMeta().GetResourceVersion(), nil
+		},
+		watch: func(ctx context.Context, e *isolationEnv, auth string, opts *v1alpha1.ListOptions, since int64) *watchStream {
+			return drainWatch(ctx, func() (*connect.ServerStreamForClient[v1alpha1.PolicyWatchEvent], error) {
+				return v1alpha1connect.NewPolicyServiceClient(e.srv.Client(), e.srv.URL).Watch(ctx,
+					withAuth(connect.NewRequest(&v1alpha1.WatchPoliciesRequest{Options: opts, SinceResourceVersion: since}), auth))
+			}, func(ev *v1alpha1.PolicyWatchEvent) *v1alpha1.ObjectMeta { return ev.GetObject().GetMetadata() })
+		},
+		create: func(t *testing.T, e *isolationEnv, colony, name string) {
+			t.Helper()
+			if _, err := NewPolicyHandler(e.rs).Apply(devCtx(), connect.NewRequest(&v1alpha1.ApplyPolicyRequest{
+				Object: &v1alpha1.Policy{Metadata: &v1alpha1.ObjectMeta{Colony: colony, Name: name}},
+			})); err != nil {
+				t.Fatalf("create Policy %s/%s: %v", colony, name, err)
 			}
 		},
 	},

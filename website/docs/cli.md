@@ -55,7 +55,8 @@ Behaviour:
 
 - Manifests use the envelope `apiVersion` / `kind` / `metadata` / `spec`. The
   only accepted `apiVersion` is `hived/v1alpha1`.
-- Accepted kinds: `Colony`, `Agent`, `AgentVersion`, `Run`, `Tool`.
+- Accepted kinds: `Colony`, `Agent`, `AgentVersion`, `Run`, `Tool`, and on
+  `main` `Policy`.
 - Multi-document YAML is supported, including `--- # comment` separators and
   the `...` end-of-document marker. Empty and comment-only documents are
   skipped.
@@ -83,6 +84,9 @@ Since v0.2.0 the Keeper also validates what you apply:
   `FailedPrecondition`. Apply a Colony before its Agents, and an Agent before
   its AgentVersions, Runs and AGENT Tools. Within one manifest, order the
   documents accordingly, since they are applied in sequence.
+- On `main`, an AgentVersion's `spec.policies` must name existing Policies,
+  so apply a Policy before the AgentVersions that name it. A Colony may name
+  a Policy that does not exist yet.
 
 See [Colony scoping and errors](./resources.md#colony-scoping-and-errors).
 
@@ -107,6 +111,7 @@ A single object always prints as YAML unless you pass `-o json`. Lists in
 | AgentVersion | `COLONY`, `NAME`, `AGENT`, `VERSION` |
 | Run | `COLONY`, `NAME`, `AGENT`, `PHASE` |
 | Tool | `COLONY`, `NAME`, `TYPE`, `RISK` |
+| Policy | `COLONY`, `NAME`, `RULES` (the sections it sets), `GENERATION` |
 
 Lists in `json` print a JSON array; lists in `yaml` print `---`-separated
 documents.
@@ -227,8 +232,9 @@ hived approve <run>
 ```
 
 No flags. **Always exits non-zero** with a "not implemented" message.
-Approving a pending tool call requires the Policy engine and an Approval
-resource. Neither exists.
+Approving a pending tool call requires approval gates and an Approval
+record, which come later in M2. On `main` Policies can be applied but are not
+enforced yet.
 
 ### `hived version`
 
@@ -251,6 +257,7 @@ compared at a glance when debugging a version skew.
 | `AgentVersion` | `agentversion`, `agentversions`, `av` |
 | `Run` | `run`, `runs` |
 | `Tool` | `tool`, `tools` |
+| `Policy` | `policy`, `policies`, `pol` (on `main`) |
 
 Anything else is rejected with a message listing the valid kinds. Note that
 `apply` routes on the manifest's `kind` field, which is the canonical

@@ -93,8 +93,9 @@ What does not work yet:
 - v0.1.0 had no authentication and `List` returned every Colony's resources
   when no colony was given. Do not expose a v0.1.0 Keeper to untrusted
   callers.
-- Policy is stored but never evaluated. `Tool.spec.riskClass` is recorded and
-  not enforced.
+- Policy is not evaluated. On `main` a `Policy` can be applied and is
+  validated, but nothing enforces it yet. `Tool.spec.riskClass` is recorded
+  and not enforced.
 - `hived approve` exits non-zero on purpose. So does `hived logs` in v0.2.0;
   on `main` it works with a Keeper that runs Cells.
 

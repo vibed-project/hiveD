@@ -5,8 +5,9 @@ title: Resource reference
 
 # Resource reference
 
-Five resource kinds exist today: `Colony`, `Agent`, `AgentVersion`, `Run` and
-`Tool`, plus the append-only `Event`. All are defined in
+Six resource kinds exist on `main`: `Colony`, `Agent`, `AgentVersion`, `Run`,
+`Tool` and `Policy`, plus the append-only `Event`. `Policy` is not in a
+release yet. All are defined in
 `proto/hived/v1alpha1`, which is the source of truth.
 
 **Field names.** The proto uses `snake_case`; the JSON and YAML wire form uses
@@ -74,7 +75,7 @@ quotas, tool registrations and a memory scope root.
 |---|---|---|
 | `displayName` | string | Human-readable name. |
 | `quotas` | Quotas | See below. Stored, not enforced. |
-| `policies` | []string | Names of Policy resources evaluated for Runs in this Colony. Policy is not implemented; accepted and stored, never evaluated. |
+| `policies` | []string | Names of [Policy](#policy) resources in this Colony that govern its Runs. A name may refer to a Policy that does not exist yet. On `main`, each name must be a valid name and appear once. Stored, not evaluated yet. |
 | `memoryRoot` | string | The mindD path root this Colony's Runs are scoped under. See ADR-0004 for the interim mapping onto mindD's flat tenant claim. |
 | `executorAllowlist` | []string | Executors Runs here may use. Stored, not enforced. |
 | `modelAllowlist` | []string | Models Runs here may use. Stored, not enforced. |
@@ -139,7 +140,7 @@ change an agent, create a new version.
 | `model` | ModelSpec | |
 | `tools` | []ToolRef | References to Tool resources. |
 | `memory` | MemorySpec | |
-| `policies` | []string | Policy names. Stored, never evaluated. |
+| `policies` | []string | Names of [Policy](#policy) resources in the same Colony. On `main`, each must exist when the AgentVersion is applied, because an AgentVersion cannot change later, or the apply fails with `FailedPrecondition`. Stored, not evaluated yet. |
 | `runtime` | RuntimeSpec | |
 | `limits` | LimitsSpec | |
 | `io` | IOSpec | |
@@ -359,6 +360,92 @@ spec:
   riskClass: read
 ```
 
+## Policy
+
+On `main`, not released yet. Colony-scoped rules that a Colony or an
+AgentVersion names in `spec.policies`. [ADR-0009](https://github.com/vibed-project/hiveD/blob/main/docs/adr/ADR-0009-policy-language.md)
+defines the language.
+
+**Stored and validated, not enforced yet.** The Keeper checks a Policy when it
+is applied and refuses one that is malformed, but nothing evaluates it against
+a Run. Enforcement of tools, models and limits, and then approvals, are the
+next M2 steps. Until then a Policy changes nothing a Run can do.
+
+`spec` has up to four sections, each optional. An empty spec restricts
+nothing.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `tools.allow` | []ToolMatcher | If set, a Run is offered only the tools these match. |
+| `tools.deny` | []ToolMatcher | Tools a Run is never offered. Deny wins over allow. |
+| `models.allow` | []ModelMatcher | If set, a Run may use only the models these match. |
+| `models.deny` | []ModelMatcher | Models a Run may never use. |
+| `approvals` | []ApprovalRule | Tool calls that wait for a person to approve or deny them. |
+| `limits` | PolicyLimits | Ceilings on the AgentVersion's limits. |
+
+ToolMatcher sets exactly one of `tool` and `riskClass`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `tool` | string | Names a Tool resource in the same Colony. The Tool need not exist yet. |
+| `serverTools` | []string | Narrows `tool` to some of an MCP server's tools. Empty means all of them. Only with `tool`. |
+| `riskClass` | string | `read`, `write`, `destructive` or `external-money`. A Tool without a risk class counts as `destructive`. |
+
+ModelMatcher: `provider` (required) and `name` (optional; empty means every
+model of that provider). Both are exact.
+
+ApprovalRule has the ToolMatcher fields plus `timeout`: how long a call waits
+for a decision before it is denied as expired. Unset means `3600s` (one
+hour); at most `86400s` (24 hours).
+
+PolicyLimits: `maxSteps`, `maxTokens`, `timeout` and `maxChildren`. Each is a
+ceiling; `0` or unset means none.
+
+How Policies will combine, once enforced: a Run is governed by its Colony's
+Policies and its AgentVersion's together, and a child Run also by its
+parent's. Adding a Policy can only restrict: a tool or model is allowed when
+no Policy denies it and every Policy with an `allow` list matches it, and each
+limit is the lowest any Policy sets. The effective policy is fixed when the
+Run is first scheduled.
+
+The Keeper refuses with `InvalidArgument`: a matcher with both or neither of
+`tool` and `riskClass`, an unknown risk class, `serverTools` without `tool`,
+a model matcher without `provider`, a negative limit, and a timeout that is
+not positive or, for an approval, over 24 hours. Unknown fields are refused
+as for every kind, so a misspelt rule never silently allows something.
+
+`status`: `conditions`, `observedGeneration`.
+
+```yaml
+apiVersion: hived/v1alpha1
+kind: Policy
+metadata:
+  name: careful
+  colony: acme
+spec:
+  tools:
+    allow:
+      - riskClass: read
+      - tool: docs-search
+    deny:
+      - tool: shell
+  models:
+    allow:
+      - provider: ollama
+      - provider: openai
+        name: gpt-5-mini
+  approvals:
+    - riskClass: destructive
+      timeout: 3600s
+    - tool: payments
+      serverTools: [refund]
+  limits:
+    maxSteps: 50
+    maxTokens: 200000
+    timeout: 1800s
+    maxChildren: 4
+```
+
 ## Event
 
 Append-only and per Run. No `metadata`, no spec/status split, no update, no
@@ -484,8 +571,8 @@ versions and Runs.
 `docs/PROJECT.md` describes several more resources. None of them is
 implemented, and none has a proto message:
 
-`Session`, `Policy`, `ModelBinding`, `Executor`, `Credential`, `Approval`.
+`Session`, `ModelBinding`, `Executor`, `Credential`, `Approval`.
+(`Policy` exists on `main`; in v0.2.0 it does not.)
 
-`Run.spec.sessionRef` and the `policies` fields on Colony and AgentVersion
-reference kinds that have no resource behind them yet. They are stored as
-strings.
+`Run.spec.sessionRef` references a kind that has no resource behind it yet.
+It is stored as a string.

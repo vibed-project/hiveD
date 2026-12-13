@@ -87,6 +87,10 @@ message AgentVersionSpec {
   ModelSpec model = 4;
   repeated ToolRef tools = 5;
   MemorySpec memory = 6;
+  // Policies are names of Policy resources in the same Colony that govern
+  // Runs of this version, together with the Colony's (ADR-0009). Each must
+  // exist when the AgentVersion is applied. Stored; enforcement comes later
+  // in M2.
   repeated string policies = 7;
   RuntimeSpec runtime = 8;
   LimitsSpec limits = 9;
