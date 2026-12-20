@@ -13,6 +13,20 @@ Read the honest ending first: the Run you create at the end will sit in
 no Executor. To run Cells, add the overlay in `deploy/compose/cells.yaml`; see
 `deploy/compose/README.md`. See [Roadmap](./roadmap.md).
 
+:::tip See it work first
+The [stack demo](https://vibed.run/docs/getting-started/try-the-stack)
+has a chapter for hiveD. A Cell is killed and its Run resumes, a Policy denies one tool, and another
+waits for your approval. It also starts mindD, which keeps the checkpoints.
+
+```bash
+git clone https://github.com/vibed-project/vibeD.git
+vibeD/demo/demo.sh up hived
+vibeD/demo/demo.sh down    # removes it again
+```
+
+It needs Podman or Docker with Compose, curl and jq.
+:::
+
 ## Prerequisites
 
 - podman or docker, with compose support. The dev stack runs the Keeper and
