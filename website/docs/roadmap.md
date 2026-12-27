@@ -293,8 +293,8 @@ general lane: `executorHint: fast` fails the Run. vibeD ends a job after its
 resumes from its last checkpoint.
 
 **Runs of one Colony share memory with mindD v0.3.0.** Run-confined mindD
-tokens keep Runs out of each other's memory only with mindD v0.4.0 or later.
-`deploy/compose` still pins mindD v0.3.0.
+tokens keep Runs out of each other's memory only with mindD v0.4.0 or later,
+which `deploy/compose` pins.
 
 **Without mindD, a Run keeps no memory.** A Keeper with no `HIVED_MIND_*`
 setting runs Runs without a checkpoint or transcript, so a Cell that replaces

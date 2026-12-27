@@ -219,7 +219,7 @@ unless refreshed.
   confines each Run's token to its own keys
   (`run/<uid>/`) and its own transcript session (`run/<uid>`), so a Run
   cannot read or overwrite another Run's checkpoint or transcript. mindD
-  v0.3.0, which `deploy/compose` still pins, ignores the claim: there a Run's
+  v0.3.0 and older ignore the claim (`deploy/compose` pins v0.4.0): there a Run's
   token can read and write any key and any history in the Colony, and the
   prefix only organizes data. With such a mindD, put Runs that do not trust
   each other in different Colonies.

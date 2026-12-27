@@ -4,9 +4,8 @@ hiveD's vibeD Executor talks to vibeD through a client generated from a copy of
 vibeD's OpenAPI definition. hiveD does not import the vibeD module (ADR-0003,
 ADR-0004).
 
-- Source: https://github.com/vibed-project/vibeD, branch `main`
-  (commit `0ff00c6b3e6028287068ea0ff3daef48f3aacf2b`). No vibeD release has jobs yet: replace this with the
-  first release that does.
+- Source: https://github.com/vibed-project/vibeD, tag `v0.9.0`
+  (commit `5e42e65bfaa88754468975814fb0d2e3671d6ac6`), the first release with jobs.
 - License: Apache-2.0, see `LICENSE`
 - The whole `api/openapi.yaml`. The client is generated from its `jobs` and
   `ops` operations only (`internal/executor/vibed/vibedapi/oapi-codegen.yaml`).
@@ -17,4 +16,4 @@ checksum here, and run `make vibed-client`.
 
 ## Checksum (SHA-256)
 
-    a8beef0faf72243223ea76a9eb067cbdfe01831cdd14982cf5528af51d94db23  api/openapi.yaml
+    1bda05778adb9d1700d0ee6ef2bcee9849d417105ce8fdfef7bfb88cd87da9ab  api/openapi.yaml
