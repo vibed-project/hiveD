@@ -754,3 +754,62 @@ func TestAPendingCallIsAskedForAgainUntilAnswered(t *testing.T) {
 		}
 	}
 }
+
+// A Keeper without mindD sends no memory in the manifest. The Run still runs
+// to its end, and the Drone never asks for a memory client (#91).
+func TestARunWithoutMemoryFinishes(t *testing.T) {
+	r := newRig()
+	r.keeper.manifest.Memory = nil
+	called := false
+	out, err, died := r.run(t, 1, func(c *drone.Config) {
+		c.Memory = func(*v1alpha1.RunManifest) (drone.Memory, error) {
+			called = true
+			return nil, errors.New("memory: the endpoint must look like http://mind:7777")
+		}
+	})
+	if err != nil || died || out != drone.Finished {
+		t.Fatalf("outcome %v, err %v, died %v", out, err, died)
+	}
+	if called {
+		t.Fatal("the Drone built a memory client for a manifest without memory")
+	}
+	fin := r.keeper.finished()
+	if len(fin) != 1 || fin[0].Phase != v1alpha1.RunPhase_RUN_PHASE_SUCCEEDED ||
+		fin[0].Result.AsMap()["output"] != "All done." || fin[0].Step != 3 {
+		t.Fatalf("finish = %v", fin)
+	}
+}
+
+// A manifest with memory still goes through Config.Memory, and its error still
+// stops the Drone before any model call.
+func TestAMemoryErrorStillStopsTheDrone(t *testing.T) {
+	r := newRig()
+	out, err, died := r.run(t, 1, func(c *drone.Config) {
+		c.Memory = func(*v1alpha1.RunManifest) (drone.Memory, error) {
+			return nil, errors.New("memory: unreachable")
+		}
+	})
+	if err == nil || died || out == drone.Finished {
+		t.Fatalf("outcome %v, err %v, died %v, want an error", out, err, died)
+	}
+	r.model.mu.Lock()
+	calls := len(r.model.asked)
+	r.model.mu.Unlock()
+	if len(r.keeper.finished()) != 0 || calls != 0 {
+		t.Fatalf("finishes %v, model calls %d, want none", r.keeper.finished(), calls)
+	}
+}
+
+func TestNoMemoryKeepsNothing(t *testing.T) {
+	var m drone.NoMemory
+	ctx := context.Background()
+	if ref, err := m.Save(ctx, drone.Checkpoint{Messages: []drone.Message{{Role: "user"}}}); ref != "" || err != nil {
+		t.Fatalf("Save = %q, %v", ref, err)
+	}
+	if err := m.Append(ctx, drone.Event{DedupKey: "k"}); err != nil {
+		t.Fatal(err)
+	}
+	if cp, err := m.Load(ctx); cp != nil || err != nil {
+		t.Fatalf("Load = %v, %v, want nothing", cp, err)
+	}
+}

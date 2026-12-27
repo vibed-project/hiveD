@@ -415,7 +415,7 @@ func (p *schedulingPlan) droneService(s store.ResourceStore, logger *slog.Logger
 		h.WithModelGateway(p.cellURL + gateway.BasePath)
 	}
 	if p.memory == nil {
-		logger.Warn("no memory configured: Drones get no mindD access and cannot resume from a checkpoint")
+		logger.Warn("no memory configured: Runs keep no checkpoint or transcript, and a lost Cell starts its Run again from the beginning")
 		return h
 	}
 	return h.WithMemory(p.memory.issuer, p.memory.layout)

@@ -223,7 +223,9 @@ this no tool server is contacted.
 See [Tool Broker](./architecture.md#tool-broker).
 
 To give Runs memory, set the first three of these together (the first two
-with `vibed`). Without them Drones get no mindD access.
+with `vibed`). Without them Runs still run, but Drones get no mindD access:
+no checkpoint or transcript is kept, and a Cell that is lost starts its Run
+again from the beginning, so its tools may run a second time.
 
 | Variable | Default | Meaning |
 |---|---|---|

@@ -41,6 +41,21 @@ type Memory interface {
 	Append(ctx context.Context, e Event) error
 }
 
+// NoMemory is the memory of a Run whose manifest has none, because the Keeper
+// has no mindD configured. Nothing is kept: there is no checkpoint to load, a
+// save keeps nothing and the transcript is not logged. A Cell that is lost
+// starts its Run again from the beginning.
+type NoMemory struct{}
+
+// Load returns no checkpoint.
+func (NoMemory) Load(context.Context) (*Checkpoint, error) { return nil, nil }
+
+// Save keeps nothing and returns no reference.
+func (NoMemory) Save(context.Context, Checkpoint) (string, error) { return "", nil }
+
+// Append keeps nothing.
+func (NoMemory) Append(context.Context, Event) error { return nil }
+
 // MindMemory keeps a Run's memory in mindD (ADR-0004): the checkpoint under
 // one kv key, and the transcript as episodic events of the Run's session.
 type MindMemory struct {

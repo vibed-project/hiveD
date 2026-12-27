@@ -255,6 +255,10 @@ calls with no answer and repeats them with the same ids; the Broker answers a
 call it already ran from its record. A Cell that was replaced but is still
 running cannot overwrite the checkpoint, and stops.
 
+A Keeper without mindD sends a manifest with no memory. The Drone then keeps
+nothing: the Run runs to its end, but a replacement Cell starts it again from
+the beginning, asks the model afresh and may run its tools a second time.
+
 The Drone repeats a `wait_run` call while the child is not done, so the model
 does not spend steps on polling. It retries every Keeper call while the Keeper
 is away. On cancel, or when it finds it has been replaced, it exits without
