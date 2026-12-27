@@ -71,6 +71,81 @@ func TestPlanScheduling(t *testing.T) {
 	}
 }
 
+func TestPlanVibed(t *testing.T) {
+	dir := t.TempDir()
+	keyFile := filepath.Join(dir, "k")
+	mindKey := filepath.Join(dir, "mind")
+	for _, f := range []string{keyFile, mindKey} {
+		if err := identity.GenerateSigningKey().WriteFile(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tokenFile := filepath.Join(dir, "token")
+	if err := os.WriteFile(tokenFile, []byte("vibed-token\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	empty := filepath.Join(dir, "empty")
+	if err := os.WriteFile(empty, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	valid := config.Config{
+		HiveName: "h", SigningKeyFile: keyFile, Executor: "vibed",
+		VibedURL: "https://vibed.example", VibedTokenFile: tokenFile, VibedStopGrace: 30 * time.Second,
+		CellKeeperURL: "http://hived-keeper.hived:8080",
+		MindEndpoint:  "http://mind.hived.svc:7777", MindSigningKeyFile: mindKey,
+	}
+	change := func(f func(*config.Config)) config.Config {
+		c := valid
+		f(&c)
+		return c
+	}
+	for _, tc := range []struct {
+		name         string
+		cfg          config.Config
+		wantErr      string
+		wantServices []string
+	}{
+		{name: "valid", cfg: valid, wantServices: []string{"hived/hived-keeper:8080", "hived/mind:7777"}},
+		{name: "without memory", cfg: change(func(c *config.Config) { c.MindEndpoint, c.MindSigningKeyFile = "", "" }),
+			wantServices: []string{"hived/hived-keeper:8080"}},
+		{name: "no URL", cfg: change(func(c *config.Config) { c.VibedURL = "" }), wantErr: "HIVED_VIBED_URL"},
+		{name: "no token file", cfg: change(func(c *config.Config) { c.VibedTokenFile = "" }), wantErr: "HIVED_VIBED_TOKEN_FILE"},
+		{name: "missing token file", cfg: change(func(c *config.Config) { c.VibedTokenFile = tokenFile + ".none" }), wantErr: "HIVED_VIBED_TOKEN_FILE"},
+		{name: "empty token file", cfg: change(func(c *config.Config) { c.VibedTokenFile = empty }), wantErr: "empty"},
+		{name: "keeper not a service", cfg: change(func(c *config.Config) { c.CellKeeperURL = "http://keeper:8080" }), wantErr: "HIVED_CELL_KEEPER_URL"},
+		{name: "mind not a service", cfg: change(func(c *config.Config) { c.MindEndpoint = "http://mind:7777" }), wantErr: "HIVED_MIND_ENDPOINT"},
+		{name: "mind container", cfg: change(func(c *config.Config) { c.MindContainer = "mind-1" }), wantErr: "local-docker"},
+		{name: "mind without key", cfg: change(func(c *config.Config) { c.MindSigningKeyFile = "" }), wantErr: "needs both"},
+		{name: "keeper container", cfg: change(func(c *config.Config) { c.KeeperContainer = "k" }), wantErr: "local-docker"},
+		{name: "host access", cfg: change(func(c *config.Config) { c.EngineAllowHostAccess = true }), wantErr: "local-docker"},
+		{name: "same host", cfg: change(func(c *config.Config) { c.MindEndpoint = "http://hived-keeper.hived:7777" }), wantErr: "different host names"},
+		{name: "vibed settings with local-docker", cfg: change(func(c *config.Config) {
+			c.Executor, c.KeeperContainer, c.MindContainer = "local-docker", "k", "m"
+		}), wantErr: "HIVED_VIBED_"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			plan, err := planScheduling(tc.cfg)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("err = %v, want %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			v := plan.vibed
+			if plan.executor != "vibed" || v.URL != "https://vibed.example" || v.Token != "vibed-token" || v.HiveName != "h" ||
+				v.StopGrace != 30*time.Second || !slices.Equal(v.Services, tc.wantServices) || len(plan.engine.Peers) != 0 {
+				t.Fatalf("plan = %+v", plan)
+			}
+			if (plan.memory != nil) != (tc.cfg.MindEndpoint != "") {
+				t.Fatalf("memory = %v", plan.memory)
+			}
+		})
+	}
+}
+
 func TestPlanMemory(t *testing.T) {
 	dir := t.TempDir()
 	write := func(name string) (string, identity.PublicKey) {

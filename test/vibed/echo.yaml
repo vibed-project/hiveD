@@ -1,0 +1,28 @@
+# A Service test Cells are allowed to reach, standing in for the Keeper.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hived-it
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: echo
+  namespace: hived-it
+  labels: { app: echo }
+spec:
+  containers:
+    - name: echo
+      image: localhost/hived-vibed-test:dev
+      imagePullPolicy: Never
+      command: ["sh", "-c", "mkdir -p /tmp/www && echo ok > /tmp/www/index.html && exec httpd -f -p 8080 -h /tmp/www"]
+      ports: [{ containerPort: 8080 }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo
+  namespace: hived-it
+spec:
+  selector: { app: echo }
+  ports: [{ port: 8080, targetPort: 8080 }]

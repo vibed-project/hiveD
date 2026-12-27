@@ -1,0 +1,31 @@
+# vibeD for hiveD's vibeD Executor test (scripts/vibed-cluster.sh), layered
+# on vibeD's own values-kind.yaml: jobs with an egress allowlist, an API key,
+# and none of the app machinery the test does not use.
+auth:
+  enabled: true
+  mode: apikey
+  existingSecret: vibed-hived-it
+jobs:
+  enabled: true
+  allowedImages: ["localhost/"]
+  requireDigest: false
+  allowedServices: ["hived-it/echo:8080"]
+  maxActivePerOwner: 50
+networkPolicy:
+  enabled: true
+egressControl:
+  enabled: true
+  proxy:
+    image: { repository: localhost/vibed-egress-proxy, tag: dev }
+  authz:
+    image: { repository: localhost/vibed-egress-authz, tag: dev }
+router:
+  enabled: false
+caddy:
+  enabled: false
+warmPools:
+  static: { enabled: false }
+  node-24: { enabled: false }
+  python-313: { enabled: false }
+  go-123: { enabled: false }
+  base-al2023: { enabled: false }

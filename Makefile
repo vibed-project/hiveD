@@ -72,9 +72,14 @@ test-mind:
 
 # The M1 acceptance test against a real stack, which the script starts and
 # removes (Docker only). See scripts/acceptance.sh.
-.PHONY: test-acceptance
+.PHONY: test-acceptance test-vibed
 test-acceptance:
 	HIVED_CONTAINER_ENGINE=docker ./scripts/acceptance.sh
+
+# The vibeD Executor against a real vibeD on Kind. VIBED_SRC names a vibeD
+# checkout (default ../vibeD).
+test-vibed:
+	./scripts/vibed-cluster.sh
 
 .PHONY: lint boundary
 lint: boundary
@@ -93,6 +98,17 @@ proto-lint:
 
 proto-check: proto
 	git diff --exit-code gen/
+
+# The vibeD client, generated from the vendored OpenAPI definition. Keep the
+# version in sync with go.mod's github.com/oapi-codegen/runtime.
+OAPI_CODEGEN := github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
+
+.PHONY: vibed-client vibed-client-check
+vibed-client:
+	$(GO) run $(OAPI_CODEGEN) -config internal/executor/vibed/vibedapi/oapi-codegen.yaml third_party/vibed/api/openapi.yaml
+
+vibed-client-check: vibed-client
+	git diff --exit-code internal/executor/vibed/vibedapi/
 
 .PHONY: tidy
 tidy:

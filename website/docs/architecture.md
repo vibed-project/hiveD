@@ -20,9 +20,10 @@ import Architecture from './img/architecture.svg';
 An operator drives the Keeper with the `hived` CLI and an operator token:
 `apply` and `run` write resources through the API server, and `watch`,
 `events` and `logs --follow` stream back. When a Run is created and an
-[executor is configured](./quickstart.md#running-cells), the Scheduler asks the Executor for a Cell. Today that is `local-docker`, a
-container on Docker or Podman; a vibeD Executor is designed in ADR-0003 and
-not built, because it needs features vibeD does not have yet, which is why
+[executor is configured](./quickstart.md#running-cells), the Scheduler asks the Executor for a Cell. In a release that is
+`local-docker`, a container on Docker or Podman. On `main` it can also be
+`vibed`, which runs the Cell as a vibeD job, in a Kata microVM where vibeD has
+one; it needs a vibeD release with jobs, which is not out yet, which is why
 that edge is dashed. The Executor puts a short-lived
 bootstrap token into the Cell. The Drone trades it at `DroneService` for the
 Run's manifest, its run token and a scoped mindD token, then runs the agent
@@ -392,10 +393,12 @@ system in three directories.
   variables the Drone bootstraps from, success reported by the Drone and not
   by the exit code, logs kept until the Cell is destroyed, and
   deny-by-default egress enforced by the Executor and never by the Drone. It
-  also lists what hiveD needs from vibeD before a vibeD Executor can be
-  built, such as a run-to-completion workload that reports its exit, deploys
-  from an image, and takes secrets by reference. vibeD v0.7.0 has none of
-  these yet.
+  also lists what hiveD needs from vibeD (V1 to V12), such as a
+  run-to-completion workload that reports its exit, deploys from an image,
+  and takes secrets by reference. vibeD's jobs, on its `main` after v0.8.0,
+  have all of them, and hiveD's vibeD Executor (on `main`) uses them: one job
+  per attempt, the bootstrap token as a job secret, and egress only to the
+  Keeper's and mindD's Services.
 - **mindD** holds durable memory: `kv` for working state and checkpoints,
   `episodic` for the transcript and tool-call log, `semantic` for retrieval,
   `artifact` for large outputs, `lease` for coordination between sibling Runs.
@@ -440,7 +443,7 @@ internal/store/        Postgres resource store: apply/get/list/watch, migrations
 internal/api/          Keeper API handlers (connect-go), one file per kind
 internal/identity/     PASETO issuance and verification
 internal/scheduler/    drives Runs: Cells, attempts, cancel, timeouts
-internal/executor/     Executor interface, contract tests, fake and local-docker
+internal/executor/     Executor interface, contract tests, fake, local-docker and vibed
 internal/runs/         Run status reads and version-conditional writes
 internal/events/       the Events the Keeper appends
 internal/gateway/      Model Gateway: request checks, budget, providers

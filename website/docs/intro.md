@@ -73,7 +73,7 @@ What works:
   colony-scoped requests must name a colony, writes check that the Colony and
   any referenced Agent or Run exist, and names must be DNS-1123 subdomains.
 - With an [executor configured](./quickstart.md#running-cells), a Scheduler
-  that creates Cells with `local-docker` and tracks their Runs, mindD tokens
+  that creates Cells with `local-docker` (or, on `main`, as vibeD jobs) and tracks their Runs, mindD tokens
   for them, the Model Gateway and the Tool Broker.
 - The Drone, `hived-drone`, which runs the agent loop inside a Cell and
   resumes a Run from its last checkpoint in a new Cell. With the compose
@@ -96,8 +96,9 @@ What does not work yet:
 - Policies say nothing about egress, memory, a call's arguments or cost, and
   any operator of a Colony may decide its Approvals. In v0.3.x Policies were
   stored but not enforced.
-- Cells run only with `local-docker`. The vibeD Executor is M2 and needs a
-  feature vibeD does not have yet.
+- In a release, Cells run only with `local-docker`. The vibeD Executor is on
+  `main`, not in a release, and needs a vibeD release with jobs, which is not
+  out yet.
 - v0.1.0 had no authentication and `List` returned every Colony's resources
   when no colony was given. Do not expose a v0.1.0 Keeper to untrusted
   callers.

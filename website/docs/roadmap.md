@@ -144,7 +144,7 @@ its last checkpoint in a new Cell. Met: the acceptance test
 M2 has two parts. The first, the Policy engine and approval gates, is done
 and shipped in v0.4.0; see the `[0.4.0]` section of `CHANGELOG.md`, including
 what to change when upgrading from v0.3.x. The second, the vibeD Executor, is
-planned.
+on `main` and not in a release yet.
 
 Shipped in v0.3.0: the `Policy` resource
 ([ADR-0009](https://github.com/vibed-project/hiveD/blob/main/docs/adr/ADR-0009-policy-language.md)).
@@ -171,9 +171,17 @@ sends it once, or `--deny` sends nothing and tells the model why; killing the
 Cell or restarting the Keeper while a call waits loses nothing and sends it at
 most once; and every refusal and decision is an Event.
 
-| Planned | What it will do |
-|---|---|
-| The vibeD Executor and lane hints | Run Cells in vibeD, under the contract of ADR-0003. ADR-0003 lists what it needs from vibeD (V1 to V12): among them a run-to-completion workload that reports its exit, deploying from an image, client labels, and secrets by reference. vibeD v0.7.0 has none of these, so it waits on vibeD. |
+On `main`, not yet released: **the vibeD Executor and lane hints.**
+`HIVED_EXECUTOR=vibed` runs each Cell as a vibeD job, under the contract of
+ADR-0003: one job per attempt, the bootstrap token as a job secret, egress
+only to the Keeper's and mindD's Services, and a Keeper that refuses to start
+against a vibeD without these. `Run.spec.executorHint` and
+`AgentVersion.spec.runtime.executor` choose the lane; vibeD's fast lane
+cannot run a Drone, so `fast` fails the Run. It needs vibeD's jobs, which are
+on vibeD's `main` after v0.8.0 and not in a vibeD release yet. The Executor
+contract runs against a real vibeD on Kind with `make test-vibed`, which is
+not a CI job yet. See
+[Running Cells in vibeD](./quickstart.md#running-cells-in-vibed).
 
 ## Explicitly out of scope until a later milestone
 

@@ -30,7 +30,7 @@ type Config struct {
 	InsecureDevAuth bool
 
 	// Executor names the backend that runs Cells. Empty, the default, means
-	// the Keeper schedules nothing; "local-docker" is the only other value.
+	// the Keeper schedules nothing. The others are "local-docker" and "vibed".
 	Executor string
 	// EngineSocket is the Docker or Podman socket local-docker uses. Access to
 	// it is equivalent to root on the engine host.
@@ -46,6 +46,16 @@ type Config struct {
 	CellKeeperURL string
 	// DroneImage runs Agents whose AgentVersion names no image.
 	DroneImage string
+
+	// VibedURL is the vibeD API the vibed Executor uses, such as
+	// https://vibed.example.com.
+	VibedURL string
+	// VibedTokenFile holds the bearer token the Keeper uses with vibeD. It is
+	// read from a file so that it does not show up in the environment.
+	VibedTokenFile string
+	// VibedStopGrace is how long a Cell has between SIGTERM and SIGKILL. Zero,
+	// when it is not set, takes the vibed Executor's default of 10s.
+	VibedStopGrace time.Duration
 
 	// MindEndpoint is how a Cell reaches mindD, such as http://mind:7777.
 	// Empty means Runs get no memory.
@@ -118,6 +128,9 @@ func FromEnv() (Config, error) {
 		CellKeeperURL:   os.Getenv("HIVED_CELL_KEEPER_URL"),
 		DroneImage:      os.Getenv("HIVED_DRONE_IMAGE"),
 
+		VibedURL:       os.Getenv("HIVED_VIBED_URL"),
+		VibedTokenFile: os.Getenv("HIVED_VIBED_TOKEN_FILE"),
+
 		MindEndpoint:          os.Getenv("HIVED_MIND_ENDPOINT"),
 		MindSigningKeyFile:    os.Getenv("HIVED_MIND_SIGNING_KEY_FILE"),
 		MindContainer:         os.Getenv("HIVED_MIND_CONTAINER"),
@@ -146,6 +159,13 @@ func FromEnv() (Config, error) {
 			}
 			*dst = d
 		}
+	}
+	if v := os.Getenv("HIVED_VIBED_STOP_GRACE"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 || d > 5*time.Minute {
+			return Config{}, errors.New("config: HIVED_VIBED_STOP_GRACE must be a positive duration of at most 5m, such as 10s")
+		}
+		c.VibedStopGrace = d
 	}
 	if v := os.Getenv("HIVED_CELL_RETENTION"); v != "" {
 		d, err := time.ParseDuration(v)

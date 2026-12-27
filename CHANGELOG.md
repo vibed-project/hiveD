@@ -9,6 +9,24 @@ between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- The vibeD Executor (M2): `HIVED_EXECUTOR=vibed`, with `HIVED_VIBED_URL`,
+  `HIVED_VIBED_TOKEN_FILE` and `HIVED_VIBED_STOP_GRACE`, runs each Cell as a
+  vibeD job (ADR-0003). The bootstrap token goes to vibeD as a job secret,
+  and a Cell reaches only the Keeper's and mindD's Services, which
+  `HIVED_CELL_KEEPER_URL` and `HIVED_MIND_ENDPOINT` must name. The Keeper
+  refuses to start against a vibeD that lacks the job features it uses or an
+  egress allowlist. It needs vibeD's jobs, which are on vibeD's `main` after
+  v0.8.0 and not in a vibeD release yet; `third_party/vibed/` pins the
+  commit its client is generated from (`make vibed-client`).
+- Lane hints: `Run.spec.executorHint`, else
+  `AgentVersion.spec.runtime.executor`, is passed to the Executor as the
+  Cell's lane. The vibeD Executor fails a Run that asks for `fast` or an
+  unknown lane; `local-docker` ignores it.
+- `make test-vibed` runs the Executor contract against a real vibeD on Kind,
+  and checks a Cell's token and network.
+
 ### Changed
 
 - ADR-0003 (the vibeD executor contract) restates the Cell contract as M1

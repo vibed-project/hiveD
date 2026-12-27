@@ -103,7 +103,7 @@ type Executor interface {
 ```
 Implementations, in order:
 1. `local-docker`: for development and CI. Runs the Drone in a container on the developer machine.
-2. `vibed`: calls vibeD's REST API to run a Cell as a run-to-completion workload in its general lane (Kata + Firecracker), using vibeD's warm pools for start latency. Contract details, and the vibeD features it needs that vibeD does not have yet, are in ADR-0003.
+2. `vibed`: calls vibeD's REST API to run a Cell as a run-to-completion vibeD job (VibedJob) in its general lane, in a Kata microVM where vibeD has a RuntimeClass for it. Jobs are not pooled. Contract details, and the vibeD features it needs, are in ADR-0003.
 3. `process`: bare subprocess, for `hived dev` without Docker.
 4. Later: `kubernetes-job`, remote sandbox providers.
 The Drone binary and its IPC contract are the only things every Executor must be able to run.

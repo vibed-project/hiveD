@@ -166,7 +166,7 @@ hived --colony demo logs hello-1
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `HIVED_EXECUTOR` | none | `local-docker` turns the Scheduler on. Needs `HIVED_SIGNING_KEY_FILE` and cannot be combined with insecure dev auth. |
+| `HIVED_EXECUTOR` | none | `local-docker` or `vibed` turns the Scheduler on. Needs `HIVED_SIGNING_KEY_FILE` and cannot be combined with insecure dev auth. `vibed` is on `main`, not yet in a release; see [Running Cells in vibeD](#running-cells-in-vibed). |
 | `HIVED_ENGINE_SOCKET` | `/var/run/docker.sock` | Docker or Podman socket. **Access to it is equivalent to root on the engine host.** |
 | `HIVED_KEEPER_CONTAINER` | none | Name of the Keeper's own container. The Keeper must run as a container on that engine. |
 | `HIVED_CELL_KEEPER_URL` | none | How a Cell reaches the Keeper, such as `http://keeper:8080`. The host name becomes the Keeper's name on Cell networks. |
@@ -206,20 +206,62 @@ this no tool server is contacted.
 
 See [Tool Broker](./architecture.md#tool-broker).
 
-To give Runs memory, set the first three of these together. Without them
-Drones get no mindD access.
+To give Runs memory, set the first three of these together (the first two
+with `vibed`). Without them Drones get no mindD access.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `HIVED_MIND_ENDPOINT` | none | How a Cell reaches mindD, such as `http://mind:7777`. The host name becomes mindD's name on Cell networks and must differ from the Keeper's. |
+| `HIVED_MIND_ENDPOINT` | none | How a Cell reaches mindD, such as `http://mind:7777`. With `local-docker` the host name becomes mindD's name on Cell networks; with `vibed` it names mindD's Service. It must differ from the Keeper's. |
 | `HIVED_MIND_SIGNING_KEY_FILE` | none | Key that signs mindD tokens. mindD is configured with its public half. It must not be a key the Keeper trusts. |
-| `HIVED_MIND_CONTAINER` | none | Name of the mindD container on the same engine. **Cells can reach every port it listens on.** |
+| `HIVED_MIND_CONTAINER` | none | `local-docker` only: name of the mindD container on the same engine. **Cells can reach every port it listens on.** |
 | `HIVED_MIND_KV_NAMESPACE` | `hived-state` | `kv` namespace declared in mindD's configuration. |
 | `HIVED_MIND_EPISODIC_NAMESPACE` | `hived-transcripts` | `episodic` namespace declared there. |
 
 mindD must run with `tenant_isolation: true`, or Colonies can read each
 other's memory. Even then, **Runs of one Colony can read and write each
 other's memory.** `deploy/compose/mind.yaml` is a working configuration.
+
+### Running Cells in vibeD
+
+On `main`, not yet in a release. `HIVED_EXECUTOR=vibed` runs each Cell as a
+[vibeD](https://vibed.run) job: one Pod that runs once, in a Kata microVM when
+the vibeD operator configures a RuntimeClass, with no inbound route. It needs
+a vibeD with jobs, which is on vibeD's `main` after v0.8.0 and not in a vibeD
+release yet. The Keeper, mindD and the Cells all run in the same Kubernetes
+cluster.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HIVED_VIBED_URL` | none | vibeD's API, such as `https://vibed.example.com`. |
+| `HIVED_VIBED_TOKEN_FILE` | none | File holding the token the Keeper uses with vibeD. Every Cell's job belongs to that identity. |
+| `HIVED_VIBED_STOP_GRACE` | `10s` | Time between SIGTERM and SIGKILL when a Cell is stopped, at most `5m`. vibeD has no separate kill, so a kill takes this long too. |
+| `HIVED_CELL_KEEPER_URL` | none | Must name the Keeper's Service, such as `http://hived-keeper.hived:8080` (`service.namespace`, optionally with `.svc` or `.svc.cluster.local`). |
+
+`HIVED_MIND_ENDPOINT` must name mindD's Service the same way. The
+`local-docker` settings `HIVED_KEEPER_CONTAINER`, `HIVED_MIND_CONTAINER` and
+`HIVED_ENGINE_ALLOW_HOST_ACCESS` are refused with `vibed`, and
+`HIVED_ENGINE_SOCKET` is ignored.
+
+The Keeper refuses to start unless vibeD reports jobs with their egress,
+exit code, labels, logs after exit, secret environment and stop features, and
+an egress allowlist (vibeD's chart with `networkPolicy.enabled` and
+`egressControl.enabled`). A Cell reaches the Keeper's and mindD's Services and
+nothing else, so vibeD's `jobs.allowedServices` must list both, such as
+`hived/hived-keeper:8080` and `hived/mind:7777`, and `jobs.allowedImages`
+must allow the Drone image. The bootstrap token goes to vibeD as a secret,
+which vibeD keeps in a Kubernetes Secret owned by the job, never in its spec.
+
+Limits:
+
+- vibeD ends a job after its `jobs.maxActiveDeadline` (24h by default). A Run
+  that runs longer loses its Cell and retries from its last checkpoint, so
+  raise that limit for longer Runs.
+- A Run or Colony name longer than 63 characters cannot be a Kubernetes label
+  value, so such a Run fails with the reason.
+- `executorHint: fast` (vibeD's fast lane, which runs JavaScript and
+  WebAssembly, not a Drone image) fails the Run. `general`, or no hint, runs it.
+- There is no per-Cell process limit; the cluster's kubelet `podPidsLimit`
+  applies.
 
 `hived-keeper` has five subcommands: `serve`, `migrate <up|down|status>`,
 `key`, `token` (see [Authentication](#authentication)) and `version`. `key`

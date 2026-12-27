@@ -730,6 +730,7 @@ func (s *Scheduler) provision(ctx context.Context, r *runs.Run) error {
 		},
 		Image: s.image(av),
 		Env:   env,
+		Lane:  lane(r.Spec.GetExecutorHint(), av.GetRuntime().GetExecutor()),
 	})
 	switch {
 	case err == nil || errors.Is(err, executor.ErrAlreadyExists):
@@ -749,6 +750,16 @@ func (s *Scheduler) provision(ctx context.Context, r *runs.Run) error {
 	}
 	r.Status.Message = message
 	return runs.Save(ctx, s.resources, r)
+}
+
+// lane picks the Executor lane a Cell asks for: the Run's hint, else its
+// AgentVersion's. Both are hints (ADR-0003): an Executor may ignore a lane
+// it has no use for, and refuses one it cannot honour.
+func lane(runHint, agentHint string) string {
+	if runHint != "" {
+		return runHint
+	}
+	return agentHint
 }
 
 var errSuperseded = errors.New("scheduler: the attempt moved on")

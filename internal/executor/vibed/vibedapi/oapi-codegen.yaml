@@ -1,0 +1,8 @@
+# Generates the vibeD client from the vendored definition. Run `make vibed-client`.
+package: vibedapi
+output: internal/executor/vibed/vibedapi/vibedapi.gen.go
+generate:
+  models: true
+  client: true
+output-options:
+  include-tags: [jobs, ops]

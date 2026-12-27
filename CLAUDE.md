@@ -30,8 +30,10 @@ use these words exactly, in code, docs, and UI, not synonyms:
 M0 (foundations) shipped in v0.1.0. M1 (first colony) shipped in v0.3.0: a
 Run executes end to end in a Cell and survives losing it, proven by
 `make test-acceptance` in CI. M2's first part, the Policy engine and approval
-gates, shipped in v0.4.0 and is checked by the same acceptance test; the vibeD
-Executor is what remains. M2 is planned one work package at a time; each
+gates, shipped in v0.4.0 and is checked by the same acceptance test. The vibeD
+Executor (`internal/executor/vibed`) is on `main`, checked against a real
+vibeD on Kind by `make test-vibed`; it waits on a vibeD release with jobs
+before M2 can ship. M2 is planned one work package at a time; each
 lands as its own PR and leaves `main` green and demoable.
 
 **In scope:** the vibeD Executor and lane hints (ADR-0003); the Policy engine
@@ -85,7 +87,7 @@ internal/identity/ PASETO issuance and verification (ADR-0002)
 internal/broker/   Tool Broker: allowlist, call records, MCP client (ADR-0007)
 internal/drone/    the Drone: agent loop, checkpoint and resume (ADR-0008)
 internal/config/   env-driven Keeper config
-internal/executor/ Executor interface, contract tests, fake and local-docker
+internal/executor/ Executor interface, contract tests, fake, local-docker, vibed
 internal/runs/     Run status reads and version-conditional writes
 internal/events/   constructors for the Keeper-emitted Events (ADR-0005)
 internal/scheduler/ drives Runs: Cells, attempts, cancel, timeouts
@@ -98,6 +100,7 @@ internal/version/  ldflags-injected version info
 proto/hived/v1alpha1/  resource + service definitions — source of truth
 gen/               generated Go code from proto/ — never hand-edit
 third_party/mindd/ mindD's kv and episodic protos, vendored unmodified
+third_party/vibed/ vibeD's OpenAPI definition, vendored unmodified
 scripts/           check-import-boundary.sh, go-in-podman.sh,
                    buf-in-podman.sh, goreleaser-in-podman.sh
 deploy/compose/    local dev docker-compose stack

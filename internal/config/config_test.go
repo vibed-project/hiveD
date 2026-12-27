@@ -69,3 +69,30 @@ func TestCellRetention(t *testing.T) {
 		})
 	}
 }
+
+func TestVibed(t *testing.T) {
+	t.Setenv("HIVED_VIBED_URL", "https://vibed.example")
+	t.Setenv("HIVED_VIBED_TOKEN_FILE", "/run/secrets/vibed")
+	for _, tc := range []struct {
+		value string
+		want  time.Duration
+		ok    bool
+	}{
+		{"", 0, true},
+		{"30s", 30 * time.Second, true},
+		{"0s", 0, false},
+		{"6m", 0, false},
+		{"soon", 0, false},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			t.Setenv("HIVED_VIBED_STOP_GRACE", tc.value)
+			c, err := FromEnv()
+			if (err == nil) != tc.ok {
+				t.Fatalf("err = %v, want ok %v", err, tc.ok)
+			}
+			if err == nil && (c.VibedStopGrace != tc.want || c.VibedURL != "https://vibed.example" || c.VibedTokenFile != "/run/secrets/vibed") {
+				t.Fatalf("config = %+v", c)
+			}
+		})
+	}
+}
