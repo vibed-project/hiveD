@@ -297,6 +297,7 @@ stored and not served.
 | `builtin` | string | Names the broker-internal implementation, for `TOOL_TYPE_BUILTIN`. |
 | `agentRef` | string | Agent to spawn, for `TOOL_TYPE_AGENT`. For that type it must name an existing Agent in the same Colony (since v0.2.0). |
 | `riskClass` | string | `read`, `write`, `destructive` or `external-money`, matched by [Policy](#policy) rules. Since v0.4.0, any other value is refused with `InvalidArgument`, and a Tool without one counts as `destructive`. |
+| `credential` | ToolCredential | On `main`, not yet released. What the Tool Broker attaches to every request to the server, for `TOOL_TYPE_MCP` only: `runToken` or `secret`. See [Tool credentials](#tool-credentials). Unset, the Broker sends none, as before. |
 
 `ToolType`:
 
@@ -308,6 +309,57 @@ stored and not served.
 | `TOOL_TYPE_AGENT` | Calling the tool spawns a child Run of `spec.agentRef`. |
 
 `status`: `conditions`, `observedGeneration`.
+
+### Tool credentials
+
+On `main`, not yet released. A Tool's server can know which Run is calling,
+and for whom, without trusting its network. The Broker attaches the
+credential to every request of a listing or a call, and the Cell never sees
+it: not in its environment, its manifest, the tool list, the Run's Events,
+the call records or the Keeper's log.
+
+| `credential` | Sends |
+|---|---|
+| `runToken: {}` | `Authorization: Bearer <Run token>`, minted for each request for the Tool's own audience, `tool:<colony>/<tool>`, and valid for 5 minutes. It names the Run, its attempt, its Agent and version, and [on whose behalf](./authentication.md#on-whose-behalf) it runs. Any server that verifies Keeper tokens can check it with the Keeper's [key set](./authentication.md#keys); it is useless at every other service. |
+| `runToken: {audience: steward}` | The same, for one of the services of the token contract: `routed`, `vibed`, `steward` or `mindd`. The Keeper's tool credentials file must allow that audience for the Tool's endpoint, so that a Colony's operators cannot have a token for mindD or StewarD sent to a server of their choosing. |
+| `secret: <name>` | A secret from the Keeper's tool credentials file, for servers that do not verify Keeper tokens. The Tool only names it; the value, the header it goes in and the servers and Colonies that may get it are the Keeper's configuration. |
+
+A credential the Keeper's configuration does not allow for the Tool's
+endpoint fails the listing or the call with `FailedPrecondition`, before
+anything is sent or recorded, and the Keeper's log says why.
+
+The tool credentials file, named by `HIVED_TOOL_CREDENTIALS_FILE`, is YAML
+or JSON and holds no secret values itself:
+
+```yaml
+audiences:
+  - audience: steward                 # routed, vibed, steward or mindd
+    endpoints: ["http://steward:7474/mcp"]
+secrets:
+  - name: search-key                  # what a Tool's credential.secret names
+    file: /run/secrets/search.key     # one line: the value
+    endpoints: ["https://search.example.com/mcp"]
+    colonies: [acme]                  # optional; every Colony when absent
+    header: X-Api-Key                 # optional; Authorization by default
+    scheme: ""                        # optional; Bearer for Authorization, none otherwise
+```
+
+Endpoints match as in `HIVED_TOOL_ENDPOINTS`. The Keeper reads the file and
+every secret at startup and refuses to start if one is invalid, so a change
+needs a restart. Credentials travel over the URL the Tool names: use `https`
+for any server beyond one host.
+
+```yaml
+apiVersion: hived/v1alpha1
+kind: Tool
+metadata: { name: profile, colony: acme }
+spec:
+  type: TOOL_TYPE_MCP
+  endpoint: http://steward:7474/mcp
+  riskClass: read
+  credential:
+    runToken: { audience: steward }
+```
 
 ### Child Runs
 

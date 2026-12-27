@@ -40,6 +40,33 @@ message ToolSpec {
   // rules match on it (ADR-0009). Any other value is refused. A Tool without
   // one counts as destructive.
   string risk_class = 6;
+  // Credential is what the Tool Broker attaches to every request it sends to
+  // this Tool's server, for TOOL_TYPE_MCP only. The Cell never sees it, and
+  // it never holds a secret: a secret is named here and its value is in the
+  // Keeper's configuration, which also says which servers may get which
+  // credential. Unset, the Broker sends none.
+  ToolCredential credential = 7;
+}
+
+// ToolCredential says which credential a Tool's server gets. Exactly one kind
+// is set.
+message ToolCredential {
+  oneof kind {
+    // RunToken sends a Run token of the calling Run, minted for one audience.
+    RunTokenCredential run_token = 1;
+    // Secret names a secret in the Keeper's tool credentials file.
+    string secret = 2;
+  }
+}
+
+// RunTokenCredential sends a Run token as "Authorization: Bearer", for tool
+// servers that verify the Keeper's tokens.
+message RunTokenCredential {
+  // Audience is the token's aud: routed, vibed, steward or mindd, which the
+  // Keeper's tool credentials file must allow for the Tool's endpoint. Empty
+  // is the Tool's own audience, tool:<colony>/<tool>, which needs no
+  // configuration.
+  string audience = 1;
 }
 
 message ToolStatus {

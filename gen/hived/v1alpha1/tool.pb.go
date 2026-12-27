@@ -154,7 +154,13 @@ type ToolSpec struct {
 	// RiskClass is read, write, destructive or external-money, and Policy
 	// rules match on it (ADR-0009). Any other value is refused. A Tool without
 	// one counts as destructive.
-	RiskClass     string `protobuf:"bytes,6,opt,name=risk_class,json=riskClass,proto3" json:"risk_class,omitempty"`
+	RiskClass string `protobuf:"bytes,6,opt,name=risk_class,json=riskClass,proto3" json:"risk_class,omitempty"`
+	// Credential is what the Tool Broker attaches to every request it sends to
+	// this Tool's server, for TOOL_TYPE_MCP only. The Cell never sees it, and
+	// it never holds a secret: a secret is named here and its value is in the
+	// Keeper's configuration, which also says which servers may get which
+	// credential. Unset, the Broker sends none.
+	Credential    *ToolCredential `protobuf:"bytes,7,opt,name=credential,proto3" json:"credential,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -231,6 +237,149 @@ func (x *ToolSpec) GetRiskClass() string {
 	return ""
 }
 
+func (x *ToolSpec) GetCredential() *ToolCredential {
+	if x != nil {
+		return x.Credential
+	}
+	return nil
+}
+
+// ToolCredential says which credential a Tool's server gets. Exactly one kind
+// is set.
+type ToolCredential struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Kind:
+	//
+	//	*ToolCredential_RunToken
+	//	*ToolCredential_Secret
+	Kind          isToolCredential_Kind `protobuf_oneof:"kind"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ToolCredential) Reset() {
+	*x = ToolCredential{}
+	mi := &file_hived_v1alpha1_tool_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolCredential) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolCredential) ProtoMessage() {}
+
+func (x *ToolCredential) ProtoReflect() protoreflect.Message {
+	mi := &file_hived_v1alpha1_tool_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToolCredential.ProtoReflect.Descriptor instead.
+func (*ToolCredential) Descriptor() ([]byte, []int) {
+	return file_hived_v1alpha1_tool_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ToolCredential) GetKind() isToolCredential_Kind {
+	if x != nil {
+		return x.Kind
+	}
+	return nil
+}
+
+func (x *ToolCredential) GetRunToken() *RunTokenCredential {
+	if x != nil {
+		if x, ok := x.Kind.(*ToolCredential_RunToken); ok {
+			return x.RunToken
+		}
+	}
+	return nil
+}
+
+func (x *ToolCredential) GetSecret() string {
+	if x != nil {
+		if x, ok := x.Kind.(*ToolCredential_Secret); ok {
+			return x.Secret
+		}
+	}
+	return ""
+}
+
+type isToolCredential_Kind interface {
+	isToolCredential_Kind()
+}
+
+type ToolCredential_RunToken struct {
+	// RunToken sends a Run token of the calling Run, minted for one audience.
+	RunToken *RunTokenCredential `protobuf:"bytes,1,opt,name=run_token,json=runToken,proto3,oneof"`
+}
+
+type ToolCredential_Secret struct {
+	// Secret names a secret in the Keeper's tool credentials file.
+	Secret string `protobuf:"bytes,2,opt,name=secret,proto3,oneof"`
+}
+
+func (*ToolCredential_RunToken) isToolCredential_Kind() {}
+
+func (*ToolCredential_Secret) isToolCredential_Kind() {}
+
+// RunTokenCredential sends a Run token as "Authorization: Bearer", for tool
+// servers that verify the Keeper's tokens.
+type RunTokenCredential struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Audience is the token's aud: routed, vibed, steward or mindd, which the
+	// Keeper's tool credentials file must allow for the Tool's endpoint. Empty
+	// is the Tool's own audience, tool:<colony>/<tool>, which needs no
+	// configuration.
+	Audience      string `protobuf:"bytes,1,opt,name=audience,proto3" json:"audience,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunTokenCredential) Reset() {
+	*x = RunTokenCredential{}
+	mi := &file_hived_v1alpha1_tool_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunTokenCredential) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunTokenCredential) ProtoMessage() {}
+
+func (x *RunTokenCredential) ProtoReflect() protoreflect.Message {
+	mi := &file_hived_v1alpha1_tool_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunTokenCredential.ProtoReflect.Descriptor instead.
+func (*RunTokenCredential) Descriptor() ([]byte, []int) {
+	return file_hived_v1alpha1_tool_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *RunTokenCredential) GetAudience() string {
+	if x != nil {
+		return x.Audience
+	}
+	return ""
+}
+
 type ToolStatus struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	Conditions         []*Condition           `protobuf:"bytes,1,rep,name=conditions,proto3" json:"conditions,omitempty"`
@@ -241,7 +390,7 @@ type ToolStatus struct {
 
 func (x *ToolStatus) Reset() {
 	*x = ToolStatus{}
-	mi := &file_hived_v1alpha1_tool_proto_msgTypes[2]
+	mi := &file_hived_v1alpha1_tool_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -253,7 +402,7 @@ func (x *ToolStatus) String() string {
 func (*ToolStatus) ProtoMessage() {}
 
 func (x *ToolStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_hived_v1alpha1_tool_proto_msgTypes[2]
+	mi := &file_hived_v1alpha1_tool_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -266,7 +415,7 @@ func (x *ToolStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolStatus.ProtoReflect.Descriptor instead.
 func (*ToolStatus) Descriptor() ([]byte, []int) {
-	return file_hived_v1alpha1_tool_proto_rawDescGZIP(), []int{2}
+	return file_hived_v1alpha1_tool_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ToolStatus) GetConditions() []*Condition {
@@ -291,7 +440,7 @@ const file_hived_v1alpha1_tool_proto_rawDesc = "" +
 	"\x04Tool\x126\n" +
 	"\bmetadata\x18\x01 \x01(\v2\x1a.hived.v1alpha1.ObjectMetaR\bmetadata\x12,\n" +
 	"\x04spec\x18\x02 \x01(\v2\x18.hived.v1alpha1.ToolSpecR\x04spec\x122\n" +
-	"\x06status\x18\x03 \x01(\v2\x1a.hived.v1alpha1.ToolStatusR\x06status\"\xcc\x01\n" +
+	"\x06status\x18\x03 \x01(\v2\x1a.hived.v1alpha1.ToolStatusR\x06status\"\x8c\x02\n" +
 	"\bToolSpec\x12,\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x18.hived.v1alpha1.ToolTypeR\x04type\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1a\n" +
@@ -299,7 +448,16 @@ const file_hived_v1alpha1_tool_proto_rawDesc = "" +
 	"\abuiltin\x18\x04 \x01(\tR\abuiltin\x12\x1b\n" +
 	"\tagent_ref\x18\x05 \x01(\tR\bagentRef\x12\x1d\n" +
 	"\n" +
-	"risk_class\x18\x06 \x01(\tR\triskClass\"x\n" +
+	"risk_class\x18\x06 \x01(\tR\triskClass\x12>\n" +
+	"\n" +
+	"credential\x18\a \x01(\v2\x1e.hived.v1alpha1.ToolCredentialR\n" +
+	"credential\"u\n" +
+	"\x0eToolCredential\x12A\n" +
+	"\trun_token\x18\x01 \x01(\v2\".hived.v1alpha1.RunTokenCredentialH\x00R\brunToken\x12\x18\n" +
+	"\x06secret\x18\x02 \x01(\tH\x00R\x06secretB\x06\n" +
+	"\x04kind\"0\n" +
+	"\x12RunTokenCredential\x12\x1a\n" +
+	"\baudience\x18\x01 \x01(\tR\baudience\"x\n" +
 	"\n" +
 	"ToolStatus\x129\n" +
 	"\n" +
@@ -326,26 +484,30 @@ func file_hived_v1alpha1_tool_proto_rawDescGZIP() []byte {
 }
 
 var file_hived_v1alpha1_tool_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_hived_v1alpha1_tool_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_hived_v1alpha1_tool_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_hived_v1alpha1_tool_proto_goTypes = []any{
-	(ToolType)(0),      // 0: hived.v1alpha1.ToolType
-	(*Tool)(nil),       // 1: hived.v1alpha1.Tool
-	(*ToolSpec)(nil),   // 2: hived.v1alpha1.ToolSpec
-	(*ToolStatus)(nil), // 3: hived.v1alpha1.ToolStatus
-	(*ObjectMeta)(nil), // 4: hived.v1alpha1.ObjectMeta
-	(*Condition)(nil),  // 5: hived.v1alpha1.Condition
+	(ToolType)(0),              // 0: hived.v1alpha1.ToolType
+	(*Tool)(nil),               // 1: hived.v1alpha1.Tool
+	(*ToolSpec)(nil),           // 2: hived.v1alpha1.ToolSpec
+	(*ToolCredential)(nil),     // 3: hived.v1alpha1.ToolCredential
+	(*RunTokenCredential)(nil), // 4: hived.v1alpha1.RunTokenCredential
+	(*ToolStatus)(nil),         // 5: hived.v1alpha1.ToolStatus
+	(*ObjectMeta)(nil),         // 6: hived.v1alpha1.ObjectMeta
+	(*Condition)(nil),          // 7: hived.v1alpha1.Condition
 }
 var file_hived_v1alpha1_tool_proto_depIdxs = []int32{
-	4, // 0: hived.v1alpha1.Tool.metadata:type_name -> hived.v1alpha1.ObjectMeta
+	6, // 0: hived.v1alpha1.Tool.metadata:type_name -> hived.v1alpha1.ObjectMeta
 	2, // 1: hived.v1alpha1.Tool.spec:type_name -> hived.v1alpha1.ToolSpec
-	3, // 2: hived.v1alpha1.Tool.status:type_name -> hived.v1alpha1.ToolStatus
+	5, // 2: hived.v1alpha1.Tool.status:type_name -> hived.v1alpha1.ToolStatus
 	0, // 3: hived.v1alpha1.ToolSpec.type:type_name -> hived.v1alpha1.ToolType
-	5, // 4: hived.v1alpha1.ToolStatus.conditions:type_name -> hived.v1alpha1.Condition
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	3, // 4: hived.v1alpha1.ToolSpec.credential:type_name -> hived.v1alpha1.ToolCredential
+	4, // 5: hived.v1alpha1.ToolCredential.run_token:type_name -> hived.v1alpha1.RunTokenCredential
+	7, // 6: hived.v1alpha1.ToolStatus.conditions:type_name -> hived.v1alpha1.Condition
+	7, // [7:7] is the sub-list for method output_type
+	7, // [7:7] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_hived_v1alpha1_tool_proto_init() }
@@ -354,13 +516,17 @@ func file_hived_v1alpha1_tool_proto_init() {
 		return
 	}
 	file_hived_v1alpha1_meta_proto_init()
+	file_hived_v1alpha1_tool_proto_msgTypes[2].OneofWrappers = []any{
+		(*ToolCredential_RunToken)(nil),
+		(*ToolCredential_Secret)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hived_v1alpha1_tool_proto_rawDesc), len(file_hived_v1alpha1_tool_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   3,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -211,6 +211,12 @@ token is confined to its own keys and transcript session with mindD's
 other's memory. It needs the first mindD release after v0.3.0; v0.3.0 ignores
 the claim.
 
+On `main`, not yet released: **Tool credentials.** A Tool's `spec.credential`
+makes the Tool Broker send its server a Run token for the Tool's own
+audience, a Run token for a service the Keeper's configuration allows for
+that server, or a named secret. Cells never hold them. See
+[Tool credentials](./resources.md#tool-credentials).
+
 ## Explicitly out of scope until a later milestone
 
 These are not "coming soon". They are deliberately deferred, and a change that

@@ -75,6 +75,13 @@ const (
 type Config struct {
 	// Endpoints lists the tool servers the Broker may contact.
 	Endpoints Allowlist
+	// Credentials says which credentials a Tool's spec.credential may pick,
+	// and for which servers. The zero value allows only a Run token for the
+	// Tool's own audience.
+	Credentials Credentials
+	// Issuer mints Run tokens for tool servers. Nil, a Tool that asks for one
+	// is refused.
+	Issuer RunTokenIssuer
 	// CallTimeout, ListTimeout and MaxResultBytes default to the constants
 	// above when zero.
 	CallTimeout    time.Duration
@@ -346,10 +353,19 @@ func (b *Broker) ListRunTools(ctx context.Context, req *connect.Request[v1alpha1
 			return nil, connect.NewError(connect.CodeFailedPrecondition,
 				fmt.Errorf("broker: the endpoint of Tool %q is not allowed on this Keeper", g.tool.GetMetadata().GetName()))
 		}
-		byName, ok := listed[endpoint]
+		// A server is listed once, unless its Tools carry their own credentials.
+		key := endpoint
+		if g.tool.GetSpec().GetCredential() != nil {
+			key = endpoint + "\x00" + g.tool.GetMetadata().GetName()
+		}
+		byName, ok := listed[key]
 		if !ok {
+			cred, err := b.credential(p, r, g.tool)
+			if err != nil {
+				return nil, b.credentialError(p, &g, err)
+			}
 			lctx, cancel := context.WithTimeout(ctx, b.cfg.ListTimeout)
-			tools, err := b.servers.ListTools(lctx, endpoint)
+			tools, err := b.servers.ListTools(lctx, Target{Endpoint: endpoint, Credential: cred})
 			cancel()
 			if err != nil {
 				b.log.Warn("tool broker: list tools", "tool", g.tool.GetMetadata().GetName(), "error", err)
@@ -360,7 +376,7 @@ func (b *Broker) ListRunTools(ctx context.Context, req *connect.Request[v1alpha1
 			for _, t := range tools {
 				byName[t.Name] = t
 			}
-			listed[endpoint] = byName
+			listed[key] = byName
 		}
 		st, ok := byName[g.remote]
 		if !ok {
@@ -376,6 +392,19 @@ func (b *Broker) ListRunTools(ctx context.Context, req *connect.Request[v1alpha1
 		out = append(out, d)
 	}
 	return connect.NewResponse(&v1alpha1.ListRunToolsResponse{Tools: out}), nil
+}
+
+// credentialError reports a credential this Keeper will not send. The
+// operator's log says why; the Run is told the Tool cannot be used here.
+func (b *Broker) credentialError(p identity.Principal, g *granted, err error) error {
+	var ce errCredential
+	if errors.As(err, &ce) {
+		b.log.Warn("tool broker: credential refused", "colony", p.Colony, "run", p.Run, "tool", g.tool.GetMetadata().GetName(), "reason", ce.msg)
+		return connect.NewError(connect.CodeFailedPrecondition,
+			fmt.Errorf("broker: the credential of Tool %q is not allowed on this Keeper", g.tool.GetMetadata().GetName()))
+	}
+	b.log.Error("tool broker: credential", "colony", p.Colony, "run", p.Run, "tool", g.tool.GetMetadata().GetName(), "error", err)
+	return connect.NewError(connect.CodeInternal, errors.New("broker: internal error"))
 }
 
 // descriptor builds what the model sees. The description and schema come from
@@ -511,6 +540,11 @@ func (b *Broker) CallTool(ctx context.Context, req *connect.Request[v1alpha1.Cal
 		emit(outcomeDenied, true, false)
 		return nil, connect.NewError(connect.CodeFailedPrecondition,
 			fmt.Errorf("broker: the endpoint of Tool %q is not allowed on this Keeper", g.tool.GetMetadata().GetName()))
+	} else if err := b.checkCredential(g.tool); err != nil {
+		// Refused before the call is recorded, so fixing the configuration
+		// lets the same call through.
+		emit(outcomeDenied, true, false)
+		return nil, b.credentialError(p, g, err)
 	}
 	fp, err := fingerprint(m.GetName(), args)
 	if err != nil {
@@ -593,7 +627,20 @@ func (b *Broker) execute(ctx context.Context, r *runs.Run, g *granted, gs []gran
 		// still recorded, and a repeat finds it.
 		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), b.cfg.CallTimeout)
 		defer cancel()
-		res, callErr := b.servers.CallTool(cctx, g.tool.GetSpec().GetEndpoint(), g.remote, args)
+		var (
+			res     CallResult
+			callErr error
+		)
+		// The stored attempt, which activeRun matched to the caller's token,
+		// not the attempt the request names.
+		self := identity.Principal{Colony: r.Resource.Colony, Run: r.Resource.Name, Attempt: r.Status.GetAttempt()}
+		if cred, err := b.credential(self, r, g.tool); err != nil {
+			// Nothing was sent. The record says so, and the call is not retried.
+			b.log.Error("tool broker: credential", "colony", m.GetColony(), "run", m.GetRun(), "tool", g.tool.GetMetadata().GetName(), "error", err)
+			callErr = fmt.Errorf("%w: no credential", ErrNotSent)
+		} else {
+			res, callErr = b.servers.CallTool(cctx, Target{Endpoint: g.tool.GetSpec().GetEndpoint(), Credential: cred}, g.remote, args)
+		}
 		state, content, isError, outcome = b.settle(res, callErr)
 	}
 	raw, err := json.Marshal(content)

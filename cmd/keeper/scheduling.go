@@ -51,13 +51,14 @@ type schedulingPlan struct {
 }
 
 type toolPlan struct {
-	endpoints broker.Allowlist
-	timeout   time.Duration
-	retention time.Duration
+	endpoints   broker.Allowlist
+	credentials broker.Credentials
+	timeout     time.Duration
+	retention   time.Duration
 }
 
 func toolsConfigured(cfg config.Config) bool {
-	return len(cfg.ToolEndpoints) > 0 || cfg.ToolCallTimeout != 0 || cfg.ToolCallRetention != 0
+	return len(cfg.ToolEndpoints) > 0 || cfg.ToolCallTimeout != 0 || cfg.ToolCallRetention != 0 || cfg.ToolCredentialsFile != ""
 }
 
 func planTools(cfg config.Config) (toolPlan, error) {
@@ -65,11 +66,17 @@ func planTools(cfg config.Config) (toolPlan, error) {
 	if err != nil {
 		return toolPlan{}, fmt.Errorf("HIVED_TOOL_ENDPOINTS: %w", err)
 	}
+	var credentials broker.Credentials
+	if cfg.ToolCredentialsFile != "" {
+		if credentials, err = broker.LoadCredentials(cfg.ToolCredentialsFile); err != nil {
+			return toolPlan{}, fmt.Errorf("HIVED_TOOL_CREDENTIALS_FILE: %w", err)
+		}
+	}
 	retention := cfg.ToolCallRetention
 	if retention == 0 {
 		retention = config.DefaultToolCallRetention
 	}
-	return toolPlan{endpoints: endpoints, timeout: cfg.ToolCallTimeout, retention: retention}, nil
+	return toolPlan{endpoints: endpoints, credentials: credentials, timeout: cfg.ToolCallTimeout, retention: retention}, nil
 }
 
 // toolBroker builds the Tool Broker this plan serves.
@@ -77,8 +84,12 @@ func (p *schedulingPlan) toolBroker(rs store.ResourceStore, calls broker.CallSto
 	if len(p.tools.endpoints.Entries()) == 0 {
 		logger.Warn("no tool endpoints allowed: set HIVED_TOOL_ENDPOINTS for Runs to use MCP tools")
 	}
-	return broker.New(broker.Config{Endpoints: p.tools.endpoints, CallTimeout: p.tools.timeout},
-		rs, calls, es, mcpclient.New(version.Version), logger)
+	if audiences, secrets := p.tools.credentials.Summary(); len(audiences)+len(secrets) > 0 {
+		logger.Info("tool credentials loaded", "audiences", audiences, "secrets", secrets)
+	}
+	return broker.New(broker.Config{
+		Endpoints: p.tools.endpoints, Credentials: p.tools.credentials, Issuer: p.issuer, CallTimeout: p.tools.timeout,
+	}, rs, calls, es, mcpclient.New(version.Version), logger)
 }
 
 type modelPlan struct {

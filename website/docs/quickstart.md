@@ -200,7 +200,8 @@ this no tool server is contacted.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `HIVED_TOOL_ENDPOINTS` | none | Comma-separated URLs of MCP servers, such as `http://tools:9000/mcp`. A Tool whose endpoint is not inside one of them is never contacted. The Keeper sends no credentials, so the server must accept it, and only it. |
+| `HIVED_TOOL_ENDPOINTS` | none | Comma-separated URLs of MCP servers, such as `http://tools:9000/mcp`. A Tool whose endpoint is not inside one of them is never contacted. Unless a Tool asks for a credential, the Keeper sends none, so the server must accept it, and only it. |
+| `HIVED_TOOL_CREDENTIALS_FILE` | none | On `main`. Which credentials a Tool's `spec.credential` may ask for, and for which servers: Run tokens for a service's audience, and secrets. See [Tool credentials](./resources.md#tool-credentials). Without it, a Tool may only ask for a Run token for its own audience. |
 | `HIVED_TOOL_CALL_TIMEOUT` | `60s` | How long one call may take. After it the outcome is unknown. |
 | `HIVED_TOOL_CALL_RETENTION` | `720h` | How long call records, which hold tool arguments and results, are kept. |
 

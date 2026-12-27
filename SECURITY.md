@@ -220,9 +220,14 @@ tool server is contacted.
 - **A call is sent at most once.** If the connection breaks after a call was
   sent, the Broker reports an unknown outcome and does not send it again. The
   tool may or may not have run.
-- **The Broker sends no credentials.** A tool server must accept the Keeper,
-  and should accept nothing else. Anyone who can reach the server can call its
-  tools as the Keeper does.
+- **The Broker sends a credential only if a Tool asks for one** (on `main`,
+  not yet released). Without `spec.credential` a tool server must accept the
+  Keeper, and should accept nothing else: anyone who can reach the server can
+  call its tools as the Keeper does. With one, the server gets a Run token for
+  the Tool's own audience, or one for a service or a secret that the Keeper's
+  `HIVED_TOOL_CREDENTIALS_FILE` allows for that endpoint. The Cell never holds
+  any of them, and they are in no Event, call record or log. Whoever can edit
+  that file, or read the secret files it names, controls where secrets go.
 - **Tool servers are not trusted.** Their descriptions and schemas are bounded
   and reach the model, so a hostile server can still try to steer it. Allow only
   servers whose tools you would let the agent use.

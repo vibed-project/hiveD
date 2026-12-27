@@ -54,6 +54,15 @@ between minor versions.
   mindD v0.3.0, which `deploy/compose` still pins, ignores the claim, so
   nothing changes there. `scripts/test-mind.sh` takes `HIVED_MIND_IMAGE` to
   test against another mindD.
+- Tool credentials (#72): a Tool's new `spec.credential` makes the Tool Broker
+  attach a credential to every request to its server: `runToken` (a Run token
+  for the Tool's own audience `tool:<colony>/<tool>`, or for `routed`,
+  `vibed`, `steward` or `mindd`) or `secret` (a named secret). The new
+  `HIVED_TOOL_CREDENTIALS_FILE` holds the secrets and says which servers, and
+  Colonies, may get each service audience and secret. The Cell never sees a
+  credential, and none is in Events, call records or logs. Tools without a
+  credential get none, as before. The example MCP server gains a `whoami`
+  tool that verifies Run tokens with the Keeper's key set.
 - `make test-vibed` runs the Executor contract against a real vibeD on Kind,
   and checks a Cell's token and network. The `vibeD` CI workflow runs it, on
   the vibeD commit `third_party/vibed/` pins, when the Executor, its vendored

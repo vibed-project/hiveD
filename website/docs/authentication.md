@@ -125,6 +125,17 @@ A verifier that keys access by person compares both claims with the
 `sub` from the same issuer, as StewarD does today, keeps working: the claim
 holds exactly the issuer's `sub`.
 
+### Run tokens at tool servers
+
+On `main`, not yet released
+([#72](https://github.com/vibed-project/hiveD/issues/72)). A Tool with
+`spec.credential.runToken` makes the Tool Broker send its server
+`Authorization: Bearer <Run token>`, minted for each request, valid for 5
+minutes, with `aud` the Tool's own `tool:<colony>/<tool>` or a service the
+Keeper's configuration allows for that server. A tool server verifies it as
+above, with its own audience. See
+[Tool credentials](./resources.md#tool-credentials).
+
 ## Keys
 
 The Keeper serves the public keys it trusts, without authentication, at

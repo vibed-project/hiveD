@@ -10,7 +10,7 @@ what the acceptance test (`make test-acceptance`) runs first.
 | `version-fake.yaml` | an AgentVersion on the built-in `fake` model, which needs no model at all |
 | `version-ollama.yaml` | the same on a local model served by Ollama |
 | `fake-script.json` | what the fake model answers: call `greet`, then repeat its greeting |
-| `tools/` | the MCP server `hello-tools`, with the tools `greet` and `sleep` |
+| `tools/` | the MCP server `hello-tools`, with the tools `greet`, `sleep` and `whoami` |
 | `Dockerfile` | its image |
 
 ## Run it
@@ -55,3 +55,34 @@ string), and optionally `delay_ms` (at most 60000) to make it slow. In
 `content` and `arguments`, `{{tool.<path>}}` is replaced with a field of the
 latest tool result, such as `{{tool.structuredContent.greeting}}` for an MCP
 tool or `{{tool.run}}` for the child Run that `spawn_run` started.
+
+## whoami: a server that checks Run tokens
+
+`whoami` answers with the Run that the request's Run token names, after
+checking it as any service that trusts the Keeper would: with the Keeper's
+published key set and the server's own audience.
+
+```bash
+hello-tools -keys-url http://keeper:8080/.well-known/hived-keys.json \
+  -hive hived -audience tool:demo/whoami
+```
+
+A Tool named `whoami` in the Colony `demo` that asks for a Run token then
+gets `{"authenticated": true, "run": ...}`:
+
+```yaml
+apiVersion: hived/v1alpha1
+kind: Tool
+metadata: { name: whoami, colony: demo }
+spec:
+  type: TOOL_TYPE_MCP
+  endpoint: http://hello-tools:9000/mcp
+  riskClass: read
+  credential:
+    runToken: {}
+```
+
+Through a Tool without a credential, such as `hello-tools`, it answers
+`{"authenticated": false, "reason": "no credential"}`. The acceptance test
+checks both. See
+[Tool credentials](../../website/docs/resources.md#tool-credentials).

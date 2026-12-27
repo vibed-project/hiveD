@@ -28,5 +28,13 @@
   ],
   "forbidden": [
     {"content": "never"}
+  ],
+  "whoami": [
+    {"tool_calls": [{"name": "whoami__whoami", "arguments": "{}"}]},
+    {"content": "{{tool.structuredContent.authenticated}} {{tool.structuredContent.colony}} {{tool.structuredContent.run}}"}
+  ],
+  "anonymous": [
+    {"tool_calls": [{"name": "hello-tools__whoami", "arguments": "{}"}]},
+    {"content": "{{tool.structuredContent.authenticated}} {{tool.structuredContent.reason}}"}
   ]
 }

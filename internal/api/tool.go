@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
+	"github.com/vibed-project/hiveD/internal/broker"
 	"github.com/vibed-project/hiveD/internal/policy"
 	"github.com/vibed-project/hiveD/internal/store"
 )
@@ -44,6 +45,9 @@ func toolToResource(t *v1alpha1.Tool) (store.Resource, error) {
 	default:
 		return store.Resource{}, invalidArgument("api: spec.type is required")
 	}
+	if err := validateToolCredential(spec); err != nil {
+		return store.Resource{}, err
+	}
 	// The set is closed (ADR-0009). An empty class is allowed and counts as
 	// destructive for every Policy rule.
 	if rc := spec.GetRiskClass(); rc != "" && !policy.ValidRiskClass(rc) {
@@ -55,6 +59,32 @@ func toolToResource(t *v1alpha1.Tool) (store.Resource, error) {
 	}
 	r.Spec = specJSON
 	return r, nil
+}
+
+// validateToolCredential checks the form of spec.credential. Whether this
+// Keeper may send it to the Tool's endpoint is its configuration's to say, and
+// is checked when the Broker sends.
+func validateToolCredential(spec *v1alpha1.ToolSpec) error {
+	c := spec.GetCredential()
+	if c == nil {
+		return nil
+	}
+	if spec.GetType() != v1alpha1.ToolType_TOOL_TYPE_MCP {
+		return invalidArgument("api: spec.credential is only for TOOL_TYPE_MCP")
+	}
+	switch k := c.GetKind().(type) {
+	case *v1alpha1.ToolCredential_RunToken:
+		if aud := k.RunToken.GetAudience(); aud != "" && !broker.ServiceAudience(aud) {
+			return invalidArgument(fmt.Sprintf("api: spec.credential.run_token.audience %q is invalid: want routed, vibed, steward, mindd, or empty for the Tool's own", aud))
+		}
+	case *v1alpha1.ToolCredential_Secret:
+		if !broker.ValidSecretName(k.Secret) {
+			return invalidArgument(fmt.Sprintf("api: spec.credential.secret %q is invalid: lowercase letters, digits and '-', at most 63", k.Secret))
+		}
+	default:
+		return invalidArgument("api: spec.credential needs run_token or secret")
+	}
+	return nil
 }
 
 func resourceToTool(r store.Resource) (*v1alpha1.Tool, error) {

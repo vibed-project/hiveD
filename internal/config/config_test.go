@@ -9,6 +9,7 @@ func TestToolSettings(t *testing.T) {
 	t.Setenv("HIVED_TOOL_ENDPOINTS", " http://a:9000/mcp, ,https://b.example ,")
 	t.Setenv("HIVED_TOOL_CALL_TIMEOUT", "90s")
 	t.Setenv("HIVED_TOOL_CALL_RETENTION", "48h")
+	t.Setenv("HIVED_TOOL_CREDENTIALS_FILE", "/etc/hived/tools.yaml")
 	c, err := FromEnv()
 	if err != nil {
 		t.Fatal(err)
@@ -16,8 +17,8 @@ func TestToolSettings(t *testing.T) {
 	if len(c.ToolEndpoints) != 2 || c.ToolEndpoints[0] != "http://a:9000/mcp" || c.ToolEndpoints[1] != "https://b.example" {
 		t.Fatalf("endpoints = %q", c.ToolEndpoints)
 	}
-	if c.ToolCallTimeout != 90*time.Second || c.ToolCallRetention != 48*time.Hour {
-		t.Fatalf("timeout %v, retention %v", c.ToolCallTimeout, c.ToolCallRetention)
+	if c.ToolCallTimeout != 90*time.Second || c.ToolCallRetention != 48*time.Hour || c.ToolCredentialsFile != "/etc/hived/tools.yaml" {
+		t.Fatalf("timeout %v, retention %v, credentials %q", c.ToolCallTimeout, c.ToolCallRetention, c.ToolCredentialsFile)
 	}
 }
 
@@ -26,7 +27,7 @@ func TestToolSettingsDefaultToNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.ToolEndpoints) != 0 || c.ToolCallTimeout != 0 || c.ToolCallRetention != 0 {
+	if len(c.ToolEndpoints) != 0 || c.ToolCallTimeout != 0 || c.ToolCallRetention != 0 || c.ToolCredentialsFile != "" {
 		t.Fatalf("%+v", c)
 	}
 }

@@ -91,6 +91,10 @@ type Config struct {
 	// such as http://tools:9000/mcp. A Tool whose endpoint is not inside one
 	// of them is never contacted. Empty allows none.
 	ToolEndpoints []string
+	// ToolCredentialsFile says which credentials Tools may ask the Broker to
+	// attach, and to which servers (HIVED_TOOL_CREDENTIALS_FILE). Empty
+	// allows only Run tokens for a Tool's own audience.
+	ToolCredentialsFile string
 	// ToolCallTimeout bounds one tool call. Zero takes the Broker's default.
 	ToolCallTimeout time.Duration
 	// ToolCallRetention is how long call records, which hold tool arguments
@@ -142,6 +146,7 @@ func FromEnv() (Config, error) {
 		ModelAPIKeyFile:     os.Getenv("HIVED_MODEL_API_KEY_FILE"),
 		ModelMaxTokensField: os.Getenv("HIVED_MODEL_MAX_TOKENS_FIELD"),
 		ModelFakeScript:     os.Getenv("HIVED_MODEL_FAKE_SCRIPT"),
+		ToolCredentialsFile: os.Getenv("HIVED_TOOL_CREDENTIALS_FILE"),
 	}
 	for _, e := range strings.Split(os.Getenv("HIVED_TOOL_ENDPOINTS"), ",") {
 		if e = strings.TrimSpace(e); e != "" {
