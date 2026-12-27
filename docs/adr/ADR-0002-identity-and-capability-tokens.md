@@ -113,6 +113,28 @@ build in M1.
   request. It is off by default, cannot be combined with keys, and without
   either it or a signing key the Keeper does not start.
 
+## Update: SPIFFE workload identity (hiveD#75)
+
+Following vibeD ADR-0003 (A.2, A.3), SPIFFE is an option, off unless
+`HIVED_SPIFFE_TRUST_DOMAIN` is set. The Keeper's SVID,
+`spiffe://<trust-domain>/hived/<hive>/keeper` by default, comes from the
+Workload API and identifies the Keeper as a service; it does not replace any
+token, which still says for whom a request is made. The Tool Broker, the
+Model Gateway and the vibeD Executor present it to the endpoints the
+operator's peers file lists, each with the SPIFFE IDs its server may have,
+and such an endpoint is never called without mTLS. Cells get no SVID,
+because the agent's code could read it; the Keeper's components present the
+SVID on their behalf.
+
+The token key set is also served as a SPIFFE bundle, with each Ed25519 key
+marked `jwt-svid`, the only use SPIFFE readers keep for a JWKS key that is
+not a certificate. It is the Keeper's key set in another format, not a trust
+domain bundle, and must not be federated as one.
+
+The Keeper's API is not served over mTLS and accepts no JWT-SVID: Cells and
+people reach it without an SVID, and no service calls the Keeper as a peer.
+That can be a separate mTLS listener later, as vibeD and StewarD do.
+
 ## Consequences
 
 - The proto's `Run.status.identity` field stays an opaque string. Nothing

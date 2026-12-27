@@ -113,6 +113,26 @@ Limits of the current implementation:
   check and the write are not one transaction, so an Event sent just as an
   attempt ends can still be stored.
 
+### SPIFFE workload identity
+
+On `main`, not yet released, and off unless `HIVED_SPIFFE_TRUST_DOMAIN` is
+set. The Keeper takes its X.509-SVID from the SPIFFE Workload API and calls
+the endpoints in `HIVED_SPIFFE_PEERS_FILE` over mTLS with it, admitting only
+servers whose SPIFFE ID that file allows for the endpoint. A listed host is
+never called over plain `http`.
+
+- **Cells get no SVID** and no Workload API socket, since the agent's code
+  could read them. Their environment is what the Scheduler sets and nothing
+  of the Keeper's.
+- **The SVID authenticates the hop, not the Run.** Requests keep their
+  tokens.
+- **The bundle at `/.well-known/hived-keys.spiffe.json`** holds the Keeper's
+  token keys marked `jwt-svid`. Never federate it as a trust domain's
+  bundle, or a stolen Keeper key could forge JWT-SVIDs as well as Keeper
+  tokens.
+- **Whoever can write the peers file** decides which servers the Keeper's
+  SVID is shown to, and which servers it trusts for those endpoints.
+
 ### Running Cells
 
 Since v0.2.0 the Keeper runs Cells only when `HIVED_EXECUTOR` is set. It is unset

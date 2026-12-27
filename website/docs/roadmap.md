@@ -224,6 +224,12 @@ by `(iss, sub)` in the Runs they create and the Approvals they decide.
 Operator tokens stay for automation. See
 [People and automation](./authentication.md#people-and-automation-at-the-keeper).
 
+On `main`, not yet released, as an option: **SPIFFE workload identity.** The
+Keeper takes an SVID from the SPIFFE Workload API, and calls the tool
+servers, model providers and vibeD that the configuration lists over mTLS
+with it. Cells get none. See
+[SPIFFE workload identity](./authentication.md#spiffe-workload-identity).
+
 ## Explicitly out of scope until a later milestone
 
 These are not "coming soon". They are deliberately deferred, and a change that

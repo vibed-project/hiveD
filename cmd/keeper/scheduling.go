@@ -23,6 +23,7 @@ import (
 	"github.com/vibed-project/hiveD/internal/gateway"
 	"github.com/vibed-project/hiveD/internal/identity"
 	"github.com/vibed-project/hiveD/internal/memory"
+	"github.com/vibed-project/hiveD/internal/spiffe"
 	"github.com/vibed-project/hiveD/internal/store"
 	"github.com/vibed-project/hiveD/internal/version"
 )
@@ -48,6 +49,8 @@ type schedulingPlan struct {
 	cellURL string
 	// tools configures the Tool Broker, which runs whenever Cells do.
 	tools toolPlan
+	// spiffe is the Keeper's SVID, when SPIFFE is on; nil otherwise.
+	spiffe *spiffe.Identity
 }
 
 type toolPlan struct {
@@ -89,7 +92,15 @@ func (p *schedulingPlan) toolBroker(rs store.ResourceStore, calls broker.CallSto
 	}
 	return broker.New(broker.Config{
 		Endpoints: p.tools.endpoints, Credentials: p.tools.credentials, Issuer: p.issuer, CallTimeout: p.tools.timeout,
-	}, rs, calls, es, mcpclient.New(version.Version), logger)
+	}, rs, calls, es, p.mcpClient(), logger)
+}
+
+func (p *schedulingPlan) mcpClient() *mcpclient.Client {
+	c := mcpclient.New(version.Version)
+	if p.spiffe != nil {
+		c.WrapTransport(p.spiffe.RoundTripper)
+	}
+	return c
 }
 
 type modelPlan struct {

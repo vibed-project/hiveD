@@ -48,6 +48,16 @@ func NewOpenAI(baseURL, apiKey string) (*OpenAI, error) {
 	}, nil
 }
 
+// WrapTransport puts wrap around the provider's transport, such as SPIFFE's
+// mTLS for some endpoints (internal/spiffe). Call it before the first call.
+func (o *OpenAI) WrapTransport(wrap func(http.RoundTripper) http.RoundTripper) {
+	next := o.client.Transport
+	if next == nil {
+		next = http.DefaultTransport
+	}
+	o.client.Transport = wrap(next)
+}
+
 func isLoopback(host string) bool {
 	if host == "localhost" {
 		return true

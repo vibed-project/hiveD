@@ -219,13 +219,66 @@ Colonies claim in its tokens. See the [CLI](./cli.md#hived-login).
 
 Both are off by default, and the stack runs without them.
 
-- **SPIFFE**, planned ([#75](https://github.com/vibed-project/hiveD/issues/75)).
-  IDs have the form `spiffe://<trust-domain>/<project>/<instance or component>`.
-  The Keeper, its Tool Broker and its Model Gateway present
-  `spiffe://<trust-domain>/hived/<hive>/keeper`. Cells never get an SVID: the
-  agent's code could read it.
+- **SPIFFE**, on `main`, not yet released
+  ([#75](https://github.com/vibed-project/hiveD/issues/75)). See
+  [SPIFFE workload identity](#spiffe-workload-identity) below.
 - **A central PDP**, planned ([#76](https://github.com/vibed-project/hiveD/issues/76)).
   Access decisions are asked through the
   [OpenID AuthZEN Authorization API](https://openid.net/specs/authorization-api-1_0.html)
   (evaluation and batch evaluation). A PDP can only narrow what a token and
   local state allow, and no answer is a denial.
+
+## SPIFFE workload identity
+
+On `main`, not yet released. With `HIVED_SPIFFE_TRUST_DOMAIN` set, the
+Keeper takes an X.509-SVID and its trust bundle from the SPIFFE Workload API
+(SPIRE or another implementation), and follows the rotations the Workload
+API sends. SPIFFE IDs have the form
+`spiffe://<trust-domain>/<project>/<instance or component>`, and the
+Keeper's SVID must be `spiffe://<trust-domain>/hived/<hive>/keeper`, or
+`HIVED_SPIFFE_ID`. The Keeper refuses to start if the Workload API gives it
+another SVID, or none within 30 seconds.
+
+**Outbound mTLS.** The Keeper's Tool Broker, its Model Gateway and the vibeD
+Executor call the endpoints that `HIVED_SPIFFE_PEERS_FILE` lists over mTLS,
+presenting the Keeper's SVID. Each listed endpoint admits only servers whose
+SPIFFE ID matches one of its `ids`; `*` matches one path segment:
+
+```yaml
+peers:
+  - endpoints: ["https://steward:7476/mcp"]        # StewarD's mTLS listener
+    ids: ["spiffe://example.org/steward/*"]
+  - endpoints: ["https://routed:8443/v1"]          # HIVED_MODEL_BASE_URL
+    ids: ["spiffe://example.org/routed/main"]
+  - endpoints: ["https://vibed-mtls:8443"]         # HIVED_VIBED_URL
+    ids: ["spiffe://example.org/vibed/api"]
+```
+
+Endpoints match as in `HIVED_TOOL_ENDPOINTS`, and must use `https`. A
+request to a listed host over plain `http` is refused, not sent without
+mTLS. Endpoints that are not listed are called as before. The SVID says
+which service is calling, not for whom, so requests still carry their
+tokens: a Tool's [credential](./resources.md#tool-credentials), the model
+provider's key, the vibeD token.
+
+**No SVID in a Cell.** A Cell gets no SVID and no Workload API socket: the
+agent's code could read them. Its environment is only what the Scheduler
+sets, and Cells keep their Run tokens. The Keeper's components present its
+SVID for them.
+
+**The key set as a SPIFFE bundle.** The Keeper also serves its token keys at
+`/.well-known/hived-keys.spiffe.json`, as a SPIFFE bundle: a JWKS document
+with `spiffe_sequence` and `spiffe_refresh_hint`, each key an Ed25519 `OKP`
+key marked `use: jwt-svid`, because SPIFFE bundle readers ignore any other
+use. These keys verify Keeper tokens only, and the Keeper signs no JWT-SVID
+with them. Read this document as the Keeper's key set, the same keys as
+`/.well-known/hived-keys.json`. Never federate it as a trust domain's
+bundle: whoever holds the Keeper's signing key could then make JWT-SVIDs
+that peers would accept.
+
+Not covered: the Keeper's own API is not served over mTLS, because Cells and
+people reach it without an SVID, and no service calls the Keeper as a peer
+yet. For the same reason it accepts no JWT-SVID. Without
+`HIVED_SPIFFE_TRUST_DOMAIN`, the default, the Keeper contacts no Workload
+API, serves no bundle, and calls every endpoint as before.
+

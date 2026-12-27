@@ -144,6 +144,10 @@ The Keeper is configured entirely through environment variables.
 | `HIVED_OIDC_AUDIENCE` | `HIVED_OIDC_CLIENT_ID` | On `main`. What an OIDC token's `aud` must contain. Set it when the CLI sends access tokens for an API audience instead of ID tokens |
 | `HIVED_OIDC_COLONIES_CLAIM` | `hived_colonies` | On `main`. The claim naming the one Colony a person manages, or `*` for all |
 | `HIVED_OIDC_SCOPES` | `openid,profile,offline_access` | On `main`. The scopes `hived login` asks for |
+| `HIVED_SPIFFE_TRUST_DOMAIN` | none | On `main`. Turns on SPIFFE workload identity: the Keeper takes its SVID from the Workload API and calls listed peers over mTLS. See [SPIFFE workload identity](./authentication.md#spiffe-workload-identity) |
+| `HIVED_SPIFFE_SOCKET` | `$SPIFFE_ENDPOINT_SOCKET` | On `main`. The Workload API address, such as `unix:///run/spire/agent/public/api.sock` |
+| `HIVED_SPIFFE_ID` | `spiffe://<trust-domain>/hived/<hive>/keeper` | On `main`. The SPIFFE ID the Keeper's SVID must have |
+| `HIVED_SPIFFE_PEERS_FILE` | none | On `main`. YAML or JSON listing the endpoints called over mTLS and the SPIFFE IDs their servers may have |
 
 ### Running Cells
 

@@ -72,6 +72,18 @@ func runServe() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// Before the Executor connects, so vibeD is reached with the SVID too.
+	svid, err := startSPIFFE(ctx, cfg, logger)
+	if err != nil {
+		return err
+	}
+	if svid != nil {
+		defer func() { _ = svid.Close() }()
+		if plan != nil {
+			plan.useSPIFFE(svid)
+		}
+	}
+
 	var cells executor.Executor
 	if plan != nil {
 		if cells, err = plan.connect(ctx, logger); err != nil {
@@ -106,6 +118,9 @@ func runServe() error {
 		options []api.Option
 	)
 	options = append(options, api.WithApprovals(resourceStore))
+	if svid != nil {
+		options = append(options, spiffeBundle(verifier, time.Now()))
+	}
 	if plan != nil {
 		sched, err = scheduler.New(ctx, scheduler.Config{
 			KeeperURL: cfg.CellKeeperURL, DefaultImage: cfg.DroneImage, ModelProviders: plan.providers(),

@@ -41,6 +41,19 @@ type Config struct {
 	// OIDCScopes are what `hived login` asks for, published with the client.
 	OIDCScopes []string
 
+	// SPIFFETrustDomain turns on SPIFFE workload identity (hiveD#75). Empty,
+	// the default, keeps the Keeper's clients as they are.
+	SPIFFETrustDomain string
+	// SPIFFESocket is the Workload API address; empty means
+	// SPIFFE_ENDPOINT_SOCKET.
+	SPIFFESocket string
+	// SPIFFEID is the SVID's expected ID; empty means
+	// spiffe://<trust-domain>/hived/<hive>/keeper.
+	SPIFFEID string
+	// SPIFFEPeersFile lists the endpoints called over mTLS and the SPIFFE IDs
+	// each may have.
+	SPIFFEPeersFile string
+
 	// Executor names the backend that runs Cells. Empty, the default, means
 	// the Keeper schedules nothing. The others are "local-docker" and "vibed".
 	Executor string
@@ -144,6 +157,11 @@ func FromEnv() (Config, error) {
 		OIDCColoniesClaim: getenv("HIVED_OIDC_COLONIES_CLAIM", "hived_colonies"),
 		OIDCScopes:        splitList(getenv("HIVED_OIDC_SCOPES", "openid,profile,offline_access")),
 
+		SPIFFETrustDomain: os.Getenv("HIVED_SPIFFE_TRUST_DOMAIN"),
+		SPIFFESocket:      os.Getenv("HIVED_SPIFFE_SOCKET"),
+		SPIFFEID:          os.Getenv("HIVED_SPIFFE_ID"),
+		SPIFFEPeersFile:   os.Getenv("HIVED_SPIFFE_PEERS_FILE"),
+
 		Executor:        os.Getenv("HIVED_EXECUTOR"),
 		EngineSocket:    getenv("HIVED_ENGINE_SOCKET", "/var/run/docker.sock"),
 		KeeperContainer: os.Getenv("HIVED_KEEPER_CONTAINER"),
@@ -223,6 +241,9 @@ func FromEnv() (Config, error) {
 	}
 	if c.OIDCIssuer != "" && c.OIDCAudience == "" {
 		return Config{}, fmt.Errorf("config: HIVED_OIDC_ISSUER needs HIVED_OIDC_CLIENT_ID or HIVED_OIDC_AUDIENCE")
+	}
+	if c.SPIFFETrustDomain == "" && (c.SPIFFESocket != "" || c.SPIFFEID != "" || c.SPIFFEPeersFile != "") {
+		return Config{}, fmt.Errorf("config: HIVED_SPIFFE_SOCKET, HIVED_SPIFFE_ID and HIVED_SPIFFE_PEERS_FILE need HIVED_SPIFFE_TRUST_DOMAIN")
 	}
 	if v := os.Getenv("HIVED_AUTO_MIGRATE"); v != "" {
 		b, err := strconv.ParseBool(v)

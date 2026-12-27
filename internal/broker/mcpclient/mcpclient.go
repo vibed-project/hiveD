@@ -68,6 +68,13 @@ func New(version string) *Client {
 	}
 }
 
+// WrapTransport puts wrap around the Client's transport, such as SPIFFE's
+// mTLS for some endpoints (internal/spiffe). Call it before the first call.
+func (c *Client) WrapTransport(wrap func(http.RoundTripper) http.RoundTripper) *Client {
+	c.http.Transport = wrap(c.http.Transport)
+	return c
+}
+
 func (c *Client) connect(ctx context.Context, t broker.Target) (*mcp.ClientSession, error) {
 	client := mcp.NewClient(&mcp.Implementation{Name: c.name, Version: c.version}, &mcp.ClientOptions{
 		Capabilities:   &mcp.ClientCapabilities{},

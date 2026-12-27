@@ -11,6 +11,15 @@ between minor versions.
 
 ### Added
 
+- SPIFFE workload identity, as an option (#75): with
+  `HIVED_SPIFFE_TRUST_DOMAIN` set, the Keeper takes its X.509-SVID
+  (`spiffe://<trust-domain>/hived/<hive>/keeper`, or `HIVED_SPIFFE_ID`) from
+  the Workload API (`HIVED_SPIFFE_SOCKET`), follows its rotations, and its
+  Tool Broker, Model Gateway and vibeD Executor call the endpoints in
+  `HIVED_SPIFFE_PEERS_FILE` over mTLS, admitting only the SPIFFE IDs listed
+  for each. The Keeper's token keys are also served as a SPIFFE bundle at
+  `/.well-known/hived-keys.spiffe.json`. Cells never get an SVID. Without
+  the trust domain nothing changes.
 - Operator sign-in with OIDC (#74): with `HIVED_OIDC_ISSUER` and
   `HIVED_OIDC_CLIENT_ID` set, the Keeper also accepts OIDC ID or access
   tokens from that one issuer, verified against its published keys, `iss`,
