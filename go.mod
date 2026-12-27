@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	aidanwoods.dev/go-paseto v1.6.0
 	connectrpc.com/connect v1.21.1
-	github.com/coreos/go-oidc/v3 v3.21.0
+	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/oapi-codegen/runtime v1.10.1
@@ -14,8 +14,8 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/spiffe/go-spiffe/v2 v2.11.0
 	go.yaml.in/yaml/v2 v2.4.5
-	golang.org/x/oauth2 v0.37.0
-	google.golang.org/grpc v1.85.1
+	golang.org/x/oauth2 v0.38.0
+	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 	sigs.k8s.io/yaml v1.6.0
 )
