@@ -372,9 +372,14 @@ func (x *MemorySpec) GetBlocks() []string {
 type RuntimeSpec struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Executor is a hint, not a binding assignment — see ADR-0003.
-	Executor      string            `protobuf:"bytes,1,opt,name=executor,proto3" json:"executor,omitempty"`
-	Image         string            `protobuf:"bytes,2,opt,name=image,proto3" json:"image,omitempty"`
-	Env           map[string]string `protobuf:"bytes,3,rep,name=env,proto3" json:"env,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Executor string            `protobuf:"bytes,1,opt,name=executor,proto3" json:"executor,omitempty"`
+	Image    string            `protobuf:"bytes,2,opt,name=image,proto3" json:"image,omitempty"`
+	Env      map[string]string `protobuf:"bytes,3,rep,name=env,proto3" json:"env,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Egress lists the external hosts the agent needs to reach, each a host
+	// name such as "api.example.com" or a "*.example.com" wildcard, without a
+	// port. A Cell reaches none of them unless a Policy allows it (ADR-0009),
+	// and only through an Executor that enforces egress (ADR-0003).
+	Egress        []string `protobuf:"bytes,4,rep,name=egress,proto3" json:"egress,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -426,6 +431,13 @@ func (x *RuntimeSpec) GetImage() string {
 func (x *RuntimeSpec) GetEnv() map[string]string {
 	if x != nil {
 		return x.Env
+	}
+	return nil
+}
+
+func (x *RuntimeSpec) GetEgress() []string {
+	if x != nil {
+		return x.Egress
 	}
 	return nil
 }
@@ -811,11 +823,12 @@ const file_hived_v1alpha1_agent_proto_rawDesc = "" +
 	"\n" +
 	"MemorySpec\x12\x12\n" +
 	"\x04root\x18\x01 \x01(\tR\x04root\x12\x16\n" +
-	"\x06blocks\x18\x02 \x03(\tR\x06blocks\"\xaf\x01\n" +
+	"\x06blocks\x18\x02 \x03(\tR\x06blocks\"\xc7\x01\n" +
 	"\vRuntimeSpec\x12\x1a\n" +
 	"\bexecutor\x18\x01 \x01(\tR\bexecutor\x12\x14\n" +
 	"\x05image\x18\x02 \x01(\tR\x05image\x126\n" +
-	"\x03env\x18\x03 \x03(\v2$.hived.v1alpha1.RuntimeSpec.EnvEntryR\x03env\x1a6\n" +
+	"\x03env\x18\x03 \x03(\v2$.hived.v1alpha1.RuntimeSpec.EnvEntryR\x03env\x12\x16\n" +
+	"\x06egress\x18\x04 \x03(\tR\x06egress\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x98\x01\n" +

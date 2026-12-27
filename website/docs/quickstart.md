@@ -245,10 +245,12 @@ cluster.
 The Keeper refuses to start unless vibeD reports jobs with their egress,
 exit code, labels, logs after exit, secret environment and stop features, and
 an egress allowlist (vibeD's chart with `networkPolicy.enabled` and
-`egressControl.enabled`). A Cell reaches the Keeper's and mindD's Services and
-nothing else, so vibeD's `jobs.allowedServices` must list both, such as
-`hived/hived-keeper:8080` and `hived/mind:7777`, and `jobs.allowedImages`
-must allow the Drone image. The bootstrap token goes to vibeD as a secret,
+`egressControl.enabled`). A Cell reaches the Keeper's and mindD's Services, and
+the external hosts a [Policy grants it](./resources.md#egress) from its
+AgentVersion's `spec.runtime.egress` (through vibeD's egress proxy, over
+HTTP(S)), and nothing else. So vibeD's `jobs.allowedServices` must list both
+Services, such as `hived/hived-keeper:8080` and `hived/mind:7777`, and
+`jobs.allowedImages` must allow the Drone image. The bootstrap token goes to vibeD as a secret,
 which vibeD keeps in a Kubernetes Secret owned by the job, never in its spec.
 
 Limits:

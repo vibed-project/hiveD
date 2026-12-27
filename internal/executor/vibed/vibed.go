@@ -6,8 +6,9 @@
 // third_party/vibed/api/openapi.yaml, and never imports a vibeD module.
 //
 // A Cell reaches the control plane through vibeD job egress: the Keeper's and
-// mindD's Services are the job's allowed_services, and nothing else is
-// allowed. The bootstrap token is passed as a secret_env value, which vibeD
+// mindD's Services are the job's allowed_services. The external hosts a Policy
+// granted (CellSpec.EgressAllow) are its allowed_hosts, reached through
+// vibeD's egress proxy. Nothing else is allowed. The bootstrap token is passed as a secret_env value, which vibeD
 // keeps in a Kubernetes Secret owned by the job, never in the job's spec.
 package vibed
 
@@ -256,9 +257,6 @@ func (e *Executor) Provision(ctx context.Context, spec executor.CellSpec) (execu
 	if err := spec.Validate(); err != nil {
 		return none, err
 	}
-	if len(spec.EgressAllow) > 0 {
-		return none, fmt.Errorf("%w: egress allowlist (vibeD Cells reach only the control plane)", executor.ErrUnsupported)
-	}
 	if spec.Resources.PIDs != 0 {
 		return none, fmt.Errorf("%w: process limit (vibeD has no per-job process limit)", executor.ErrUnsupported)
 	}
@@ -328,6 +326,11 @@ func (e *Executor) jobCreate(ref string, spec executor.CellSpec, labels map[stri
 		Labels:          &labels,
 		StopGracePeriod: &grace,
 		Egress:          &vibedapi.JobEgress{AllowedServices: &e.cfg.Services},
+	}
+	// External hosts go through vibeD's egress proxy, over HTTP(S).
+	if len(spec.EgressAllow) > 0 {
+		hosts := slices.Clone(spec.EgressAllow)
+		body.Egress.AllowedHosts = &hosts
 	}
 	if len(spec.Command) > 0 {
 		cmd := spec.Command

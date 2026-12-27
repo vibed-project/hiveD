@@ -67,6 +67,12 @@ func TestPolicyHandler_ApplyValidates(t *testing.T) {
 		{"negative max children", &v1alpha1.PolicySpec{Limits: &v1alpha1.PolicyLimits{MaxChildren: -1}}, connect.CodeInvalidArgument},
 		{"zero limits timeout", &v1alpha1.PolicySpec{Limits: &v1alpha1.PolicyLimits{Timeout: durationpb.New(0)}}, connect.CodeInvalidArgument},
 		{"zero limits mean no ceiling", &v1alpha1.PolicySpec{Limits: &v1alpha1.PolicyLimits{}}, 0},
+		{"egress rules", egressPolicy([]string{"api.example.com", "*.example.org"}, []string{"admin.example.org"}), 0},
+		{"egress host with a port", egressPolicy([]string{"api.example.com:443"}, nil), connect.CodeInvalidArgument},
+		{"egress wildcard over a top-level domain", egressPolicy([]string{"*.com"}, nil), connect.CodeInvalidArgument},
+		{"egress host in upper case", egressPolicy(nil, []string{"Evil.com"}), connect.CodeInvalidArgument},
+		{"egress host listed twice", egressPolicy([]string{"a.example.com", "a.example.com"}, nil), connect.CodeInvalidArgument},
+		{"egress URL", egressPolicy([]string{"https://api.example.com"}, nil), connect.CodeInvalidArgument},
 	}
 	for i, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -222,6 +228,10 @@ func TestToolRiskClassIsAClosedSet(t *testing.T) {
 
 // An AgentVersion that no Run of could ever pass its Policies is refused at
 // apply, judged by the Policies that exist then.
+func egressPolicy(allow, deny []string) *v1alpha1.PolicySpec {
+	return &v1alpha1.PolicySpec{Egress: &v1alpha1.EgressRules{Allow: allow, Deny: deny}}
+}
+
 func TestAgentVersionApplyChecksItsPolicies(t *testing.T) {
 	s := store.NewMemoryStore()
 	seed(t, s, []string{"acme"}, "bot")
@@ -230,6 +240,7 @@ func TestAgentVersionApplyChecksItsPolicies(t *testing.T) {
 	for name, spec := range map[string]*v1alpha1.PolicySpec{
 		"ollama-only": {Models: &v1alpha1.ModelRules{Allow: []*v1alpha1.ModelMatcher{{Provider: "ollama"}}}},
 		"short":       {Limits: &v1alpha1.PolicyLimits{MaxSteps: 10, Timeout: durationpb.New(time.Minute)}},
+		"net":         {Egress: &v1alpha1.EgressRules{Allow: []string{"*.example.com"}, Deny: []string{"admin.example.com"}}},
 	} {
 		if _, err := policies.Apply(ctx, connect.NewRequest(&v1alpha1.ApplyPolicyRequest{Object: &v1alpha1.Policy{
 			Metadata: &v1alpha1.ObjectMeta{Colony: "acme", Name: name}, Spec: spec,
@@ -260,6 +271,17 @@ func TestAgentVersionApplyChecksItsPolicies(t *testing.T) {
 			Limits: &v1alpha1.LimitsSpec{MaxSteps: 11}}, connect.CodeFailedPrecondition, "max_steps 11"},
 		{"timeout over its own Policy", &v1alpha1.AgentVersionSpec{Policies: []string{"short"},
 			Limits: &v1alpha1.LimitsSpec{Timeout: durationpb.New(time.Hour)}}, connect.CodeFailedPrecondition, "limits.timeout"},
+		// No Policy allows it yet: one may be added before a Run, so the
+		// check when a Run is scheduled decides.
+		{"egress no Policy mentions", &v1alpha1.AgentVersionSpec{Runtime: &v1alpha1.RuntimeSpec{Egress: []string{"api.other.org"}}}, 0, ""},
+		{"egress its own Policy allows", &v1alpha1.AgentVersionSpec{Policies: []string{"net"},
+			Runtime: &v1alpha1.RuntimeSpec{Egress: []string{"api.example.com"}}}, 0, ""},
+		{"egress its own Policy does not allow", &v1alpha1.AgentVersionSpec{Policies: []string{"net"},
+			Runtime: &v1alpha1.RuntimeSpec{Egress: []string{"api.other.org"}}}, connect.CodeFailedPrecondition, "does not allow egress"},
+		{"egress its own Policy denies", &v1alpha1.AgentVersionSpec{Policies: []string{"net"},
+			Runtime: &v1alpha1.RuntimeSpec{Egress: []string{"admin.example.com"}}}, connect.CodeFailedPrecondition, "denies egress"},
+		{"egress host with a port", &v1alpha1.AgentVersionSpec{Runtime: &v1alpha1.RuntimeSpec{Egress: []string{"api.example.com:443"}}},
+			connect.CodeInvalidArgument, "spec.runtime.egress[0]"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.spec.Agent = "bot"

@@ -443,8 +443,8 @@ func (s *Scheduler) resolvePolicy(ctx context.Context, r *runs.Run, av *v1alpha1
 	return eff, err
 }
 
-// checkPolicy refuses a Run whose model a Policy denies or whose limits are
-// over a ceiling. It says what was refused, for the PolicyDenied Event.
+// checkPolicy refuses a Run whose model a Policy denies, whose limits are
+// over a ceiling, or that asks for egress no Policy grants. It says what was refused, for the PolicyDenied Event.
 func checkPolicy(eff *v1alpha1.EffectivePolicy, av *v1alpha1.AgentVersionSpec) (what, subject string, d *policy.Denial) {
 	if m := av.GetModel(); m.GetProvider() != "" || m.GetName() != "" {
 		if d := policy.CheckModel(eff, m.GetProvider(), m.GetName()); d != nil {
@@ -453,6 +453,9 @@ func checkPolicy(eff *v1alpha1.EffectivePolicy, av *v1alpha1.AgentVersionSpec) (
 	}
 	if d := policy.CheckLimits(eff, av.GetLimits()); d != nil {
 		return events.DeniedLimit, "limits", d
+	}
+	if host, d := policy.CheckEgressAll(eff, av.GetRuntime().GetEgress()); d != nil {
+		return events.DeniedEgress, host, d
 	}
 	return "", "", nil
 }
@@ -703,6 +706,11 @@ func (s *Scheduler) provision(ctx context.Context, r *runs.Run) error {
 	if err != nil {
 		return err
 	}
+	// Checked when the Run was scheduled; checked again before any Cell gets
+	// a host, against the same stored policy.
+	if host, d := policy.CheckEgressAll(r.Status.GetPolicy(), av.GetRuntime().GetEgress()); d != nil {
+		return s.fail(ctx, r, fmt.Sprintf("egress to %s: %v", host, d))
+	}
 	token, err := s.issuer.Bootstrap(identity.RunGrant{
 		Colony: r.Resource.Colony, Run: r.Resource.Name, Attempt: attempt,
 		Agent: r.Spec.GetAgentRef(), AgentVersion: r.Status.AgentVersionRef,
@@ -731,6 +739,8 @@ func (s *Scheduler) provision(ctx context.Context, r *runs.Run) error {
 		Image: s.image(av),
 		Env:   env,
 		Lane:  lane(r.Spec.GetExecutorHint(), av.GetRuntime().GetExecutor()),
+		// Granted by the Run's stored policy when it was scheduled.
+		EgressAllow: av.GetRuntime().GetEgress(),
 	})
 	switch {
 	case err == nil || errors.Is(err, executor.ErrAlreadyExists):

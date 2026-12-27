@@ -32,6 +32,9 @@ type Harness struct {
 	// Started applies the behaviour for Executors that run no code. It may
 	// be nil.
 	Started func(t *testing.T, h executor.CellHandle, b Behaviour)
+	// Egress says the Executor enforces CellSpec.EgressAllow. Without it, a
+	// spec that has one must be refused.
+	Egress bool
 }
 
 // Run executes the contract.
@@ -244,7 +247,19 @@ func Run(t *testing.T, h Harness) {
 	t.Run("rejects what it cannot do", func(t *testing.T) {
 		spec := h.Spec(h.NewID(), Behaviour{})
 		spec.EgressAllow = []string{"example.com:443"}
-		if _, err := ex.Provision(ctx, spec); !errors.Is(err, executor.ErrUnsupported) {
+		if _, err := ex.Provision(ctx, spec); !errors.Is(err, executor.ErrInvalidSpec) {
+			t.Fatalf("egress host with a port: %v, want ErrInvalidSpec", err)
+		}
+		spec.EgressAllow = []string{"example.com", "*.example.org"}
+		handle, err := ex.Provision(ctx, spec)
+		switch {
+		case h.Egress && err != nil:
+			t.Fatalf("egress allowlist: %v", err)
+		case h.Egress:
+			if err := ex.Destroy(ctx, handle); err != nil {
+				t.Fatalf("Destroy: %v", err)
+			}
+		case !errors.Is(err, executor.ErrUnsupported):
 			t.Fatalf("egress allowlist: %v, want ErrUnsupported", err)
 		}
 		bad := h.Spec(h.NewID(), Behaviour{})
@@ -254,7 +269,7 @@ func Run(t *testing.T, h Harness) {
 		}
 		secret := h.Spec(h.NewID(), Behaviour{})
 		secret.Env = map[string]string{"TOKEN": "sensitive\x00value"}
-		_, err := ex.Provision(ctx, secret)
+		_, err = ex.Provision(ctx, secret)
 		if !errors.Is(err, executor.ErrInvalidSpec) || strings.Contains(err.Error(), "sensitive") {
 			t.Fatalf("bad env: %v, want ErrInvalidSpec without the value", err)
 		}

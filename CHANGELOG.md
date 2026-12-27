@@ -24,6 +24,13 @@ between minor versions.
   `AgentVersion.spec.runtime.executor`, is passed to the Executor as the
   Cell's lane. The vibeD Executor fails a Run that asks for `fast` or an
   unknown lane; `local-docker` ignores it.
+- Egress granted by Policy (ADR-0009, "Update: egress"):
+  `AgentVersion.spec.runtime.egress` lists the external hosts an agent needs,
+  and a Policy's new `egress.allow` and `egress.deny` decide which it gets.
+  Egress is denied unless a Policy allows it. A Run that asks for a host that
+  is not granted fails at scheduling with a `PolicyDenied` Event (`what:
+  egress`). The vibeD Executor sends granted hosts as the job's
+  `allowed_hosts`; `local-docker` and the fake Executor refuse them.
 - `make test-vibed` runs the Executor contract against a real vibeD on Kind,
   and checks a Cell's token and network. The `vibeD` CI workflow runs it, on
   the vibeD commit `third_party/vibed/` pins, when the Executor, its vendored

@@ -398,7 +398,7 @@ system in three directories.
   and takes secrets by reference. vibeD's jobs, on its `main` after v0.8.0,
   have all of them, and hiveD's vibeD Executor (on `main`) uses them: one job
   per attempt, the bootstrap token as a job secret, and egress only to the
-  Keeper's and mindD's Services.
+  Keeper's and mindD's Services and to the external hosts a Policy grants.
 - **mindD** holds durable memory: `kv` for working state and checkpoints,
   `episodic` for the transcript and tool-call log, `semantic` for retrieval,
   `artifact` for large outputs, `lease` for coordination between sibling Runs.

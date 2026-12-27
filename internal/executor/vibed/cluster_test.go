@@ -72,12 +72,15 @@ func TestClusterContract(t *testing.T) {
 			}
 			return shellSpec(id, image, script, map[string]string{"PRINT": b.Print})
 		},
+		Egress: true,
 	})
 }
 
 // TestClusterCell checks what the contract cannot: the bootstrap token
-// reaches the Cell, and the Cell reaches the allowed Service but neither the
-// Kubernetes API nor the internet directly (TCP connects, not HTTP).
+// reaches the Cell, and the Cell reaches the allowed Service and its granted
+// host (example.com, through vibeD's proxy), but not another host, the
+// Kubernetes API or the internet directly (TCP connects, not HTTP). It needs
+// the cluster to reach example.com.
 func TestClusterCell(t *testing.T) {
 	service := os.Getenv("HIVED_TEST_VIBED_SERVICE")
 	if service == "" {
@@ -95,11 +98,13 @@ func TestClusterCell(t *testing.T) {
 	script := `sleep 5
 echo "token=$HIVED_BOOTSTRAP_TOKEN"
 if wget -Y off -q -T 5 -O /dev/null "$ALLOWED"; then echo allowed=ok; else echo allowed=blocked; fi
-if wget -q -T 5 -O /dev/null http://example.com/; then echo proxied=reached; else echo proxied=refused; fi
+if wget -q -T 10 -O /dev/null http://example.com/; then echo granted=reached; else echo granted=refused; fi
+if wget -q -T 10 -O /dev/null http://example.org/; then echo proxied=reached; else echo proxied=refused; fi
 if nc -z -w 5 kubernetes.default.svc 443; then echo apiserver=reached; else echo apiserver=blocked; fi
 if nc -z -w 5 1.1.1.1 443; then echo internet=reached; else echo internet=blocked; fi`
 	spec := shellSpec(executor.CellID{Colony: "acme", Run: "net", RunUID: "uid-net", Attempt: 1}, image, script,
 		map[string]string{EnvBootstrapToken: "bootstrap-token-for-the-cell", "ALLOWED": allowed})
+	spec.EgressAllow = []string{"example.com"}
 	h, err := ex.Provision(ctx, spec)
 	if err != nil {
 		t.Fatalf("Provision: %v", err)
@@ -130,7 +135,7 @@ if nc -z -w 5 1.1.1.1 443; then echo internet=reached; else echo internet=blocke
 	b, _ := io.ReadAll(rc)
 	_ = rc.Close()
 	out := string(b)
-	for _, want := range []string{"token=bootstrap-token-for-the-cell", "allowed=ok", "proxied=refused", "apiserver=blocked", "internet=blocked"} {
+	for _, want := range []string{"token=bootstrap-token-for-the-cell", "allowed=ok", "granted=reached", "proxied=refused", "apiserver=blocked", "internet=blocked"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log lacks %q:\n%s", want, out)
 		}

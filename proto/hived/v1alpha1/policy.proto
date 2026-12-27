@@ -25,6 +25,17 @@ message PolicySpec {
   // Approvals lists the tool calls that wait for a person to decide.
   repeated ApprovalRule approvals = 3;
   PolicyLimits limits = 4;
+  EgressRules egress = 5;
+}
+
+// EgressRules decide which of the hosts an AgentVersion asks for in
+// spec.runtime.egress its Cells may reach. Each entry is a host name or a
+// "*.example.com" wildcard. Unlike tools, egress is denied unless a Policy
+// allows it: a host is granted when at least one Policy's allow covers it,
+// every Policy with an allow list covers it, and no deny overlaps it.
+message EgressRules {
+  repeated string allow = 1;
+  repeated string deny = 2;
 }
 
 // ToolMatcher matches a Tool resource by name, optionally narrowed to some of

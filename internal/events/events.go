@@ -82,15 +82,17 @@ func ToolCalled(r Ref, attempt int32, step int64, callID, tool, outcome string, 
 
 // Things a Policy can refuse, for PolicyDenied.
 const (
-	DeniedTool  = "tool"
-	DeniedModel = "model"
-	DeniedLimit = "limit"
+	DeniedTool   = "tool"
+	DeniedModel  = "model"
+	DeniedLimit  = "limit"
+	DeniedEgress = "egress"
 )
 
-// PolicyDenied records that a Policy refused a tool, a model or a limit. what
-// is one of the Denied constants, subject names what was refused (a tool, a
-// model or a limit field), and reason is the Policy's reason. Arguments are
-// not in it.
+// PolicyDenied records that a Policy refused a tool, a model, a limit or an
+// egress host. what is one of the Denied constants, subject names what was
+// refused (a tool, a model, a limit field or a host), and reason is the
+// Policy's reason. policy is empty when no Policy allowed egress. Arguments
+// are not in it.
 func PolicyDenied(r Ref, attempt int32, what, subject, policy, reason string) store.Event {
 	return event(r, TypePolicyDenied, map[string]any{
 		"attempt": attempt, "what": what, "subject": subject, "policy": policy, "reason": reason,
