@@ -171,9 +171,10 @@ change an agent, create a new version.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `executor` | string | A **hint**, not a binding assignment. See ADR-0003. |
+| `executor` | string | A **hint**, not a binding assignment: the Executor lane, which a Run's `executorHint` overrides. See ADR-0003. |
 | `image` | string | |
 | `env` | map | |
+| `egress` | []string | On `main`, not yet released. External hosts the agent needs, each a lower-case host name such as `api.example.com` or a wildcard such as `*.example.com`, without a port or scheme; at most 64. A Cell reaches none of them unless a [Policy](#egress) allows it, and only with an Executor that enforces egress: the vibeD Executor, through vibeD's egress proxy over HTTP(S). With `local-docker` a Run that is granted any fails. |
 
 `spec.limits` (LimitsSpec):
 
@@ -370,9 +371,10 @@ defines the language.
 **What is enforced.** In v0.3.x a Policy is stored and validated but changes
 nothing a Run can do. Since v0.4.0 the Keeper enforces the
 `tools`, `models`, `limits` and `approvals` sections (see
-[Enforcement](#enforcement) and [Approval gates](#approval-gates) below).
+[Enforcement](#enforcement) and [Approval gates](#approval-gates) below). On
+`main`, not yet released, it also enforces `egress` (see [Egress](#egress)).
 
-`spec` has up to four sections, each optional. An empty spec restricts
+`spec` has up to five sections, each optional. An empty spec restricts
 nothing.
 
 | Field | Type | Meaning |
@@ -383,6 +385,8 @@ nothing.
 | `models.deny` | []ModelMatcher | Models a Run may never use. |
 | `approvals` | []ApprovalRule | Tool calls that wait for a person to approve or deny them. |
 | `limits` | PolicyLimits | Ceilings on the AgentVersion's limits. |
+| `egress.allow` | []string | External hosts a Run's Cells may reach, of those its AgentVersion asks for in `spec.runtime.egress`. A host name or a `*.example.com` wildcard. On `main`, not yet released. |
+| `egress.deny` | []string | Hosts a Run's Cells may never reach. Deny wins. |
 
 ToolMatcher sets exactly one of `tool` and `riskClass`:
 
@@ -424,7 +428,7 @@ is missing fails; a missing Policy never means "no rules".
 | Where | What happens |
 |---|---|
 | AgentVersion apply | Refused with `FailedPrecondition` if a Policy that exists then denies its model or sets a ceiling below one of its limits. A convenience: scheduling is the check that counts. |
-| Scheduling | The Run fails if a Policy denies its model, a limit is over a ceiling, a named Policy is missing, or a child's parent Run is gone. Each declared tool a Policy takes away is recorded once as a `PolicyDenied` Event. |
+| Scheduling | The Run fails if a Policy denies its model, a limit is over a ceiling, an egress host is not granted (on `main`), a named Policy is missing, or a child's parent Run is gone. Each declared tool a Policy takes away is recorded once as a `PolicyDenied` Event. |
 | Tool list | The Tool Broker leaves out every tool the Run's Policies deny. `spawn_run` goes too when no allowed `AGENT` Tool is left. |
 | Tool call | A call to a denied tool is refused with `PermissionDenied` and a `PolicyDenied` Event, and nothing is sent. |
 | Model Gateway | A call to a denied model is refused (`model_not_allowed`), with a `PolicyDenied` Event. |
@@ -436,12 +440,40 @@ is missing fails; a missing Policy never means "no rules".
 Tool without a risk class, so forgetting to classify a Tool never makes it
 less guarded.
 
+### Egress
+
+On `main`, not yet released. Unlike tools and models, **egress is denied unless
+a Policy allows it**: an AgentVersion that asks for a host in
+`spec.runtime.egress` does not get it just by asking. Each host it asks for is
+granted only when:
+
+- at least one of the Run's Policies has an `egress.allow` entry that covers
+  it,
+- every Policy with an `egress.allow` list covers it, and
+- no `egress.deny` entry overlaps it.
+
+`*.example.com` covers `api.example.com`, `a.b.example.com` and
+`*.cdn.example.com`, but not `example.com`. A deny that overlaps a wildcard the
+AgentVersion asks for refuses the whole wildcard: denying `admin.example.com`
+refuses a request for `*.example.com`, so ask for the hosts you need by name.
+
+The check is made when the Run is scheduled, against the Policies copied into
+it, and a Run with a host that is not granted fails with a `PolicyDenied`
+Event (`what: egress`, the host as `subject`). Its `policy` is empty when no
+Policy allows egress at all. At AgentVersion apply, only a host that an
+existing Policy refuses is an error; that no Policy allows a host yet is not,
+since one may be added to the Colony before a Run. The granted hosts are given
+to the Executor, which enforces them. See
+[Running Cells in vibeD](./quickstart.md#running-cells-in-vibed).
+
 ### Validation and an example
 
 The Keeper refuses with `InvalidArgument`: a matcher with both or neither of
 `tool` and `riskClass`, an unknown risk class, `serverTools` without `tool`,
-a model matcher without `provider`, a negative limit, and a timeout that is
-not positive or, for an approval, over 24 hours. Unknown fields are refused
+a model matcher without `provider`, a negative limit, a timeout that is
+not positive or, for an approval, over 24 hours, and an egress host that is
+not a lower-case host name or a `*.` wildcard over at least two labels (so not
+`*.com`), has a port or scheme, or is listed twice. Unknown fields are refused
 as for every kind, so a misspelt rule never silently allows something.
 
 `status`: `conditions`, `observedGeneration`.
@@ -474,6 +506,10 @@ spec:
     maxTokens: 200000
     timeout: 1800s
     maxChildren: 4
+  egress:
+    allow:
+      - api.github.com
+      - "*.githubusercontent.com"
 ```
 
 ### Approval gates
@@ -540,7 +576,7 @@ Keeper-emitted, written by the Scheduler and the Tool Broker:
 | `ToolCalled` | A Tool Broker call returned, was repeated or was denied. The Broker writes it, not the Drone. |
 | `ApprovalRequested` | Since v0.4.0. A Policy holds a tool call for a person. The payload names the `approval`, `tool`, `risk_class`, `policy` and `deadline`. |
 | `ApprovalDecided` | Since v0.4.0. An Approval was decided: `decision` is `approved`, `denied` or `expired`, with `decided_by` and `reason`. |
-| `PolicyDenied` | Since v0.4.0. A Policy refused a tool, a model or a limit. The payload names `what` (`tool`, `model` or `limit`), the `subject` (a tool by the name the model calls it, such as `files__write`; a model as `provider/name`), the `policy` and its `reason`. Written by the Scheduler, the Tool Broker and the Model Gateway. |
+| `PolicyDenied` | Since v0.4.0. A Policy refused a tool, a model or a limit, or (on `main`) an egress host. The payload names `what` (`tool`, `model`, `limit` or `egress`), the `subject` (a tool by the name the model calls it, such as `files__write`; a model as `provider/name`; a host), the `policy` (empty when no Policy allows egress) and its `reason`. Written by the Scheduler, the Tool Broker and the Model Gateway. |
 
 Drone-emitted, authenticated with the Run token:
 

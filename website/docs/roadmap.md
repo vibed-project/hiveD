@@ -183,6 +183,14 @@ contract runs against a real vibeD on Kind with `make test-vibed`, and in CI
 (the `vibeD` workflow) on changes to the Executor, on `main` and weekly. See
 [Running Cells in vibeD](./quickstart.md#running-cells-in-vibed).
 
+On `main`, not yet released: **egress granted by Policy.** An AgentVersion
+lists the external hosts it needs in `spec.runtime.egress`, and a Policy's new
+`egress` section allows or denies them. Unlike tools, egress is denied unless a
+Policy allows it. A Run asking for a host that is not granted fails at
+scheduling with a `PolicyDenied` Event; granted hosts reach the vibeD
+Executor, which sends them to vibeD's egress proxy. `local-docker` cannot
+enforce them, so such a Run fails there. See [Egress](./resources.md#egress).
+
 ## Explicitly out of scope until a later milestone
 
 These are not "coming soon". They are deliberately deferred, and a change that

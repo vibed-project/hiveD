@@ -272,6 +272,7 @@ func TestContract(t *testing.T) {
 			}
 			return executor.CellSpec{ID: id, Image: "registry.example/drone:1", Env: env}
 		},
+		Egress: true,
 	})
 }
 
@@ -383,7 +384,20 @@ func TestProvisionRequest(t *testing.T) {
 		t.Fatalf("allowed_services = %v", got)
 	}
 	if body.Egress.AllowedHosts != nil {
-		t.Fatalf("allowed_hosts = %v", *body.Egress.AllowedHosts)
+		t.Fatalf("allowed_hosts = %v without EgressAllow", *body.Egress.AllowedHosts)
+	}
+
+	_, err = ex.Provision(context.Background(), executor.CellSpec{
+		ID:          executor.CellID{Colony: "acme", Run: "r2", RunUID: "u2", Attempt: 1},
+		Image:       "registry.example/drone:1",
+		EgressAllow: []string{"api.example.com", "*.cdn.example.com"},
+	})
+	if err != nil {
+		t.Fatalf("Provision with egress: %v", err)
+	}
+	if got := f.created[1].Egress; got.AllowedHosts == nil || !slices.Equal(*got.AllowedHosts, []string{"api.example.com", "*.cdn.example.com"}) ||
+		len(*got.AllowedServices) != 2 {
+		t.Fatalf("egress = %+v", got)
 	}
 	if *body.Resources.Cpu != "500m" || *body.Resources.Memory != strconv.Itoa(256<<20) {
 		t.Fatalf("resources = %s %s", *body.Resources.Cpu, *body.Resources.Memory)
@@ -419,7 +433,6 @@ func TestProvisionRefuses(t *testing.T) {
 		{"fast lane", func(s *executor.CellSpec) { s.Lane = "fast" }},
 		{"unknown lane", func(s *executor.CellSpec) { s.Lane = "gpu" }},
 		{"pids", func(s *executor.CellSpec) { s.Resources.PIDs = 64 }},
-		{"egress", func(s *executor.CellSpec) { s.EgressAllow = []string{"example.com:443"} }},
 		{"run name too long for a label", func(s *executor.CellSpec) { s.ID.Run = strings.Repeat("a", 64) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

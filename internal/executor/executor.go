@@ -12,6 +12,8 @@ import (
 	"io"
 	"regexp"
 	"strings"
+
+	"github.com/vibed-project/hiveD/internal/policy"
 )
 
 var (
@@ -100,8 +102,11 @@ type CellSpec struct {
 	Resources Resources
 	// Lane is a hint (ADR-0003). Empty means no preference.
 	Lane string
-	// EgressAllow lists destinations beyond the control plane that the Cell
-	// may reach. Cells are deny-by-default.
+	// EgressAllow lists external hosts beyond the control plane that the
+	// Cell may reach: host names such as "api.example.com" or wildcards such
+	// as "*.example.com", without a port, granted by a Policy (ADR-0009).
+	// Cells are deny-by-default; an Executor that cannot enforce the list
+	// refuses the spec.
 	EgressAllow []string
 }
 
@@ -204,6 +209,14 @@ func (s CellSpec) Validate() error {
 	r := s.Resources
 	if r.MilliCPU < 0 || r.MemoryBytes < 0 || r.PIDs < 0 {
 		return fmt.Errorf("%w: resource limits must not be negative", ErrInvalidSpec)
+	}
+	if len(s.EgressAllow) > policy.MaxEgressHosts {
+		return fmt.Errorf("%w: at most %d egress hosts", ErrInvalidSpec, policy.MaxEgressHosts)
+	}
+	for _, h := range s.EgressAllow {
+		if err := policy.ValidEgressHost(h); err != nil {
+			return fmt.Errorf("%w: %v", ErrInvalidSpec, err)
+		}
 	}
 	return nil
 }

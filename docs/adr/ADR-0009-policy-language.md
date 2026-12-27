@@ -3,7 +3,8 @@
 ## Status
 Draft. M2 builds it in steps. The `Policy` resource shipped in v0.3.0
 (stored and validated). Enforcement of tools, models and limits, and approval
-gates, shipped in v0.4.0. See the update at the end for how the Drone's wait was
+gates, shipped in v0.4.0. Egress rules are on `main`, not yet in a release (see
+"Update: egress"). See the update at the end for how the Drone's wait was
 built.
 
 ## Context
@@ -160,8 +161,8 @@ the Run's phase becomes `WAITING_FOR_APPROVAL`.
 
 ### What v1 leaves out
 
-Egress rules (they need an Executor that enforces them, ADR-0003), memory data
-classes, cost caps, per-Session budgets, conditions on a call's arguments, time
+Egress rules (they need an Executor that enforces them, ADR-0003; added in M2
+once the vibeD Executor did, see "Update: egress"), memory data classes, cost caps, per-Session budgets, conditions on a call's arguments, time
 windows, and a general rule language. `ColonySpec.model_allowlist`, which
 nothing ever enforced, is superseded by `models` rules and is deprecated
 since v0.3.0.
@@ -222,3 +223,39 @@ created by the Broker, decided through `ApprovalService` (`Get`, `List`,
 `Decide`), and purged with the call record. `RUN_PHASE_WAITING_FOR_APPROVAL`
 is a Run with a Drone working on it, like `RUNNING`, for every check that asks
 whether a Run may act.
+
+## Update: egress
+
+Added in M2 with the vibeD Executor, which can enforce it (ADR-0003). On
+`main`, not yet in a release.
+
+- **What is asked for.** `AgentVersion.spec.runtime.egress` lists the external
+  hosts the agent needs: lower-case host names such as `api.example.com`, or
+  wildcards such as `*.example.com` over at least two labels, without a port
+  or scheme, at most 64. It is part of the immutable AgentVersion.
+- **What a Policy says.** A fifth section, `egress`, with `allow` and `deny`
+  lists in the same form.
+- **Denied unless allowed.** Unlike tools and models, egress is not granted by
+  the absence of rules. A host is granted only when at least one Policy's
+  `egress.allow` covers it, every Policy with an `egress.allow` list covers
+  it, and no `egress.deny` entry overlaps it. So adding a Policy still only
+  restricts, except that the first `allow` is what opens egress at all. The
+  reason: an AgentVersion is written by whoever registers an agent, and
+  network access out of a Cell is the largest thing a Run can be given. It
+  should need a Colony's or an AgentVersion's Policy to say so, not only the
+  agent's own declaration.
+- **Matching.** `*.example.com` covers `api.example.com`, deeper names and
+  narrower wildcards, but not `example.com`. A deny that overlaps a requested
+  wildcard refuses the whole wildcard, because an Executor cannot grant a
+  wildcard with a hole in it.
+- **When.** At scheduling, against the stored copy of the Policies, like the
+  model and limits checks: a host that is not granted fails the Run with a
+  `PolicyDenied` Event, `what: egress`, the host as its subject, and an empty
+  `policy` when no Policy allows egress. The Scheduler checks again before
+  each Cell is provisioned, against the same copy. At AgentVersion apply only
+  a host an existing Policy refuses is an error.
+- **Enforcement** is the Executor's (ADR-0003): the granted hosts are
+  `CellSpec.EgressAllow`. The vibeD Executor sends them as the job's
+  `allowed_hosts`, which vibeD's egress proxy enforces over HTTP(S).
+  `local-docker` cannot, so a Run granted any fails with `ErrUnsupported`
+  rather than running with more or less than it was granted.

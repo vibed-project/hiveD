@@ -93,8 +93,9 @@ What works:
 
 What does not work yet:
 
-- Policies say nothing about egress, memory, a call's arguments or cost, and
-  any operator of a Colony may decide its Approvals. In v0.3.x Policies were
+- In a release, Policies say nothing about egress (egress rules are on
+  `main`), and nothing about memory, a call's arguments or cost; any operator
+  of a Colony may decide its Approvals. In v0.3.x Policies were
   stored but not enforced.
 - In a release, Cells run only with `local-docker`. The vibeD Executor is on
   `main`, not in a release, and needs a vibeD release with jobs, which is not

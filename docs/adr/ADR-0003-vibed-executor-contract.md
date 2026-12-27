@@ -173,8 +173,10 @@ limit.
   mindD's Services, which the Keeper derives from `HIVED_CELL_KEEPER_URL`
   and `HIVED_MIND_ENDPOINT` (each must name a Service as
   `service.namespace`). The vibeD operator must list both in
-  `jobs.allowedServices`. No `allowed_hosts` are sent: `CellSpec.EgressAllow`
-  is refused with `ErrUnsupported` until a Policy can grant it.
+  `jobs.allowedServices`. The external hosts a Policy granted
+  (`CellSpec.EgressAllow`, ADR-0009 "Update: egress") are sent as
+  `allowed_hosts`, which vibeD's egress proxy enforces over HTTP(S); none are
+  sent otherwise.
 - **Lanes.** `Run.spec.executorHint`, else
   `AgentVersion.spec.runtime.executor`, becomes `CellSpec.Lane`. The Drone
   is a Linux binary in a container image, so it needs vibeD's general lane.

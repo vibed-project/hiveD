@@ -95,6 +95,7 @@ type PolicySpec struct {
 	// Approvals lists the tool calls that wait for a person to decide.
 	Approvals     []*ApprovalRule `protobuf:"bytes,3,rep,name=approvals,proto3" json:"approvals,omitempty"`
 	Limits        *PolicyLimits   `protobuf:"bytes,4,opt,name=limits,proto3" json:"limits,omitempty"`
+	Egress        *EgressRules    `protobuf:"bytes,5,opt,name=egress,proto3" json:"egress,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -157,6 +158,70 @@ func (x *PolicySpec) GetLimits() *PolicyLimits {
 	return nil
 }
 
+func (x *PolicySpec) GetEgress() *EgressRules {
+	if x != nil {
+		return x.Egress
+	}
+	return nil
+}
+
+// EgressRules decide which of the hosts an AgentVersion asks for in
+// spec.runtime.egress its Cells may reach. Each entry is a host name or a
+// "*.example.com" wildcard. Unlike tools, egress is denied unless a Policy
+// allows it: a host is granted when at least one Policy's allow covers it,
+// every Policy with an allow list covers it, and no deny overlaps it.
+type EgressRules struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Allow         []string               `protobuf:"bytes,1,rep,name=allow,proto3" json:"allow,omitempty"`
+	Deny          []string               `protobuf:"bytes,2,rep,name=deny,proto3" json:"deny,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EgressRules) Reset() {
+	*x = EgressRules{}
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EgressRules) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EgressRules) ProtoMessage() {}
+
+func (x *EgressRules) ProtoReflect() protoreflect.Message {
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EgressRules.ProtoReflect.Descriptor instead.
+func (*EgressRules) Descriptor() ([]byte, []int) {
+	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *EgressRules) GetAllow() []string {
+	if x != nil {
+		return x.Allow
+	}
+	return nil
+}
+
+func (x *EgressRules) GetDeny() []string {
+	if x != nil {
+		return x.Deny
+	}
+	return nil
+}
+
 // ToolMatcher matches a Tool resource by name, optionally narrowed to some of
 // an MCP server's tools, or every Tool of a risk class. Exactly one of tool
 // and risk_class is set.
@@ -176,7 +241,7 @@ type ToolMatcher struct {
 
 func (x *ToolMatcher) Reset() {
 	*x = ToolMatcher{}
-	mi := &file_hived_v1alpha1_policy_proto_msgTypes[2]
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -188,7 +253,7 @@ func (x *ToolMatcher) String() string {
 func (*ToolMatcher) ProtoMessage() {}
 
 func (x *ToolMatcher) ProtoReflect() protoreflect.Message {
-	mi := &file_hived_v1alpha1_policy_proto_msgTypes[2]
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -201,7 +266,7 @@ func (x *ToolMatcher) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolMatcher.ProtoReflect.Descriptor instead.
 func (*ToolMatcher) Descriptor() ([]byte, []int) {
-	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{2}
+	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ToolMatcher) GetTool() string {
@@ -237,7 +302,7 @@ type ToolRules struct {
 
 func (x *ToolRules) Reset() {
 	*x = ToolRules{}
-	mi := &file_hived_v1alpha1_policy_proto_msgTypes[3]
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -249,7 +314,7 @@ func (x *ToolRules) String() string {
 func (*ToolRules) ProtoMessage() {}
 
 func (x *ToolRules) ProtoReflect() protoreflect.Message {
-	mi := &file_hived_v1alpha1_policy_proto_msgTypes[3]
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -262,7 +327,7 @@ func (x *ToolRules) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolRules.ProtoReflect.Descriptor instead.
 func (*ToolRules) Descriptor() ([]byte, []int) {
-	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{3}
+	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ToolRules) GetAllow() []*ToolMatcher {
@@ -292,7 +357,7 @@ type ModelMatcher struct {
 
 func (x *ModelMatcher) Reset() {
 	*x = ModelMatcher{}
-	mi := &file_hived_v1alpha1_policy_proto_msgTypes[4]
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -304,7 +369,7 @@ func (x *ModelMatcher) String() string {
 func (*ModelMatcher) ProtoMessage() {}
 
 func (x *ModelMatcher) ProtoReflect() protoreflect.Message {
-	mi := &file_hived_v1alpha1_policy_proto_msgTypes[4]
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -317,7 +382,7 @@ func (x *ModelMatcher) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelMatcher.ProtoReflect.Descriptor instead.
 func (*ModelMatcher) Descriptor() ([]byte, []int) {
-	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{4}
+	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ModelMatcher) GetProvider() string {
@@ -345,7 +410,7 @@ type ModelRules struct {
 
 func (x *ModelRules) Reset() {
 	*x = ModelRules{}
-	mi := &file_hived_v1alpha1_policy_proto_msgTypes[5]
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -357,7 +422,7 @@ func (x *ModelRules) String() string {
 func (*ModelRules) ProtoMessage() {}
 
 func (x *ModelRules) ProtoReflect() protoreflect.Message {
-	mi := &file_hived_v1alpha1_policy_proto_msgTypes[5]
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -370,7 +435,7 @@ func (x *ModelRules) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelRules.ProtoReflect.Descriptor instead.
 func (*ModelRules) Descriptor() ([]byte, []int) {
-	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{5}
+	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ModelRules) GetAllow() []*ModelMatcher {
@@ -403,7 +468,7 @@ type ApprovalRule struct {
 
 func (x *ApprovalRule) Reset() {
 	*x = ApprovalRule{}
-	mi := &file_hived_v1alpha1_policy_proto_msgTypes[6]
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -415,7 +480,7 @@ func (x *ApprovalRule) String() string {
 func (*ApprovalRule) ProtoMessage() {}
 
 func (x *ApprovalRule) ProtoReflect() protoreflect.Message {
-	mi := &file_hived_v1alpha1_policy_proto_msgTypes[6]
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -428,7 +493,7 @@ func (x *ApprovalRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovalRule.ProtoReflect.Descriptor instead.
 func (*ApprovalRule) Descriptor() ([]byte, []int) {
-	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{6}
+	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ApprovalRule) GetTool() string {
@@ -473,7 +538,7 @@ type PolicyLimits struct {
 
 func (x *PolicyLimits) Reset() {
 	*x = PolicyLimits{}
-	mi := &file_hived_v1alpha1_policy_proto_msgTypes[7]
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -485,7 +550,7 @@ func (x *PolicyLimits) String() string {
 func (*PolicyLimits) ProtoMessage() {}
 
 func (x *PolicyLimits) ProtoReflect() protoreflect.Message {
-	mi := &file_hived_v1alpha1_policy_proto_msgTypes[7]
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -498,7 +563,7 @@ func (x *PolicyLimits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PolicyLimits.ProtoReflect.Descriptor instead.
 func (*PolicyLimits) Descriptor() ([]byte, []int) {
-	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{7}
+	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *PolicyLimits) GetMaxSteps() int64 {
@@ -539,7 +604,7 @@ type PolicyStatus struct {
 
 func (x *PolicyStatus) Reset() {
 	*x = PolicyStatus{}
-	mi := &file_hived_v1alpha1_policy_proto_msgTypes[8]
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -551,7 +616,7 @@ func (x *PolicyStatus) String() string {
 func (*PolicyStatus) ProtoMessage() {}
 
 func (x *PolicyStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_hived_v1alpha1_policy_proto_msgTypes[8]
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -564,7 +629,7 @@ func (x *PolicyStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PolicyStatus.ProtoReflect.Descriptor instead.
 func (*PolicyStatus) Descriptor() ([]byte, []int) {
-	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{8}
+	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PolicyStatus) GetConditions() []*Condition {
@@ -594,7 +659,7 @@ type EffectivePolicy struct {
 
 func (x *EffectivePolicy) Reset() {
 	*x = EffectivePolicy{}
-	mi := &file_hived_v1alpha1_policy_proto_msgTypes[9]
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -606,7 +671,7 @@ func (x *EffectivePolicy) String() string {
 func (*EffectivePolicy) ProtoMessage() {}
 
 func (x *EffectivePolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_hived_v1alpha1_policy_proto_msgTypes[9]
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -619,7 +684,7 @@ func (x *EffectivePolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EffectivePolicy.ProtoReflect.Descriptor instead.
 func (*EffectivePolicy) Descriptor() ([]byte, []int) {
-	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{9}
+	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *EffectivePolicy) GetPolicies() []*AppliedPolicy {
@@ -644,7 +709,7 @@ type AppliedPolicy struct {
 
 func (x *AppliedPolicy) Reset() {
 	*x = AppliedPolicy{}
-	mi := &file_hived_v1alpha1_policy_proto_msgTypes[10]
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -656,7 +721,7 @@ func (x *AppliedPolicy) String() string {
 func (*AppliedPolicy) ProtoMessage() {}
 
 func (x *AppliedPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_hived_v1alpha1_policy_proto_msgTypes[10]
+	mi := &file_hived_v1alpha1_policy_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -669,7 +734,7 @@ func (x *AppliedPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppliedPolicy.ProtoReflect.Descriptor instead.
 func (*AppliedPolicy) Descriptor() ([]byte, []int) {
-	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{10}
+	return file_hived_v1alpha1_policy_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *AppliedPolicy) GetName() string {
@@ -708,13 +773,17 @@ const file_hived_v1alpha1_policy_proto_rawDesc = "" +
 	"\x06Policy\x126\n" +
 	"\bmetadata\x18\x01 \x01(\v2\x1a.hived.v1alpha1.ObjectMetaR\bmetadata\x12.\n" +
 	"\x04spec\x18\x02 \x01(\v2\x1a.hived.v1alpha1.PolicySpecR\x04spec\x124\n" +
-	"\x06status\x18\x03 \x01(\v2\x1c.hived.v1alpha1.PolicyStatusR\x06status\"\xe3\x01\n" +
+	"\x06status\x18\x03 \x01(\v2\x1c.hived.v1alpha1.PolicyStatusR\x06status\"\x98\x02\n" +
 	"\n" +
 	"PolicySpec\x12/\n" +
 	"\x05tools\x18\x01 \x01(\v2\x19.hived.v1alpha1.ToolRulesR\x05tools\x122\n" +
 	"\x06models\x18\x02 \x01(\v2\x1a.hived.v1alpha1.ModelRulesR\x06models\x12:\n" +
 	"\tapprovals\x18\x03 \x03(\v2\x1c.hived.v1alpha1.ApprovalRuleR\tapprovals\x124\n" +
-	"\x06limits\x18\x04 \x01(\v2\x1c.hived.v1alpha1.PolicyLimitsR\x06limits\"c\n" +
+	"\x06limits\x18\x04 \x01(\v2\x1c.hived.v1alpha1.PolicyLimitsR\x06limits\x123\n" +
+	"\x06egress\x18\x05 \x01(\v2\x1b.hived.v1alpha1.EgressRulesR\x06egress\"7\n" +
+	"\vEgressRules\x12\x14\n" +
+	"\x05allow\x18\x01 \x03(\tR\x05allow\x12\x12\n" +
+	"\x04deny\x18\x02 \x03(\tR\x04deny\"c\n" +
 	"\vToolMatcher\x12\x12\n" +
 	"\x04tool\x18\x01 \x01(\tR\x04tool\x12!\n" +
 	"\fserver_tools\x18\x02 \x03(\tR\vserverTools\x12\x1d\n" +
@@ -770,45 +839,47 @@ func file_hived_v1alpha1_policy_proto_rawDescGZIP() []byte {
 	return file_hived_v1alpha1_policy_proto_rawDescData
 }
 
-var file_hived_v1alpha1_policy_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_hived_v1alpha1_policy_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_hived_v1alpha1_policy_proto_goTypes = []any{
 	(*Policy)(nil),              // 0: hived.v1alpha1.Policy
 	(*PolicySpec)(nil),          // 1: hived.v1alpha1.PolicySpec
-	(*ToolMatcher)(nil),         // 2: hived.v1alpha1.ToolMatcher
-	(*ToolRules)(nil),           // 3: hived.v1alpha1.ToolRules
-	(*ModelMatcher)(nil),        // 4: hived.v1alpha1.ModelMatcher
-	(*ModelRules)(nil),          // 5: hived.v1alpha1.ModelRules
-	(*ApprovalRule)(nil),        // 6: hived.v1alpha1.ApprovalRule
-	(*PolicyLimits)(nil),        // 7: hived.v1alpha1.PolicyLimits
-	(*PolicyStatus)(nil),        // 8: hived.v1alpha1.PolicyStatus
-	(*EffectivePolicy)(nil),     // 9: hived.v1alpha1.EffectivePolicy
-	(*AppliedPolicy)(nil),       // 10: hived.v1alpha1.AppliedPolicy
-	(*ObjectMeta)(nil),          // 11: hived.v1alpha1.ObjectMeta
-	(*durationpb.Duration)(nil), // 12: google.protobuf.Duration
-	(*Condition)(nil),           // 13: hived.v1alpha1.Condition
+	(*EgressRules)(nil),         // 2: hived.v1alpha1.EgressRules
+	(*ToolMatcher)(nil),         // 3: hived.v1alpha1.ToolMatcher
+	(*ToolRules)(nil),           // 4: hived.v1alpha1.ToolRules
+	(*ModelMatcher)(nil),        // 5: hived.v1alpha1.ModelMatcher
+	(*ModelRules)(nil),          // 6: hived.v1alpha1.ModelRules
+	(*ApprovalRule)(nil),        // 7: hived.v1alpha1.ApprovalRule
+	(*PolicyLimits)(nil),        // 8: hived.v1alpha1.PolicyLimits
+	(*PolicyStatus)(nil),        // 9: hived.v1alpha1.PolicyStatus
+	(*EffectivePolicy)(nil),     // 10: hived.v1alpha1.EffectivePolicy
+	(*AppliedPolicy)(nil),       // 11: hived.v1alpha1.AppliedPolicy
+	(*ObjectMeta)(nil),          // 12: hived.v1alpha1.ObjectMeta
+	(*durationpb.Duration)(nil), // 13: google.protobuf.Duration
+	(*Condition)(nil),           // 14: hived.v1alpha1.Condition
 }
 var file_hived_v1alpha1_policy_proto_depIdxs = []int32{
-	11, // 0: hived.v1alpha1.Policy.metadata:type_name -> hived.v1alpha1.ObjectMeta
+	12, // 0: hived.v1alpha1.Policy.metadata:type_name -> hived.v1alpha1.ObjectMeta
 	1,  // 1: hived.v1alpha1.Policy.spec:type_name -> hived.v1alpha1.PolicySpec
-	8,  // 2: hived.v1alpha1.Policy.status:type_name -> hived.v1alpha1.PolicyStatus
-	3,  // 3: hived.v1alpha1.PolicySpec.tools:type_name -> hived.v1alpha1.ToolRules
-	5,  // 4: hived.v1alpha1.PolicySpec.models:type_name -> hived.v1alpha1.ModelRules
-	6,  // 5: hived.v1alpha1.PolicySpec.approvals:type_name -> hived.v1alpha1.ApprovalRule
-	7,  // 6: hived.v1alpha1.PolicySpec.limits:type_name -> hived.v1alpha1.PolicyLimits
-	2,  // 7: hived.v1alpha1.ToolRules.allow:type_name -> hived.v1alpha1.ToolMatcher
-	2,  // 8: hived.v1alpha1.ToolRules.deny:type_name -> hived.v1alpha1.ToolMatcher
-	4,  // 9: hived.v1alpha1.ModelRules.allow:type_name -> hived.v1alpha1.ModelMatcher
-	4,  // 10: hived.v1alpha1.ModelRules.deny:type_name -> hived.v1alpha1.ModelMatcher
-	12, // 11: hived.v1alpha1.ApprovalRule.timeout:type_name -> google.protobuf.Duration
-	12, // 12: hived.v1alpha1.PolicyLimits.timeout:type_name -> google.protobuf.Duration
-	13, // 13: hived.v1alpha1.PolicyStatus.conditions:type_name -> hived.v1alpha1.Condition
-	10, // 14: hived.v1alpha1.EffectivePolicy.policies:type_name -> hived.v1alpha1.AppliedPolicy
-	1,  // 15: hived.v1alpha1.AppliedPolicy.spec:type_name -> hived.v1alpha1.PolicySpec
-	16, // [16:16] is the sub-list for method output_type
-	16, // [16:16] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	9,  // 2: hived.v1alpha1.Policy.status:type_name -> hived.v1alpha1.PolicyStatus
+	4,  // 3: hived.v1alpha1.PolicySpec.tools:type_name -> hived.v1alpha1.ToolRules
+	6,  // 4: hived.v1alpha1.PolicySpec.models:type_name -> hived.v1alpha1.ModelRules
+	7,  // 5: hived.v1alpha1.PolicySpec.approvals:type_name -> hived.v1alpha1.ApprovalRule
+	8,  // 6: hived.v1alpha1.PolicySpec.limits:type_name -> hived.v1alpha1.PolicyLimits
+	2,  // 7: hived.v1alpha1.PolicySpec.egress:type_name -> hived.v1alpha1.EgressRules
+	3,  // 8: hived.v1alpha1.ToolRules.allow:type_name -> hived.v1alpha1.ToolMatcher
+	3,  // 9: hived.v1alpha1.ToolRules.deny:type_name -> hived.v1alpha1.ToolMatcher
+	5,  // 10: hived.v1alpha1.ModelRules.allow:type_name -> hived.v1alpha1.ModelMatcher
+	5,  // 11: hived.v1alpha1.ModelRules.deny:type_name -> hived.v1alpha1.ModelMatcher
+	13, // 12: hived.v1alpha1.ApprovalRule.timeout:type_name -> google.protobuf.Duration
+	13, // 13: hived.v1alpha1.PolicyLimits.timeout:type_name -> google.protobuf.Duration
+	14, // 14: hived.v1alpha1.PolicyStatus.conditions:type_name -> hived.v1alpha1.Condition
+	11, // 15: hived.v1alpha1.EffectivePolicy.policies:type_name -> hived.v1alpha1.AppliedPolicy
+	1,  // 16: hived.v1alpha1.AppliedPolicy.spec:type_name -> hived.v1alpha1.PolicySpec
+	17, // [17:17] is the sub-list for method output_type
+	17, // [17:17] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_hived_v1alpha1_policy_proto_init() }
@@ -823,7 +894,7 @@ func file_hived_v1alpha1_policy_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hived_v1alpha1_policy_proto_rawDesc), len(file_hived_v1alpha1_policy_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

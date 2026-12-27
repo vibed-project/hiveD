@@ -33,6 +33,14 @@ func (h *harness) policyEvents(run string) []map[string]any {
 	return out
 }
 
+func egressRules(allow, deny []string) *v1alpha1.PolicySpec {
+	return &v1alpha1.PolicySpec{Egress: &v1alpha1.EgressRules{Allow: allow, Deny: deny}}
+}
+
+func wantsEgress(hosts ...string) func(*v1alpha1.AgentVersionSpec) {
+	return func(v *v1alpha1.AgentVersionSpec) { v.Runtime.Egress = hosts }
+}
+
 func stepsCeiling(steps int64) *v1alpha1.PolicySpec {
 	return &v1alpha1.PolicySpec{Limits: &v1alpha1.PolicyLimits{MaxSteps: steps}}
 }
@@ -101,6 +109,20 @@ func TestPolicyRefusesARunItCannotAllow(t *testing.T) {
 			change:   func(v *v1alpha1.AgentVersionSpec) { v.Limits = &v1alpha1.LimitsSpec{MaxSteps: 11} },
 			failure:  "limits.max_steps 11 is over its ceiling of 10",
 			eventFor: "limit",
+		},
+		{
+			name:     "egress not allowed",
+			policy:   egressRules([]string{"api.example.com"}, nil),
+			change:   wantsEgress("api.example.com", "evil.example.com"),
+			failure:  `Policy "rules": does not allow egress to evil.example.com`,
+			eventFor: "egress",
+		},
+		{
+			name:     "egress denied",
+			policy:   egressRules([]string{"*.example.com"}, []string{"admin.example.com"}),
+			change:   wantsEgress("*.example.com"),
+			failure:  "denies egress to *.example.com",
+			eventFor: "egress",
 		},
 		{
 			name:    "missing Policy",
@@ -211,5 +233,57 @@ func TestNoPolicyMeansNoRestriction(t *testing.T) {
 	}
 	if limits := h.droneIn("r1", 1).mustBootstrap().GetManifest().GetAgentVersion().GetSpec().GetLimits(); limits.GetMaxSteps() != 0 {
 		t.Fatalf("manifest limits = %v, want the AgentVersion's", limits)
+	}
+}
+
+// Egress is denied unless a Policy allows it: with no Policy at all, a Run
+// that asks for a host fails, and the Event names no Policy.
+func TestEgressNeedsAPolicy(t *testing.T) {
+	h := newHarness(t)
+	h.exec.AcceptEgress()
+	h.apply("AgentVersion", "acme", "bot-v1", version(wantsEgress("api.example.com")))
+	h.newRun("r1")
+	h.tick()
+	status := h.expect("r1", failed, 0)
+	if !strings.Contains(status.GetMessage(), "no Policy allows egress to api.example.com") || h.exec.provisions != 0 {
+		t.Fatalf("message %q after %d provisions", status.GetMessage(), h.exec.provisions)
+	}
+	evs := h.policyEvents("r1")
+	if len(evs) != 1 || evs[0]["what"] != "egress" || evs[0]["subject"] != "api.example.com" || evs[0]["policy"] != "" {
+		t.Fatalf("PolicyDenied events = %v", evs)
+	}
+}
+
+// Granted hosts reach the Executor, on every attempt.
+func TestGrantedEgressReachesTheCell(t *testing.T) {
+	h := newHarness(t)
+	h.exec.AcceptEgress()
+	h.apply("Colony", "", "acme", &v1alpha1.ColonySpec{Policies: []string{"net"}})
+	h.apply("Policy", "acme", "net", egressRules([]string{"*.example.com"}, nil))
+	h.apply("AgentVersion", "acme", "bot-v1", version(wantsEgress("api.example.com", "*.cdn.example.com")))
+	h.newRun("r1")
+	h.tick()
+	h.expect("r1", scheduling, 1)
+	spec, err := h.exec.Spec(h.oneCell(1))
+	if err != nil || strings.Join(spec.EgressAllow, ",") != "api.example.com,*.cdn.example.com" {
+		t.Fatalf("EgressAllow = %v, err %v", spec.EgressAllow, err)
+	}
+	if evs := h.policyEvents("r1"); len(evs) != 0 {
+		t.Fatalf("PolicyDenied events = %v", evs)
+	}
+}
+
+// An Executor that cannot enforce egress fails a Run that was granted some,
+// rather than running it with less or more than it was granted.
+func TestGrantedEgressOnAnExecutorWithoutIt(t *testing.T) {
+	h := newHarness(t)
+	h.apply("Colony", "", "acme", &v1alpha1.ColonySpec{Policies: []string{"net"}})
+	h.apply("Policy", "acme", "net", egressRules([]string{"api.example.com"}, nil))
+	h.apply("AgentVersion", "acme", "bot-v1", version(wantsEgress("api.example.com")))
+	h.newRun("r1")
+	h.tick()
+	status := h.expect("r1", failed, 1)
+	if !strings.Contains(status.GetMessage(), "egress allowlist") {
+		t.Fatalf("message = %q", status.GetMessage())
 	}
 }

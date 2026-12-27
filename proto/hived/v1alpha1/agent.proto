@@ -56,6 +56,11 @@ message RuntimeSpec {
   string executor = 1;
   string image = 2;
   map<string, string> env = 3;
+  // Egress lists the external hosts the agent needs to reach, each a host
+  // name such as "api.example.com" or a "*.example.com" wildcard, without a
+  // port. A Cell reaches none of them unless a Policy allows it (ADR-0009),
+  // and only through an Executor that enforces egress (ADR-0003).
+  repeated string egress = 4;
 }
 
 message LimitsSpec {

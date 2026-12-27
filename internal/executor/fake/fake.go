@@ -21,6 +21,9 @@ type Executor struct {
 	// changed is closed and replaced on every change, waking log followers.
 	changed chan struct{}
 	failure error
+	// egress makes Provision accept an egress allowlist, as an Executor
+	// that enforces one does.
+	egress bool
 }
 
 type cell struct {
@@ -34,6 +37,14 @@ var _ executor.Executor = (*Executor)(nil)
 // New returns an empty fake Executor.
 func New() *Executor {
 	return &Executor{cells: map[string]*cell{}, changed: make(chan struct{})}
+}
+
+// AcceptEgress makes Provision accept CellSpec.EgressAllow, as an Executor
+// that enforces an egress allowlist does. By default it refuses it.
+func (e *Executor) AcceptEgress() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.egress = true
 }
 
 // FailNextProvision makes the next Provision return err and create nothing.
@@ -90,11 +101,11 @@ func (e *Executor) Provision(ctx context.Context, spec executor.CellSpec) (execu
 	if err := spec.Validate(); err != nil {
 		return executor.CellHandle{}, err
 	}
-	if len(spec.EgressAllow) > 0 {
-		return executor.CellHandle{}, fmt.Errorf("%w: egress allowlist", executor.ErrUnsupported)
-	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	if len(spec.EgressAllow) > 0 && !e.egress {
+		return executor.CellHandle{}, fmt.Errorf("%w: egress allowlist", executor.ErrUnsupported)
+	}
 	if err := e.failure; err != nil {
 		e.failure = nil
 		return executor.CellHandle{}, err

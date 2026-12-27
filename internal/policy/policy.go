@@ -161,12 +161,17 @@ func load(ctx context.Context, rs store.ResourceStore, colony, name string) (*v1
 }
 
 // Denial says which Policy refused something and why. A nil Denial allows.
+// Policy is empty when no single Policy refused, as when egress is asked for
+// and no Policy allows it.
 type Denial struct {
 	Policy string
 	Reason string
 }
 
 func (d *Denial) Error() string {
+	if d.Policy == "" {
+		return d.Reason
+	}
 	return fmt.Sprintf("Policy %q: %s", d.Policy, d.Reason)
 }
 

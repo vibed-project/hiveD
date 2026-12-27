@@ -161,6 +161,9 @@ func agentVersionToResource(av *v1alpha1.AgentVersion) (store.Resource, error) {
 	if err := validatePolicyNames(av.GetSpec().GetPolicies()); err != nil {
 		return store.Resource{}, err
 	}
+	if err := validateEgressHosts("spec.runtime.egress", av.GetSpec().GetRuntime().GetEgress()); err != nil {
+		return store.Resource{}, err
+	}
 	spec, err := marshalSpec(av.GetSpec())
 	if err != nil {
 		return store.Resource{}, err
@@ -256,6 +259,11 @@ func (h *AgentVersionHandler) checkPolicies(ctx context.Context, colony string, 
 	}
 	if d := policy.CheckLimits(eff, spec.GetLimits()); d != nil {
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("api: spec.limits: %w", d))
+	}
+	// Only a Policy that refuses a host is an error here. That no Policy
+	// allows it yet is not: one may be added to the Colony before a Run.
+	if _, d := policy.CheckEgressAll(eff, spec.GetRuntime().GetEgress()); d != nil && d.Policy != "" {
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("api: spec.runtime.egress: %w", d))
 	}
 	return nil
 }

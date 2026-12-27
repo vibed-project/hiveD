@@ -87,6 +87,12 @@ func validatePolicySpec(spec *v1alpha1.PolicySpec) error {
 			}
 		}
 	}
+	if err := validateEgressHosts("spec.egress.allow", spec.GetEgress().GetAllow()); err != nil {
+		return err
+	}
+	if err := validateEgressHosts("spec.egress.deny", spec.GetEgress().GetDeny()); err != nil {
+		return err
+	}
 	limits := spec.GetLimits()
 	if limits.GetMaxSteps() < 0 {
 		return invalidArgument("api: spec.limits.max_steps must not be negative")
@@ -101,6 +107,25 @@ func validatePolicySpec(spec *v1alpha1.PolicySpec) error {
 		if err := validateDuration("spec.limits.timeout", limits.GetTimeout()); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// validateEgressHosts checks a list of egress hosts (ADR-0009): at most
+// policy.MaxEgressHosts, each a host name or a *.domain wildcard, no repeats.
+func validateEgressHosts(field string, hosts []string) error {
+	if len(hosts) > policy.MaxEgressHosts {
+		return invalidArgument(fmt.Sprintf("api: %s has %d hosts, at most %d are allowed", field, len(hosts), policy.MaxEgressHosts))
+	}
+	seen := map[string]bool{}
+	for i, h := range hosts {
+		if err := policy.ValidEgressHost(h); err != nil {
+			return invalidArgument(fmt.Sprintf("api: %s[%d]: %v", field, i, err))
+		}
+		if seen[h] {
+			return invalidArgument(fmt.Sprintf("api: %s[%d]: %q is listed twice", field, i, h))
+		}
+		seen[h] = true
 	}
 	return nil
 }
