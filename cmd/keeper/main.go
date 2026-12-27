@@ -126,6 +126,11 @@ func runServe() error {
 		}
 	}
 
+	if cfg.OIDCIssuer != "" {
+		options = append(options, api.WithLogin(api.LoginInfo{
+			Issuer: cfg.OIDCIssuer, ClientID: cfg.OIDCClientID, Audience: cfg.OIDCAudience, Scopes: cfg.OIDCScopes,
+		}))
+	}
 	handler := api.NewHandler(resourceStore, resourceStore, verifier, logger, ready, options...)
 
 	// connect-go serves gRPC, which needs HTTP/2. Enabling unencrypted HTTP/2

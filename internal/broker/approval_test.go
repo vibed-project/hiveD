@@ -62,7 +62,7 @@ func (h *harness) approvals() []store.Approval {
 func (h *harness) decide(name string, state store.ApprovalState, reason string) {
 	h.t.Helper()
 	d := approval.New(h.store, h.store, h.store, nil, nil)
-	if _, err := d.Decide(context.Background(), "acme", name, state, "alice", reason); err != nil {
+	if _, err := d.Decide(context.Background(), "acme", name, state, store.Decider{Subject: "alice"}, reason); err != nil {
 		h.t.Fatal(err)
 	}
 }

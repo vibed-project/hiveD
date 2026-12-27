@@ -176,11 +176,44 @@ enforces it after v0.3.0; v0.3.0 and older ignore it.
 
 Operator tokens are signed with the Keeper's own key by
 `hived-keeper token issue`, so whoever can read that key can issue any token.
-See [Authentication in the quickstart](./quickstart.md#authentication) for
-issuing and using them. Planned
-([#74](https://github.com/vibed-project/hiveD/issues/74)): operators sign in
-through one configured OIDC issuer, and signed operator tokens stay for
-automation.
+They stay the way to authenticate automation. See
+[Authentication in the quickstart](./quickstart.md#authentication) for
+issuing and using them.
+
+On `main`, not yet released
+([#74](https://github.com/vibed-project/hiveD/issues/74)): **people sign in
+with OIDC.** With `HIVED_OIDC_ISSUER` set, the Keeper also accepts an OIDC ID
+token or access token (a JWT) from that one issuer as an operator credential.
+It checks:
+
+1. the signature, with the issuer's published key set (RSA, ECDSA or Ed25519;
+   never `none` or HMAC), and a `kid` the key set has;
+2. `iss` is exactly `HIVED_OIDC_ISSUER`;
+3. `aud` contains `HIVED_OIDC_AUDIENCE` (by default `HIVED_OIDC_CLIENT_ID`);
+4. `exp`, and `nbf` if present, with the same 60 seconds of clock skew as
+   Keeper tokens;
+5. `sub` is present, and the Colonies claim (`HIVED_OIDC_COLONIES_CLAIM`,
+   default `hived_colonies`) names exactly one Colony, which the person may
+   manage, or `*` for every Colony. A string or a list of one both work. A
+   token without the claim, or with several Colonies, is refused.
+
+The person is then an operator, as with an operator token for that Colony
+or for all of them, and is known by `(iss, sub)`: a Run they create acts
+[on their behalf](#on-whose-behalf), and an Approval they decide records
+both (`decidedBy`, `decidedByIss`, and `decided_by`, `decided_by_iss` in
+`ApprovalDecided`). The Keeper reads the issuer's discovery document the
+first time it needs it, so it starts while the issuer is down. Until it can
+read it, every OIDC token is refused, and it tries again at most every 10
+seconds. Keeper tokens are unaffected. A token shaped like a JWT goes only
+to the OIDC check, and a Keeper token only to the Keeper's own, so neither
+can be mistaken for the other. Without `HIVED_OIDC_ISSUER`, the default, a
+JWT is refused as before and the Keeper makes no call to any issuer.
+
+`hived login` signs in with the OAuth 2.0 device flow, which needs no
+browser on the machine running `hived`. The Keeper publishes what it needs
+at `/.well-known/hived-login.json`: the issuer, client ID, audience and
+scopes. The IdP needs a public client with the device grant, and the
+Colonies claim in its tokens. See the [CLI](./cli.md#hived-login).
 
 ## Options for platforms that have them
 

@@ -139,6 +139,11 @@ The Keeper is configured entirely through environment variables.
 | `HIVED_TRUSTED_KEYS_FILE` | none | More public keys to accept, one hex key per line, for rotation (since v0.2.0) |
 | `HIVED_HIVE_NAME` | `default` | Written into every token and checked on verification (since v0.2.0) |
 | `HIVED_INSECURE_DEV_AUTH` | `false` | Accept every request without a token. Local development only; the compose stack sets it (since v0.2.0) |
+| `HIVED_OIDC_ISSUER` | none | On `main`. Also accept OIDC tokens from this issuer, so people sign in with `hived login`. See [People and automation](./authentication.md#people-and-automation-at-the-keeper). It cannot be combined with insecure dev auth |
+| `HIVED_OIDC_CLIENT_ID` | none | On `main`. The public OAuth client `hived login` uses, with the device grant |
+| `HIVED_OIDC_AUDIENCE` | `HIVED_OIDC_CLIENT_ID` | On `main`. What an OIDC token's `aud` must contain. Set it when the CLI sends access tokens for an API audience instead of ID tokens |
+| `HIVED_OIDC_COLONIES_CLAIM` | `hived_colonies` | On `main`. The claim naming the one Colony a person manages, or `*` for all |
+| `HIVED_OIDC_SCOPES` | `openid,profile,offline_access` | On `main`. The scopes `hived login` asks for |
 
 ### Running Cells
 
@@ -479,6 +484,18 @@ per-token revocation: to cut access early, replace the signing key and restart.
 To rotate without cutting access, also list the old public key in
 `HIVED_TRUSTED_KEYS_FILE` until its tokens expire. The Keeper does not
 terminate TLS, so put TLS in front of it before sending tokens over a network.
+
+People can sign in with the deployment's OIDC identity provider instead (on
+`main`, not yet released). Set `HIVED_OIDC_ISSUER` and `HIVED_OIDC_CLIENT_ID`
+on the Keeper, give people the `hived_colonies` claim, and then:
+
+```bash
+hived --server https://keeper.example.internal login
+hived --server https://keeper.example.internal --colony acme get agents
+```
+
+Operator tokens keep working alongside, for automation. See
+[People and automation](./authentication.md#people-and-automation-at-the-keeper).
 
 Every token the Keeper issues names the one service it is for in `aud`, and
 the Keeper refuses a token meant for another service (on `main`, not yet

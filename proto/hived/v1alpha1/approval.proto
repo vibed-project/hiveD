@@ -49,9 +49,13 @@ message Approval {
   google.protobuf.Timestamp requested_at = 12;
   // Deadline is when a pending Approval expires.
   google.protobuf.Timestamp deadline = 13;
-  // DecidedBy is the subject of the operator credential that decided, or
-  // "hived-keeper" for an Approval that expired.
+  // DecidedBy is the OIDC subject of the person who decided, the subject of
+  // the operator token that did, or "hived-keeper" for an Approval that
+  // expired.
   string decided_by = 14;
   google.protobuf.Timestamp decided_at = 15;
   string reason = 16;
+  // DecidedByIss is the OIDC issuer of a person who decided, with decided_by
+  // their subject. Empty for an operator token and for the Keeper.
+  string decided_by_iss = 17;
 }

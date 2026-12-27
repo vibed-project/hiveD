@@ -66,6 +66,21 @@ build in M1.
   default lifetime is 8 hours and the longest is 7 days, which verification
   enforces as well as issuance. `hived-keeper token issue` signs them with the
   signing key itself, so access to that key is full authority over the hive.
+  They remain the credential for automation.
+- **People** (hiveD#74). With `HIVED_OIDC_ISSUER` set, the Keeper also accepts
+  an OIDC ID or access token from that one issuer as an operator credential,
+  and the Principal names the person by `(iss, sub)`. The Colony comes from
+  one claim (`hived_colonies` by default): exactly one Colony, or `*` for all,
+  so a person maps onto the same two scopes as an operator token. Several
+  Colonies per person would need a principal with a set of Colonies, which
+  every check that reads "no Colony" as "every Colony" would have to learn
+  first; it is left for later. The JWT is checked with the issuer's
+  published keys, its `iss`, its `aud` and its lifetime with the same 60 s
+  skew; PASETO and JWT are told apart by form, so neither verifier sees the
+  other's tokens. JWT's algorithm choice is the issuer's here, not hiveD's:
+  `none` and HMAC are never accepted. Discovery happens on first use, and
+  while the issuer is unreachable OIDC tokens are refused. `hived login`
+  uses the device grant and keeps the token per Keeper.
 - **Bootstrap tokens** (at most 15 minutes) may only call
   `DroneService/Bootstrap`. Single use per attempt is enforced by that
   handler, not by the token.

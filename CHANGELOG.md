@@ -11,6 +11,17 @@ between minor versions.
 
 ### Added
 
+- Operator sign-in with OIDC (#74): with `HIVED_OIDC_ISSUER` and
+  `HIVED_OIDC_CLIENT_ID` set, the Keeper also accepts OIDC ID or access
+  tokens from that one issuer, verified against its published keys, `iss`,
+  `aud` (`HIVED_OIDC_AUDIENCE`) and lifetime. The Colony comes from the
+  `hived_colonies` claim (`HIVED_OIDC_COLONIES_CLAIM`): one Colony, or `*`.
+  `hived login` signs in with the device flow and keeps the token per Keeper,
+  renewing it; `hived logout` forgets it. The Keeper publishes the sign-in
+  details at `/.well-known/hived-login.json`. A person's decision on an
+  Approval records their issuer in the new `Approval.decidedByIss` and in
+  `ApprovalDecided` as `decided_by_iss` (migration 00007). Operator tokens
+  are unchanged, and without `HIVED_OIDC_ISSUER` nothing changes.
 - The vibeD Executor (M2): `HIVED_EXECUTOR=vibed`, with `HIVED_VIBED_URL`,
   `HIVED_VIBED_TOKEN_FILE` and `HIVED_VIBED_STOP_GRACE`, runs each Cell as a
   vibeD job (ADR-0003). The bootstrap token goes to vibeD as a job secret,

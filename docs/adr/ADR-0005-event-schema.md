@@ -33,7 +33,7 @@ carries the Keeper's view of the Run):
 | `ToolCalled` | a Tool Broker call returned, was repeated, or was denied (ADR-0007) | `attempt`, `step`, `call_id`, `tool`, `outcome`, `is_error`, `replayed`, `latency_ms` |
 | `PolicyDenied` | a Policy refused a tool, a model or a limit (ADR-0009) | `attempt`, `what`, `subject`, `policy`, `reason` |
 | `ApprovalRequested` | a Policy holds a tool call for a person (ADR-0009) | `attempt`, `step`, `call_id`, `approval`, `tool`, `risk_class`, `policy`, `deadline` |
-| `ApprovalDecided` | an Approval was approved, denied or expired | `attempt`, `call_id`, `approval`, `decision`, `decided_by`, `reason` |
+| `ApprovalDecided` | an Approval was approved, denied or expired | `attempt`, `call_id`, `approval`, `decision`, `decided_by`, `reason`; `decided_by_iss` for a person |
 
 **Drone-emitted** (authenticated with the Run token; the Keeper's
 interceptor rejects any Event whose `colony`/`run` differ from the token's
@@ -111,7 +111,8 @@ before its first attempt. A Run token may not append it.
 With approval gates (ADR-0009), the Tool Broker appends `ApprovalRequested`
 when a Policy holds a tool call, and `ApprovalDecided` is appended when the
 Approval is decided: by an operator through `ApprovalService.Decide`
-(`decided_by` is the operator token's subject), or by the Keeper when the
+(`decided_by` is the operator token's subject, or a signed-in person's OIDC
+subject with `decided_by_iss` their issuer, hiveD#74), or by the Keeper when the
 deadline passes or the Run ends (`decided_by` is `hived-keeper`, `decision` is
 `expired`). The held call's arguments are not in either payload; the
 Approval holds them and is purged with the call record. A Run token may not

@@ -60,7 +60,7 @@ func approvalToProto(a store.Approval) (*v1alpha1.Approval, error) {
 		Name: a.Name, Colony: a.Colony, Run: a.Run, Attempt: a.Attempt, Step: a.Step, CallId: a.CallID,
 		Tool: a.Tool, RiskClass: a.RiskClass, Policy: a.Policy, Arguments: args,
 		State: approvalStateToProto(a.State), RequestedAt: toTimestamp(a.RequestedAt),
-		Deadline: toTimestamp(a.Deadline), DecidedBy: a.DecidedBy, DecidedAt: toTimestamp(a.DecidedAt),
+		Deadline: toTimestamp(a.Deadline), DecidedBy: a.DecidedBy, DecidedByIss: a.DecidedByIss, DecidedAt: toTimestamp(a.DecidedAt),
 		Reason: a.Reason,
 	}, nil
 }
@@ -122,13 +122,17 @@ func (h *ApprovalHandler) List(ctx context.Context, req *connect.Request[v1alpha
 	return connect.NewResponse(out), nil
 }
 
-// decider names who decides: the subject of the operator's credential.
-func decider(ctx context.Context) string {
+// decider names who decides: a signed-in person by issuer and subject, else
+// the subject of the operator's credential.
+func decider(ctx context.Context) store.Decider {
 	p, _ := identity.PrincipalFromContext(ctx)
-	if p.Subject != "" {
-		return p.Subject
+	if !p.Person.IsZero() {
+		return store.Decider{Subject: p.Person.Subject, Issuer: p.Person.Issuer}
 	}
-	return string(p.Kind)
+	if p.Subject != "" {
+		return store.Decider{Subject: p.Subject}
+	}
+	return store.Decider{Subject: string(p.Kind)}
 }
 
 func (h *ApprovalHandler) Decide(ctx context.Context, req *connect.Request[v1alpha1.DecideApprovalRequest]) (*connect.Response[v1alpha1.Approval], error) {
@@ -187,7 +191,7 @@ func (h *ApprovalHandler) expireIfStale(ctx context.Context, a store.Approval) (
 		return a, mapStoreErr(err)
 	}
 	if err != nil || r.Resource.UID != a.RunUID || runs.Terminal(r.Status.Phase) {
-		got, derr := h.desk.Decide(ctx, a.Colony, a.Name, store.ApprovalExpired, approval.Keeper, approval.ReasonRunEnded)
+		got, derr := h.desk.Decide(ctx, a.Colony, a.Name, store.ApprovalExpired, store.Decider{Subject: approval.Keeper}, approval.ReasonRunEnded)
 		if derr != nil && !errors.Is(derr, store.ErrConflict) {
 			return a, mapStoreErr(derr)
 		}

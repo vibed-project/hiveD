@@ -217,6 +217,13 @@ audience, a Run token for a service the Keeper's configuration allows for
 that server, or a named secret. Cells never hold them. See
 [Tool credentials](./resources.md#tool-credentials).
 
+On `main`, not yet released: **operator sign-in with OIDC.** With
+`HIVED_OIDC_ISSUER` set, people sign in with `hived login` through the
+deployment's identity provider, get a Colony from a claim, and are recorded
+by `(iss, sub)` in the Runs they create and the Approvals they decide.
+Operator tokens stay for automation. See
+[People and automation](./authentication.md#people-and-automation-at-the-keeper).
+
 ## Explicitly out of scope until a later milestone
 
 These are not "coming soon". They are deliberately deferred, and a change that

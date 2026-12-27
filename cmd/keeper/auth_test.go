@@ -23,10 +23,11 @@ func TestNewVerifier_Modes(t *testing.T) {
 		t.Fatal(err)
 	}
 	tests := []struct {
-		name    string
-		cfg     config.Config
-		wantErr bool
-		wantDev bool
+		name     string
+		cfg      config.Config
+		wantErr  bool
+		wantDev  bool
+		wantOIDC bool
 	}{
 		{name: "nothing configured", cfg: config.Config{HiveName: "h"}, wantErr: true},
 		{name: "explicit dev auth", cfg: config.Config{HiveName: "h", InsecureDevAuth: true}, wantDev: true},
@@ -34,6 +35,10 @@ func TestNewVerifier_Modes(t *testing.T) {
 		{name: "dev auth with key", cfg: config.Config{HiveName: "h", InsecureDevAuth: true, SigningKeyFile: keyFile}, wantErr: true},
 		{name: "missing key file", cfg: config.Config{HiveName: "h", SigningKeyFile: keyFile + ".none"}, wantErr: true},
 		{name: "missing trusted file", cfg: config.Config{HiveName: "h", SigningKeyFile: keyFile, TrustedKeysFile: keyFile + ".none"}, wantErr: true},
+		{name: "OIDC", cfg: config.Config{HiveName: "h", SigningKeyFile: keyFile, OIDCIssuer: "https://id.example.com", OIDCAudience: "hived-cli"}, wantOIDC: true},
+		{name: "OIDC without a signing key", cfg: config.Config{HiveName: "h", OIDCIssuer: "https://id.example.com", OIDCAudience: "hived-cli"}, wantErr: true},
+		{name: "OIDC with dev auth", cfg: config.Config{HiveName: "h", InsecureDevAuth: true, OIDCIssuer: "https://id.example.com", OIDCAudience: "hived-cli"}, wantErr: true},
+		{name: "OIDC over plain http", cfg: config.Config{HiveName: "h", SigningKeyFile: keyFile, OIDCIssuer: "http://id.example.com", OIDCAudience: "hived-cli"}, wantErr: true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -46,6 +51,10 @@ func TestNewVerifier_Modes(t *testing.T) {
 			}
 			if _, isDev := v.(identity.InsecureDevVerifier); isDev != tc.wantDev {
 				t.Fatalf("verifier = %T, wantDev %v", v, tc.wantDev)
+			}
+			// Without OIDC the Keeper verifies only its own tokens, as before.
+			if _, isOIDC := v.(identity.Verifiers); isOIDC != tc.wantOIDC {
+				t.Fatalf("verifier = %T, wantOIDC %v", v, tc.wantOIDC)
 			}
 		})
 	}

@@ -28,6 +28,18 @@ type Config struct {
 	TrustedKeysFile string
 	// InsecureDevAuth accepts every request without a token. Off by default.
 	InsecureDevAuth bool
+	// OIDCIssuer turns on operator sign-in with OIDC tokens from this issuer
+	// (hiveD#74). Empty, the default, accepts only the Keeper's own tokens.
+	OIDCIssuer string
+	// OIDCAudience must be in an OIDC token's aud. Default OIDCClientID.
+	OIDCAudience string
+	// OIDCClientID is the public client `hived login` signs in as. The
+	// Keeper only publishes it.
+	OIDCClientID string
+	// OIDCColoniesClaim names the claim that grants a Colony, or "*".
+	OIDCColoniesClaim string
+	// OIDCScopes are what `hived login` asks for, published with the client.
+	OIDCScopes []string
 
 	// Executor names the backend that runs Cells. Empty, the default, means
 	// the Keeper schedules nothing. The others are "local-docker" and "vibed".
@@ -126,6 +138,12 @@ func FromEnv() (Config, error) {
 		SigningKeyFile:  os.Getenv("HIVED_SIGNING_KEY_FILE"),
 		TrustedKeysFile: os.Getenv("HIVED_TRUSTED_KEYS_FILE"),
 
+		OIDCIssuer:        os.Getenv("HIVED_OIDC_ISSUER"),
+		OIDCClientID:      os.Getenv("HIVED_OIDC_CLIENT_ID"),
+		OIDCAudience:      os.Getenv("HIVED_OIDC_AUDIENCE"),
+		OIDCColoniesClaim: getenv("HIVED_OIDC_COLONIES_CLAIM", "hived_colonies"),
+		OIDCScopes:        splitList(getenv("HIVED_OIDC_SCOPES", "openid,profile,offline_access")),
+
 		Executor:        os.Getenv("HIVED_EXECUTOR"),
 		EngineSocket:    getenv("HIVED_ENGINE_SOCKET", "/var/run/docker.sock"),
 		KeeperContainer: os.Getenv("HIVED_KEEPER_CONTAINER"),
@@ -200,6 +218,12 @@ func FromEnv() (Config, error) {
 		}
 		c.InsecureDevAuth = b
 	}
+	if c.OIDCAudience == "" {
+		c.OIDCAudience = c.OIDCClientID
+	}
+	if c.OIDCIssuer != "" && c.OIDCAudience == "" {
+		return Config{}, fmt.Errorf("config: HIVED_OIDC_ISSUER needs HIVED_OIDC_CLIENT_ID or HIVED_OIDC_AUDIENCE")
+	}
 	if v := os.Getenv("HIVED_AUTO_MIGRATE"); v != "" {
 		b, err := strconv.ParseBool(v)
 		if err != nil {
@@ -215,4 +239,15 @@ func getenv(key, def string) string {
 		return v
 	}
 	return def
+}
+
+// splitList splits a comma-separated list, dropping blanks.
+func splitList(s string) []string {
+	var out []string
+	for _, e := range strings.Split(s, ",") {
+		if e = strings.TrimSpace(e); e != "" {
+			out = append(out, e)
+		}
+	}
+	return out
 }

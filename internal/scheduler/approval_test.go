@@ -122,7 +122,7 @@ func TestAWaitingRunWithNothingOpenResumes(t *testing.T) {
 	h, d := started(t)
 	d.mustBootstrap()
 	name := h.hold("r1", h.clock.Now().Add(time.Hour))
-	if _, err := h.store.DecideApproval(context.Background(), "acme", name, store.ApprovalApproved, "alice", "", h.clock.Now()); err != nil {
+	if _, err := h.store.DecideApproval(context.Background(), "acme", name, store.ApprovalApproved, store.Decider{Subject: "alice"}, "", h.clock.Now()); err != nil {
 		t.Fatal(err)
 	}
 	h.expect("r1", waiting, 1)

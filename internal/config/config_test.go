@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -95,5 +96,38 @@ func TestVibed(t *testing.T) {
 				t.Fatalf("config = %+v", c)
 			}
 		})
+	}
+}
+
+func TestOIDCIsOffByDefault(t *testing.T) {
+	for _, k := range []string{"HIVED_OIDC_ISSUER", "HIVED_OIDC_CLIENT_ID", "HIVED_OIDC_AUDIENCE", "HIVED_OIDC_COLONIES_CLAIM", "HIVED_OIDC_SCOPES"} {
+		t.Setenv(k, "")
+	}
+	c, err := FromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.OIDCIssuer != "" || c.OIDCAudience != "" {
+		t.Fatalf("OIDC = %q, %q; want off", c.OIDCIssuer, c.OIDCAudience)
+	}
+}
+
+func TestOIDCSettings(t *testing.T) {
+	t.Setenv("HIVED_OIDC_ISSUER", "https://id.example.com/realms/hive")
+	t.Setenv("HIVED_OIDC_CLIENT_ID", "hived-cli")
+	t.Setenv("HIVED_OIDC_AUDIENCE", "")
+	t.Setenv("HIVED_OIDC_COLONIES_CLAIM", "groups")
+	t.Setenv("HIVED_OIDC_SCOPES", "openid, groups ,")
+	c, err := FromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.OIDCAudience != "hived-cli" || c.OIDCColoniesClaim != "groups" || strings.Join(c.OIDCScopes, ",") != "openid,groups" {
+		t.Fatalf("config = %+v", c)
+	}
+
+	t.Setenv("HIVED_OIDC_CLIENT_ID", "")
+	if _, err := FromEnv(); err == nil {
+		t.Fatal("an issuer without a client or audience was accepted")
 	}
 }

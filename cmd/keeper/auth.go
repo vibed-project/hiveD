@@ -17,8 +17,8 @@ import (
 // so a configured key never looks like protection that is not there.
 func newVerifier(cfg config.Config, logger *slog.Logger) (identity.Verifier, error) {
 	if cfg.InsecureDevAuth {
-		if cfg.SigningKeyFile != "" || cfg.TrustedKeysFile != "" {
-			return nil, errors.New("HIVED_INSECURE_DEV_AUTH cannot be combined with signing or trusted keys")
+		if cfg.SigningKeyFile != "" || cfg.TrustedKeysFile != "" || cfg.OIDCIssuer != "" {
+			return nil, errors.New("HIVED_INSECURE_DEV_AUTH cannot be combined with signing or trusted keys or OIDC")
 		}
 		logger.Warn("INSECURE DEV AUTH IS ON: every request is accepted without a token; never expose this Keeper")
 		return identity.InsecureDevVerifier{}, nil
@@ -43,7 +43,18 @@ func newVerifier(cfg config.Config, logger *slog.Logger) (identity.Verifier, err
 		}
 		keys = append(keys, more...)
 	}
-	return identity.NewTokenVerifier(cfg.HiveName, keys...)
+	tv, err := identity.NewTokenVerifier(cfg.HiveName, keys...)
+	if err != nil || cfg.OIDCIssuer == "" {
+		return tv, err
+	}
+	ov, err := identity.NewOIDCVerifier(identity.OIDCConfig{
+		Issuer: cfg.OIDCIssuer, Audience: cfg.OIDCAudience, ColoniesClaim: cfg.OIDCColoniesClaim,
+	})
+	if err != nil {
+		return nil, err
+	}
+	logger.Info("operator sign-in with OIDC is on", "issuer", cfg.OIDCIssuer, "audience", cfg.OIDCAudience, "colonies_claim", cfg.OIDCColoniesClaim)
+	return identity.Verifiers{Keeper: tv, OIDC: ov}, nil
 }
 
 const keyUsage = "usage: hived-keeper key generate --out <file>"

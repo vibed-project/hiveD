@@ -10,28 +10,57 @@ import (
 	v1alpha1connect "github.com/vibed-project/hiveD/gen/hived/v1alpha1/hivedv1alpha1connect"
 )
 
-// authInterceptor attaches --token as a bearer token on every outbound
-// request when set. A Keeper running with insecure dev auth ignores it.
+// authInterceptor attaches a bearer token on every outbound request: --token
+// when set, else the sign-in `hived login` kept for --server, if any. A
+// Keeper running with insecure dev auth ignores it.
 //
 // This implements connect.Interceptor rather than using
 // connect.UnaryInterceptorFunc: that helper's WrapStreamingClient is a no-op,
 // so the header was silently absent on watch streams and `hived watch` would
 // have started failing auth on day one of M1.
-type authInterceptor struct{ token string }
+type authInterceptor struct {
+	token func(context.Context) (string, error)
+}
 
 func (i authInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-		req.Header().Set("Authorization", "Bearer "+i.token)
+		token, err := i.token(ctx)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeUnauthenticated, err)
+		}
+		if token != "" {
+			req.Header().Set("Authorization", "Bearer "+token)
+		}
 		return next(ctx, req)
 	}
 }
 
 func (i authInterceptor) WrapStreamingClient(next connect.StreamingClientFunc) connect.StreamingClientFunc {
 	return func(ctx context.Context, spec connect.Spec) connect.StreamingClientConn {
+		token, err := i.token(ctx)
+		if err != nil {
+			return &failedConn{StreamingClientConn: next(ctx, spec), err: connect.NewError(connect.CodeUnauthenticated, err)}
+		}
 		conn := next(ctx, spec)
-		conn.RequestHeader().Set("Authorization", "Bearer "+i.token)
+		if token != "" {
+			conn.RequestHeader().Set("Authorization", "Bearer "+token)
+		}
 		return conn
 	}
+}
+
+// failedConn fails a stream whose credential could not be had, before
+// anything is sent.
+type failedConn struct {
+	connect.StreamingClientConn
+	err error
+}
+
+func (c *failedConn) Send(any) error    { return c.err }
+func (c *failedConn) Receive(any) error { return c.err }
+func (c *failedConn) CloseRequest() error {
+	_ = c.StreamingClientConn.CloseRequest()
+	return nil
 }
 
 func (i authInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
@@ -39,10 +68,11 @@ func (i authInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc)
 }
 
 func clientOptions() []connect.ClientOption {
+	token := func(context.Context) (string, error) { return flags.token, nil }
 	if flags.token == "" {
-		return nil
+		token = signedInToken
 	}
-	return []connect.ClientOption{connect.WithInterceptors(authInterceptor{token: flags.token})}
+	return []connect.ClientOption{connect.WithInterceptors(authInterceptor{token: token})}
 }
 
 // httpClient bounds how long the CLI waits on a server that accepts the

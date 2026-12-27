@@ -83,6 +83,17 @@ Limits of the current implementation:
   tokens over any network.
 - Operator tokens last at most 7 days, and the Keeper rejects any issued for
   longer.
+- With `HIVED_OIDC_ISSUER` set (on `main`, not yet released), OIDC tokens from
+  that issuer are operator credentials too, and the issuer then decides who
+  is an operator of which Colony, through the `hived_colonies` claim. Give
+  that claim only to the people who should manage a Colony, and `*` only to
+  hive administrators: a hive-wide person can do anything a hive-wide
+  operator token can. The Keeper trusts the issuer's published keys over
+  TLS, so the issuer must use `https` (plain `http` only on loopback).
+  Revoking a person at the issuer takes effect when their current token
+  expires, so keep token lifetimes short. `hived login` keeps tokens,
+  including a refresh token, in the user's config directory with mode
+  0600.
 - There is no per-token revocation. Removing a signing key from the trusted
   set, followed by a restart, invalidates every token it signed.
 - Anyone who can read the signing key can issue any token. Protect it like an
