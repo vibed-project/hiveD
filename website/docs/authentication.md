@@ -203,6 +203,15 @@ and not yet released ([#66](https://github.com/vibed-project/hiveD/issues/66)),
 It confines the Run to its own keys and its own transcript session. mindD
 enforces it after v0.3.0; v0.3.0 and older ignore it.
 
+On `main`, not yet released, the token also carries `aud: mindd`, the token
+contract's audience for mindD. mindD after v0.3.0 checks it when its issuer
+config sets `audience: mindd` (mindD's
+[capability tokens](https://github.com/vibed-project/mindD/blob/main/website/docs/concepts/capabilities.md#audience));
+set that, so a token minted for another service is refused. Unset, and in
+v0.3.0 and older, mindD ignores `aud`. A Keeper from before this change
+sends no `aud`, which a mindD with `audience: mindd` refuses: upgrade the
+Keeper first.
+
 ## People and automation at the Keeper
 
 Operator tokens are signed with the Keeper's own key by

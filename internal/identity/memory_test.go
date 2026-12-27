@@ -73,3 +73,33 @@ func TestMemoryTokenRefusesBadKeyPrefixes(t *testing.T) {
 		}
 	}
 }
+
+// TestMemoryTokenIsForMindD: a mindD token names mindD as its audience, so a
+// mindD with audience: mindd accepts it, and the parser below, which wants
+// that audience, does too. It is never a Keeper token.
+func TestMemoryTokenIsForMindD(t *testing.T) {
+	key := GenerateSigningKey()
+	tok, err := NewMemoryIssuer(key).Issue(confinedGrant())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := paseto.NewParser()
+	p.AddRule(paseto.ForAudience(AudienceMindD), paseto.IssuedBy("mindd"))
+	if _, err := p.ParseV4Public(key.Public().key, tok, nil); err != nil {
+		t.Fatalf("not a token for mindD: %v", err)
+	}
+	for _, aud := range []string{AudienceKeeper, AudienceRouteD, AudienceStewarD} {
+		other := paseto.NewParser()
+		other.AddRule(paseto.ForAudience(aud))
+		if _, err := other.ParseV4Public(key.Public().key, tok, nil); err == nil {
+			t.Fatalf("a mindD token passes as one for %s", aud)
+		}
+	}
+	keeper, err := NewTokenVerifier("h", key.Public())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := keeper.Verify(t.Context(), tok); err == nil {
+		t.Fatal("the Keeper accepts a mindD token")
+	}
+}
