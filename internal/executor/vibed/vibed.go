@@ -85,9 +85,14 @@ var ErrOpenEgress = errors.New("vibed: this vibeD does not limit job egress to a
 type Config struct {
 	// URL is vibeD's API, such as https://vibed.example.com.
 	URL string
-	// Token is the bearer token hiveD uses with vibeD. Every job belongs to
-	// its identity.
+	// Token is a static bearer token, such as a vibeD API key, that hiveD
+	// uses with vibeD. Every job belongs to its identity. Exactly one of
+	// Token and Tokens is set.
 	Token string
+	// Tokens mints Keeper tokens for vibeD instead: a Run token to create a
+	// Cell's job, so vibeD owns it as the hive and labels it with the Run,
+	// and an operator token for every other call.
+	Tokens TokenSource
 	// HiveName scopes every job, so installations sharing a vibeD identity do
 	// not see or remove each other's Cells.
 	HiveName string
@@ -101,6 +106,19 @@ type Config struct {
 	// HTTPClient makes the requests. nil means http.Client{}. Each call but
 	// a followed log is bounded to 30 seconds.
 	HTTPClient *http.Client
+}
+
+// TokenSource mints the Keeper tokens the Executor presents to vibeD, each
+// with the audience vibed. A token is minted per request and never reaches
+// a Cell.
+type TokenSource interface {
+	// Create is the Run token that creates spec's job. vibeD accepts a job
+	// create only with a Run token, and owns the job as the hive.
+	Create(spec executor.CellSpec) (string, error)
+	// Manage is an operator token for all of the hive's Colonies, for
+	// capabilities, status, logs, stop, delete and the orphan scan. A Cell
+	// handle does not name its Run, so these cannot use a Run token.
+	Manage() (string, error)
 }
 
 // Executor implements executor.Executor.
@@ -120,8 +138,8 @@ func New(ctx context.Context, cfg Config) (*Executor, error) {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return nil, errors.New("vibed: URL must be an http or https URL such as https://vibed.example.com")
 	}
-	if cfg.Token == "" {
-		return nil, errors.New("vibed: a token is required")
+	if (cfg.Token == "") == (cfg.Tokens == nil) {
+		return nil, errors.New("vibed: exactly one of a token and Keeper tokens is required")
 	}
 	if !labelValue.MatchString(cfg.HiveName) {
 		return nil, fmt.Errorf("vibed: hive name %q must be a Kubernetes label value", cfg.HiveName)
@@ -141,8 +159,17 @@ func New(ctx context.Context, cfg Config) (*Executor, error) {
 	if httpClient == nil {
 		httpClient = &http.Client{}
 	}
-	token := cfg.Token
-	auth := vibedapi.WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
+	static, tokens := cfg.Token, cfg.Tokens
+	auth := vibedapi.WithRequestEditorFn(func(ctx context.Context, req *http.Request) error {
+		token := static
+		if tokens != nil {
+			var err error
+			if t, ok := ctx.Value(createToken{}).(string); ok {
+				token = t
+			} else if token, err = tokens.Manage(); err != nil {
+				return fmt.Errorf("vibed: keeper token: %w", err)
+			}
+		}
 		req.Header.Set("Authorization", "Bearer "+token)
 		return nil
 	})
@@ -161,6 +188,9 @@ func New(ctx context.Context, cfg Config) (*Executor, error) {
 	}
 	return e, nil
 }
+
+// createToken carries the Run token of one job create to the request editor.
+type createToken struct{}
 
 // probe reads vibeD's capabilities and fails closed.
 func (e *Executor) probe(ctx context.Context) error {
@@ -276,6 +306,13 @@ func (e *Executor) Provision(ctx context.Context, spec executor.CellSpec) (execu
 
 	cctx, cancel := e.call(ctx)
 	defer cancel()
+	if e.cfg.Tokens != nil {
+		tok, err := e.cfg.Tokens.Create(spec)
+		if err != nil {
+			return none, fmt.Errorf("vibed: keeper token: %w", err)
+		}
+		cctx = context.WithValue(cctx, createToken{}, tok)
+	}
 	resp, err := e.api.CreateJobWithResponse(cctx, body)
 	if err != nil {
 		return none, redact(fmt.Errorf("vibed: create job: %w", err), spec.Env)

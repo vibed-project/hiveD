@@ -136,6 +136,23 @@ Keeper's configuration allows for that server. A tool server verifies it as
 above, with its own audience. See
 [Tool credentials](./resources.md#tool-credentials).
 
+### Keeper tokens at vibeD
+
+On `main`, not yet released, with `HIVED_VIBED_AUTH=keeper`. The vibeD
+Executor then needs no vibeD API key: it presents tokens the Keeper signs
+for the audience `vibed`, minted per request and valid for 5 minutes.
+
+| Call | Token |
+|---|---|
+| Creating a Cell's job | A Run token for that Run and attempt, with its Agent, version and [on whose behalf](#on-whose-behalf) it runs. vibeD owns the job as the hive and labels it with the Colony, Run and attempt from the token. |
+| Everything else: capabilities, status, logs, stop, delete and the orphan scan after a restart | An operator token for all of the hive's Colonies, subject `keeper`. A Cell's handle does not name its Run, so these calls cannot use a Run token. |
+
+vibeD must list the hive under `auth.hived.hives`, with the Keeper's public
+key or its [key set](#keys) URL, and its `jobs.maxActivePerOwner` counts per
+hive. Neither token reaches the Cell, and neither works at the Keeper or at
+any other service. The default, `HIVED_VIBED_AUTH=token`, keeps the token in
+`HIVED_VIBED_TOKEN_FILE` as before.
+
 ## Keys
 
 The Keeper serves the public keys it trusts, without authentication, at
@@ -257,7 +274,7 @@ request to a listed host over plain `http` is refused, not sent without
 mTLS. Endpoints that are not listed are called as before. The SVID says
 which service is calling, not for whom, so requests still carry their
 tokens: a Tool's [credential](./resources.md#tool-credentials), the model
-provider's key, the vibeD token.
+provider's key, the vibeD token or the Keeper's own tokens for vibeD.
 
 **No SVID in a Cell.** A Cell gets no SVID and no Workload API socket: the
 agent's code could read them. Its environment is only what the Scheduler

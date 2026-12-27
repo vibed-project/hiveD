@@ -22,6 +22,7 @@ import (
 	"github.com/vibed-project/hiveD/internal/executor"
 	"github.com/vibed-project/hiveD/internal/executor/executortest"
 	"github.com/vibed-project/hiveD/internal/executor/vibed/vibedapi"
+	"github.com/vibed-project/hiveD/internal/identity"
 	"github.com/vibed-project/hiveD/internal/scheduler"
 )
 
@@ -40,6 +41,11 @@ type fakeVibed struct {
 	// createStatus, when set, answers the next create with it.
 	createStatus int
 	createBody   string
+	// keeper, when set, makes the fake accept only Keeper tokens for vibeD,
+	// as vibeD's auth.hived does: a Run token to create, an operator token
+	// for all Colonies for everything else. creators records who created.
+	keeper   *identity.TokenVerifier
+	creators []identity.Principal
 }
 
 type fakeJob struct {
@@ -70,11 +76,26 @@ func newFakeVibed(t *testing.T) (*fakeVibed, *httptest.Server) {
 }
 
 func (f *fakeVibed) serve(w http.ResponseWriter, r *http.Request) {
-	if r.Header.Get("Authorization") != "Bearer "+testToken {
+	path := strings.TrimPrefix(r.URL.Path, "/v1/")
+	if f.keeper != nil {
+		p, err := f.keeper.Verify(r.Context(), strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+		creating := r.Method == http.MethodPost && path == "jobs"
+		switch {
+		case err != nil:
+			writeErr(w, http.StatusUnauthorized, "unauthorized")
+			return
+		case creating && p.Kind != identity.KindRun, !creating && (p.Kind != identity.KindOperator || p.Colony != ""):
+			writeErr(w, http.StatusForbidden, "forbidden")
+			return
+		case creating:
+			f.mu.Lock()
+			f.creators = append(f.creators, p)
+			f.mu.Unlock()
+		}
+	} else if r.Header.Get("Authorization") != "Bearer "+testToken {
 		writeErr(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	path := strings.TrimPrefix(r.URL.Path, "/v1/")
 	switch {
 	case r.Method == http.MethodGet && path == "capabilities":
 		f.mu.Lock()
@@ -644,5 +665,116 @@ func TestVendoredDefinition(t *testing.T) {
 	sum := sha256.Sum256(b)
 	if got := hex.EncodeToString(sum[:]); want == "" || got != want {
 		t.Fatalf("third_party/vibed/api/openapi.yaml has checksum %s, README.md lists %q", got, want)
+	}
+}
+
+// keeperTokens mints Keeper tokens for vibeD as cmd/keeper does.
+type keeperTokens struct {
+	issuer *identity.Issuer
+	fail   bool
+}
+
+func (k keeperTokens) Create(spec executor.CellSpec) (string, error) {
+	if k.fail {
+		return "", errors.New("no key")
+	}
+	return k.issuer.RunFor(identity.RunGrant{
+		Colony: spec.ID.Colony, Run: spec.ID.Run, Attempt: spec.ID.Attempt,
+		Agent: spec.Agent, OnBehalfOf: spec.OnBehalfOf, TTL: time.Minute,
+	}, identity.AudienceVibeD)
+}
+
+func (k keeperTokens) Manage() (string, error) {
+	if k.fail {
+		return "", errors.New("no key")
+	}
+	return k.issuer.OperatorFor(identity.OperatorGrant{Subject: "keeper", AllColonies: true, TTL: time.Minute}, identity.AudienceVibeD)
+}
+
+// withKeeperTokens is a fake vibeD that takes only Keeper tokens for vibeD,
+// and the token source for it.
+func withKeeperTokens(t *testing.T) (*fakeVibed, *httptest.Server, keeperTokens) {
+	t.Helper()
+	f, srv := newFakeVibed(t)
+	key := identity.GenerateSigningKey()
+	v, err := identity.NewAudienceVerifier("test", identity.AudienceVibeD, key.Public())
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.keeper = v
+	return f, srv, keeperTokens{issuer: identity.NewIssuer("test", key)}
+}
+
+// TestContractWithKeeperTokens runs the whole Executor contract against a
+// vibeD that accepts only Keeper tokens: every create is made with that
+// Cell's own Run token, everything else with an operator token.
+func TestContractWithKeeperTokens(t *testing.T) {
+	f, srv, tokens := withKeeperTokens(t)
+	ex, err := New(context.Background(), Config{URL: srv.URL, Tokens: tokens, HiveName: "test",
+		Services: []string{"hived/hived-keeper:8080"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var n atomic.Int32
+	executortest.Run(t, executortest.Harness{
+		Executor: ex,
+		NewID: func() executor.CellID {
+			i := n.Add(1)
+			return executor.CellID{Colony: "acme", Run: fmt.Sprintf("run-%d", i), RunUID: fmt.Sprintf("uid-%d", i), Attempt: 1}
+		},
+		Spec: func(id executor.CellID, b executortest.Behaviour) executor.CellSpec {
+			env := map[string]string{"PRINT": b.Print}
+			if b.Exit != nil {
+				env["EXIT"] = strconv.Itoa(*b.Exit)
+			}
+			return executor.CellSpec{ID: id, Image: "registry.example/drone:1", Env: env}
+		},
+		Egress: true,
+	})
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.creators) == 0 || len(f.creators) != len(f.created) {
+		t.Fatalf("%d creators for %d creates", len(f.creators), len(f.created))
+	}
+	for i, c := range f.created {
+		p := f.creators[i]
+		l := *c.Labels
+		if p.Colony != l[labelColony] || p.Run != l[labelRun] || strconv.Itoa(int(p.Attempt)) != l[labelAttempt] {
+			t.Fatalf("job %d (labels %v) created by %+v", i, l, p)
+		}
+	}
+}
+
+func TestKeeperTokensCarryThePerson(t *testing.T) {
+	f, srv, tokens := withKeeperTokens(t)
+	ex, err := New(context.Background(), Config{URL: srv.URL, Tokens: tokens, HiveName: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ada := identity.Person{Issuer: "https://id.example.com", Subject: "ada"}
+	spec := executor.CellSpec{ID: executor.CellID{Colony: "acme", Run: "r1", RunUID: "u1", Attempt: 2},
+		Agent: "bot", OnBehalfOf: ada, Image: "registry.example/drone:1"}
+	if _, err := ex.Provision(context.Background(), spec); err != nil {
+		t.Fatal(err)
+	}
+	if p := f.creators[0]; p.OnBehalfOf != ada || p.Attempt != 2 {
+		t.Fatalf("creator = %+v", p)
+	}
+}
+
+func TestKeeperTokensFailClosed(t *testing.T) {
+	_, srv, tokens := withKeeperTokens(t)
+	tokens.fail = true
+	if _, err := New(context.Background(), Config{URL: srv.URL, Tokens: tokens, HiveName: "test"}); err == nil || !strings.Contains(err.Error(), "keeper token") {
+		t.Fatalf("New with no tokens: %v", err)
+	}
+	// A static token at a vibeD that takes only Keeper tokens is refused.
+	if _, err := New(context.Background(), Config{URL: srv.URL, Token: testToken, HiveName: "test"}); err == nil {
+		t.Fatal("a static token was accepted")
+	}
+	// Both, or neither, is a configuration error.
+	_, srv2, good := withKeeperTokens(t)
+	if _, err := New(context.Background(), Config{URL: srv2.URL, Token: testToken, Tokens: good, HiveName: "test"}); err == nil {
+		t.Fatal("both a token and Keeper tokens were accepted")
 	}
 }

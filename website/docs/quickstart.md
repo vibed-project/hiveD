@@ -248,7 +248,8 @@ cluster.
 | Variable | Default | Meaning |
 |---|---|---|
 | `HIVED_VIBED_URL` | none | vibeD's API, such as `https://vibed.example.com`. |
-| `HIVED_VIBED_TOKEN_FILE` | none | File holding the token the Keeper uses with vibeD. Every Cell's job belongs to that identity. |
+| `HIVED_VIBED_TOKEN_FILE` | none | File holding the token the Keeper uses with vibeD, such as a vibeD API key. Every Cell's job belongs to that identity. Required unless `HIVED_VIBED_AUTH=keeper`. |
+| `HIVED_VIBED_AUTH` | `token` | On `main`. `keeper` makes the Keeper present its own tokens to vibeD instead of `HIVED_VIBED_TOKEN_FILE`, which must then be unset. vibeD must trust the hive (`auth.hived`). See [Keeper tokens at vibeD](./authentication.md#keeper-tokens-at-vibed). |
 | `HIVED_VIBED_STOP_GRACE` | `10s` | Time between SIGTERM and SIGKILL when a Cell is stopped, at most `5m`. vibeD has no separate kill, so a kill takes this long too. |
 | `HIVED_CELL_KEEPER_URL` | none | Must name the Keeper's Service, such as `http://hived-keeper.hived:8080` (`service.namespace`, optionally with `.svc` or `.svc.cluster.local`). |
 

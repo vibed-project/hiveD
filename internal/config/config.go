@@ -91,6 +91,10 @@ type Config struct {
 	// VibedTokenFile holds the bearer token the Keeper uses with vibeD. It is
 	// read from a file so that it does not show up in the environment.
 	VibedTokenFile string
+	// VibedAuth is how the Keeper authenticates to vibeD: "token" (the
+	// default) presents VibedTokenFile's token, "keeper" mints its own
+	// Keeper tokens for vibeD instead (vibeD's auth.hived).
+	VibedAuth string
 	// VibedStopGrace is how long a Cell has between SIGTERM and SIGKILL. Zero,
 	// when it is not set, takes the vibed Executor's default of 10s.
 	VibedStopGrace time.Duration
@@ -188,6 +192,7 @@ func FromEnv() (Config, error) {
 
 		VibedURL:       os.Getenv("HIVED_VIBED_URL"),
 		VibedTokenFile: os.Getenv("HIVED_VIBED_TOKEN_FILE"),
+		VibedAuth:      os.Getenv("HIVED_VIBED_AUTH"),
 
 		MindEndpoint:          os.Getenv("HIVED_MIND_ENDPOINT"),
 		MindSigningKeyFile:    os.Getenv("HIVED_MIND_SIGNING_KEY_FILE"),
@@ -219,6 +224,13 @@ func FromEnv() (Config, error) {
 			}
 			*dst = d
 		}
+	}
+	switch c.VibedAuth {
+	case "":
+		c.VibedAuth = "token"
+	case "token", "keeper":
+	default:
+		return Config{}, errors.New("config: HIVED_VIBED_AUTH must be token or keeper")
 	}
 	if v := os.Getenv("HIVED_VIBED_STOP_GRACE"); v != "" {
 		d, err := time.ParseDuration(v)

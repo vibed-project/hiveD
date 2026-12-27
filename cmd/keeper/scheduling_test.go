@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/vibed-project/hiveD/internal/config"
+	"github.com/vibed-project/hiveD/internal/executor"
 	"github.com/vibed-project/hiveD/internal/identity"
 )
 
@@ -109,6 +111,11 @@ func TestPlanVibed(t *testing.T) {
 		{name: "without memory", cfg: change(func(c *config.Config) { c.MindEndpoint, c.MindSigningKeyFile = "", "" }),
 			wantServices: []string{"hived/hived-keeper:8080"}},
 		{name: "no URL", cfg: change(func(c *config.Config) { c.VibedURL = "" }), wantErr: "HIVED_VIBED_URL"},
+		{name: "keeper tokens and a token file", cfg: change(func(c *config.Config) { c.VibedAuth = "keeper" }), wantErr: "unset HIVED_VIBED_TOKEN_FILE"},
+		{name: "keeper tokens with local-docker", cfg: change(func(c *config.Config) {
+			c.Executor, c.KeeperContainer, c.MindContainer = "local-docker", "k", "m"
+			c.VibedURL, c.VibedTokenFile, c.VibedStopGrace, c.VibedAuth = "", "", 0, "keeper"
+		}), wantErr: "HIVED_VIBED_"},
 		{name: "no token file", cfg: change(func(c *config.Config) { c.VibedTokenFile = "" }), wantErr: "HIVED_VIBED_TOKEN_FILE"},
 		{name: "missing token file", cfg: change(func(c *config.Config) { c.VibedTokenFile = tokenFile + ".none" }), wantErr: "HIVED_VIBED_TOKEN_FILE"},
 		{name: "empty token file", cfg: change(func(c *config.Config) { c.VibedTokenFile = empty }), wantErr: "empty"},
@@ -143,6 +150,52 @@ func TestPlanVibed(t *testing.T) {
 				t.Fatalf("memory = %v", plan.memory)
 			}
 		})
+	}
+}
+
+// TestPlanVibedKeeperTokens: with HIVED_VIBED_AUTH=keeper the Executor
+// presents the Keeper's own tokens for vibeD, a Run token for the Cell it
+// creates and an operator token for all Colonies otherwise, and no static
+// token at all.
+func TestPlanVibedKeeperTokens(t *testing.T) {
+	key := identity.GenerateSigningKey()
+	cfg := config.Config{HiveName: "h", VibedURL: "https://vibed.example", VibedAuth: "keeper", CellKeeperURL: "http://hived-keeper.hived:8080"}
+	v, err := planVibed(cfg, identity.NewIssuer("h", key))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Token != "" || v.Tokens == nil {
+		t.Fatalf("plan = %+v", v)
+	}
+	verifier, err := identity.NewAudienceVerifier("h", identity.AudienceVibeD, key.Public())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ada := identity.Person{Issuer: "https://id.example.com", Subject: "ada"}
+	create, err := v.Tokens.Create(executor.CellSpec{ID: executor.CellID{Colony: "acme", Run: "r1", RunUID: "u", Attempt: 3}, Agent: "bot", OnBehalfOf: ada})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := verifier.Verify(context.Background(), create)
+	if err != nil || p.Kind != identity.KindRun || p.Colony != "acme" || p.Run != "r1" || p.Attempt != 3 || p.OnBehalfOf != ada {
+		t.Fatalf("create token = %+v, %v", p, err)
+	}
+	if !p.ExpiresAt.Before(time.Now().Add(vibedTokenTTL + time.Minute)) {
+		t.Fatalf("create token lives until %v", p.ExpiresAt)
+	}
+	manage, err := v.Tokens.Manage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, err := verifier.Verify(context.Background(), manage); err != nil || p.Kind != identity.KindOperator || p.Colony != "" {
+		t.Fatalf("manage token = %+v, %v", p, err)
+	}
+	// Neither is a token for the Keeper itself.
+	keeper, _ := identity.NewTokenVerifier("h", key.Public())
+	for _, tok := range []string{create, manage} {
+		if _, err := keeper.Verify(context.Background(), tok); err == nil {
+			t.Fatal("a token for vibeD works at the Keeper")
+		}
 	}
 }
 

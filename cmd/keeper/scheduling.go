@@ -267,7 +267,7 @@ func planScheduling(cfg config.Config) (*schedulingPlan, error) {
 		}
 		return nil, nil
 	case executorLocalDocker:
-		if cfg.VibedURL != "" || cfg.VibedTokenFile != "" || cfg.VibedStopGrace != 0 {
+		if cfg.VibedURL != "" || cfg.VibedTokenFile != "" || cfg.VibedStopGrace != 0 || cfg.VibedAuth == "keeper" {
 			return nil, errors.New("HIVED_VIBED_* has no effect with HIVED_EXECUTOR=local-docker")
 		}
 	case executorVibed:
@@ -336,7 +336,7 @@ func planScheduling(cfg config.Config) (*schedulingPlan, error) {
 		memory:   mem,
 	}
 	if cfg.Executor == executorVibed {
-		if plan.vibed, err = planVibed(cfg); err != nil {
+		if plan.vibed, err = planVibed(cfg, plan.issuer); err != nil {
 			return nil, err
 		}
 		return plan, nil
@@ -356,18 +356,27 @@ func planScheduling(cfg config.Config) (*schedulingPlan, error) {
 
 // planVibed configures the vibeD Executor. A Cell reaches the Keeper and
 // mindD as in-cluster Services, so their URLs must name Services.
-func planVibed(cfg config.Config) (vibed.Config, error) {
+func planVibed(cfg config.Config, issuer *identity.Issuer) (vibed.Config, error) {
 	var none vibed.Config
-	if cfg.VibedURL == "" || cfg.VibedTokenFile == "" {
-		return none, errors.New("HIVED_EXECUTOR=vibed needs HIVED_VIBED_URL and HIVED_VIBED_TOKEN_FILE")
-	}
-	b, err := os.ReadFile(cfg.VibedTokenFile) //nolint:gosec // path is the operator's own configuration
-	if err != nil {
-		return none, fmt.Errorf("HIVED_VIBED_TOKEN_FILE: %w", err)
-	}
-	token := strings.TrimSpace(string(b))
-	if token == "" {
-		return none, errors.New("HIVED_VIBED_TOKEN_FILE is empty")
+	var token string
+	var tokens vibed.TokenSource
+	switch {
+	case cfg.VibedURL == "":
+		return none, errors.New("HIVED_EXECUTOR=vibed needs HIVED_VIBED_URL")
+	case cfg.VibedAuth == "keeper" && cfg.VibedTokenFile != "":
+		return none, errors.New("HIVED_VIBED_AUTH=keeper mints the Keeper's own tokens: unset HIVED_VIBED_TOKEN_FILE")
+	case cfg.VibedAuth == "keeper":
+		tokens = keeperTokens{issuer}
+	case cfg.VibedTokenFile == "":
+		return none, errors.New("HIVED_EXECUTOR=vibed needs HIVED_VIBED_TOKEN_FILE, or HIVED_VIBED_AUTH=keeper")
+	default:
+		b, err := os.ReadFile(cfg.VibedTokenFile) //nolint:gosec // path is the operator's own configuration
+		if err != nil {
+			return none, fmt.Errorf("HIVED_VIBED_TOKEN_FILE: %w", err)
+		}
+		if token = strings.TrimSpace(string(b)); token == "" {
+			return none, errors.New("HIVED_VIBED_TOKEN_FILE is empty")
+		}
 	}
 	keeper, err := vibed.ServiceFromURL(cfg.CellKeeperURL)
 	if err != nil {
@@ -382,7 +391,7 @@ func planVibed(cfg config.Config) (vibed.Config, error) {
 		services = append(services, mind)
 	}
 	return vibed.Config{
-		URL: cfg.VibedURL, Token: token, HiveName: cfg.HiveName,
+		URL: cfg.VibedURL, Token: token, Tokens: tokens, HiveName: cfg.HiveName,
 		Services: services, StopGrace: cfg.VibedStopGrace,
 	}, nil
 }
@@ -427,4 +436,23 @@ func (p *schedulingPlan) connect(ctx context.Context, logger *slog.Logger) (exec
 		logger.Warn("INSECURE: Cells can reach services on the engine host")
 	}
 	return exec, nil
+}
+
+// vibedTokenTTL bounds the Keeper tokens minted for vibeD: one per request,
+// so they need only outlive it.
+const vibedTokenTTL = 5 * time.Minute
+
+// keeperTokens mints the Keeper's tokens for vibeD (HIVED_VIBED_AUTH=keeper).
+type keeperTokens struct{ issuer *identity.Issuer }
+
+func (k keeperTokens) Create(spec executor.CellSpec) (string, error) {
+	return k.issuer.RunFor(identity.RunGrant{
+		Colony: spec.ID.Colony, Run: spec.ID.Run, Attempt: spec.ID.Attempt,
+		Agent: spec.Agent, AgentVersion: spec.AgentVersion, OnBehalfOf: spec.OnBehalfOf,
+		TTL: vibedTokenTTL,
+	}, identity.AudienceVibeD)
+}
+
+func (k keeperTokens) Manage() (string, error) {
+	return k.issuer.OperatorFor(identity.OperatorGrant{Subject: "keeper", AllColonies: true, TTL: vibedTokenTTL}, identity.AudienceVibeD)
 }

@@ -148,10 +148,17 @@ type OperatorGrant struct {
 
 // Operator issues an operator token.
 func (i *Issuer) Operator(g OperatorGrant) (string, error) {
+	return i.OperatorFor(g, AudienceKeeper)
+}
+
+// OperatorFor issues an operator token for one service. The Keeper mints
+// these for itself, to manage what it owns at that service, such as the
+// vibeD jobs of its Cells.
+func (i *Issuer) OperatorFor(g OperatorGrant, audience string) (string, error) {
 	if g.TTL > MaxOperatorTTL {
 		return "", fmt.Errorf("identity: operator ttl %s exceeds %s", g.TTL, MaxOperatorTTL)
 	}
-	return i.sign(g.Subject, g.TTL, AudienceKeeper, claims{Use: KindOperator, Colony: g.Colony, AllColonies: g.AllColonies})
+	return i.sign(g.Subject, g.TTL, audience, claims{Use: KindOperator, Colony: g.Colony, AllColonies: g.AllColonies})
 }
 
 // RunGrant identifies one attempt of one Run.

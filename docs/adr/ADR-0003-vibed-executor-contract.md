@@ -295,3 +295,17 @@ the environment variables `HIVED_RUN_ID`, `HIVED_KEEPER_ADDR`,
 and the agent ship in one image, the Cell gets the five variables above, and
 everything else comes from `DroneService.Bootstrap`, so nothing about a Run
 is written into the Cell where a log or a cache could keep it.
+
+## Update: Keeper tokens instead of an API key (vibeD ADR-0003)
+
+vibeD now verifies tokens the Keeper signs (vibeD `auth.hived`, audience
+`vibed`), so the Executor can do without a vibeD API key that sees every
+app. With `HIVED_VIBED_AUTH=keeper` it creates each Cell's job with a Run
+token for that Run and attempt, minted per request, and vibeD owns the job
+as the hive and labels it from the token, labels a client cannot set. Every
+other call (capabilities, status, logs, stop, delete, list) uses an operator
+token for all of the hive's Colonies, because a Cell handle is opaque and
+does not name its Run, and because the orphan scan after a restart must see
+every Colony. Both are minted for 5 minutes and neither reaches the Cell.
+`HIVED_VIBED_AUTH=token`, the default, keeps the static token.
+
