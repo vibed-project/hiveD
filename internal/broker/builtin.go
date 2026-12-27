@@ -240,7 +240,7 @@ func (b *Broker) spawn(ctx context.Context, r *runs.Run, agent string, input any
 	}
 
 	child, err := runs.New(colony, name, &v1alpha1.RunSpec{AgentRef: agent, Input: in, ParentRunRef: parent},
-		map[string]string{runs.ParentLabel: parent})
+		map[string]string{runs.ParentLabel: parent}, r.OnBehalfOf())
 	if err != nil {
 		return nil, false, err
 	}

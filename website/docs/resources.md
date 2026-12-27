@@ -112,7 +112,15 @@ spec lives on `AgentVersion`.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `description` | string | That is the whole spec. Everything else is on the version. |
+| `description` | string | |
+| `onBehalfOf` | Person | On `main`, not yet released. Binds the Agent to one person: a Run of it that no signed-in person creates [acts for them](./authentication.md#on-whose-behalf). Only a hive-wide operator may set or change it, or a signed-in person to themselves; any operator of the Colony may remove it or re-apply it unchanged. `PermissionDenied` otherwise. |
+
+Everything else is on the version.
+
+`Person` is a human as identified across the stack by their OIDC identity:
+`issuer` (the `iss` URL, `https`, or `http` on a loopback host) and
+`subject` (the `sub`, 1 to 255 printable characters, never an email address).
+Both are required, exactly as the identity provider issues them.
 
 `status`:
 
@@ -249,6 +257,7 @@ configured, and always in v0.1.0, a Run stays `PENDING`. See
 | `lastHeartbeatAt` | timestamp | |
 | `agentVersionRef` | string | Resource name of the AgentVersion every attempt executes (since v0.2.0). |
 | `bootstrappedAttempt` | int32 | Latest attempt whose Drone bootstrapped (since v0.2.0). |
+| `onBehalfOf` | Person | On `main`, not yet released. The person the Run acts for, set once by the Keeper when the Run is created: the signed-in person who created it, else the Agent's `spec.onBehalfOf`, else unset (nobody). A child Run gets its parent's. Never taken from the request, and never changed afterwards. Every token of every attempt carries it. |
 | `policy` | EffectivePolicy | Since v0.4.0. A copy of every [Policy](#policy) that governs the Run, made when it was first scheduled: each entry has the Policy's `name`, `generation`, `spec` and `source` (`colony`, `agent-version` or `parent`). |
 
 `RunPhase`:
@@ -568,7 +577,7 @@ Keeper-emitted, written by the Scheduler and the Tool Broker:
 
 | Type | When |
 |---|---|
-| `RunScheduled` | PENDING to SCHEDULING; AgentVersion resolved, policy passed |
+| `RunScheduled` | PENDING to SCHEDULING; AgentVersion resolved, policy passed. Names the person the Run acts for, if any (`on_behalf_of`, `on_behalf_of_iss`, on `main`) |
 | `CellProvisioned` | Executor returned a Cell handle |
 | `CellLost` | Cell exited or vanished without `Finish`, or heartbeats stopped |
 | `RunTimedOut` | `limits.timeout` elapsed |

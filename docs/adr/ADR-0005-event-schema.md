@@ -25,7 +25,7 @@ carries the Keeper's view of the Run):
 
 | type | when | payload |
 |---|---|---|
-| `RunScheduled` | PENDING → SCHEDULING; AgentVersion resolved, policy passed | `agent_version`, `executor` |
+| `RunScheduled` | PENDING → SCHEDULING; AgentVersion resolved, policy passed | `agent_version`, `executor`; `on_behalf_of` and `on_behalf_of_iss` when the Run acts for a person |
 | `CellProvisioned` | Executor returned a Cell handle | `cell_ref`, `attempt` |
 | `CellLost` | Cell exited or vanished without `Finish`, or heartbeats stopped | `cell_ref`, `attempt`, `reason` |
 | `RunTimedOut` | limits.timeout elapsed | `attempt`, `step` |

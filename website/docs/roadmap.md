@@ -199,6 +199,12 @@ credentials and operator sign-in with OIDC follow, with SPIFFE and a central
 PDP as options. The token contract other services
 verify against is on [Authentication](./authentication.md).
 
+On `main`, not yet released: **on whose behalf.** A Run that acts for a
+person carries `onBehalfOf` and `onBehalfOfIss` in its tokens, taken from
+the signed-in person who creates it or from `Agent.spec.onBehalfOf`, and
+fixed when the Run is created. See
+[On whose behalf](./authentication.md#on-whose-behalf).
+
 ## Explicitly out of scope until a later milestone
 
 These are not "coming soon". They are deliberately deferred, and a change that

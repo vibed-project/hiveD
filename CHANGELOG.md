@@ -39,6 +39,13 @@ between minor versions.
   change, are still accepted by the Keeper until they expire. The new
   Authentication page publishes the token contract the rest of the stack
   verifies against.
+- On whose behalf (#63): a Run that acts for a person carries `onBehalfOf`
+  (the OIDC `sub`) and `onBehalfOfIss` (the issuer URL) in every bootstrap
+  and Run token. The Keeper sets `Run.status.onBehalfOf` once, when the Run
+  is created, from the signed-in person who creates it or from the new
+  `Agent.spec.onBehalfOf` binding, which only a hive-wide operator may set.
+  A child Run inherits it. `RunScheduled` Events name the person. Runs of
+  unbound Agents carry no claim, as before.
 - `make test-vibed` runs the Executor contract against a real vibeD on Kind,
   and checks a Cell's token and network. The `vibeD` CI workflow runs it, on
   the vibeD commit `third_party/vibed/` pins, when the Executor, its vendored

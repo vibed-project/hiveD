@@ -147,7 +147,7 @@ func (h *DroneHandler) runToken(r *runs.Run, agentVersion *v1alpha1.AgentVersion
 		Colony: r.Resource.Colony, Run: r.Resource.Name, Attempt: attempt,
 		Agent: r.Spec.GetAgentRef(), AgentVersion: agentVersion.GetMetadata().GetName(),
 		Session: r.Spec.GetSessionRef(), ParentRun: r.Spec.GetParentRunRef(),
-		TTL: h.tokenTTL,
+		OnBehalfOf: r.OnBehalfOf(), TTL: h.tokenTTL,
 	})
 }
 

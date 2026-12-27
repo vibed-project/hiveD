@@ -37,7 +37,8 @@ build in M1.
 - **Keeper token claims**: the standard `iss`, `sub`, `aud`, `iat`, `nbf`,
   `exp` and `jti`; `use` (`operator`, `bootstrap` or `run`); `hive`; and, as the kind
   requires, `colony`, `allColonies`, `agent`, `agentVersion`, `run`,
-  `session`, `parentRun` and `attempt`. A verifier refuses a token whose
+  `session`, `parentRun` and `attempt`; and, for a Run that acts for a
+  person, `onBehalfOf` and `onBehalfOfIss`. A verifier refuses a token whose
   claims are incoherent for its `use`, or whose `hive` is not its own.
 - **One audience per token.** `aud` names the one service a token is for:
   `hived` (the Keeper's own APIs), `routed`, `vibed`, `steward`, `mindd`, or
@@ -49,6 +50,17 @@ build in M1.
   the claim issued, until the longest such token has expired. The contract
   other services implement is the website's Authentication page; it follows
   the stack-wide vibeD ADR-0003.
+- **On whose behalf** (hiveD#63). `onBehalfOf` is the OIDC `sub` of the
+  person a Run acts for and `onBehalfOfIss` their issuer URL: both or
+  neither, in every bootstrap and Run token of every attempt, and never in an
+  operator token. People are identified across the stack by `(iss, sub)`
+  (vibeD ADR-0003), so the issuer is carried from the start rather than
+  assumed to be shared. The Keeper fixes the value once, in
+  `Run.status.onBehalfOf`, when the Run is created: the signed-in person who
+  creates it, else the Agent's `spec.onBehalfOf`, else nobody. A binding
+  decides whose data other services hand the Run, so only a hive-wide
+  operator, or the person themselves, may set one. A child Run inherits its
+  parent's value; it cannot drop or replace it. No request field sets it.
 - **Operator tokens** manage resources and cannot act as a Drone. Each is
   confined to one Colony unless issued explicitly for all of them. The
   default lifetime is 8 hours and the longest is 7 days, which verification

@@ -62,6 +62,16 @@ message ListMeta {
   int64 resource_version = 2;
 }
 
+// Person is a human, identified as everywhere in the stack by the issuer and
+// subject of their OIDC identity (vibeD ADR-0003). Both are copied exactly as
+// the identity provider issues them.
+message Person {
+  // Issuer is the OIDC issuer URL, the iss of the person's token.
+  string issuer = 1;
+  // Subject is the OIDC sub: not an email address or display name.
+  string subject = 2;
+}
+
 // WatchEvent.Type mirrors Kubernetes' watch semantics.
 enum WatchEventType {
   WATCH_EVENT_TYPE_UNSPECIFIED = 0;

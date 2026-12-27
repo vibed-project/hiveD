@@ -95,4 +95,10 @@ message RunStatus {
   // Every check the Keeper makes for the Run reads it, never the Policies as
   // they are now. Unset on a Run scheduled before Policies were enforced.
   EffectivePolicy policy = 19;
+  // OnBehalfOf is the person the Run acts for, set by the Keeper once, when
+  // the Run is created: the signed-in person who created it, else the
+  // Agent's spec.on_behalf_of, else nobody. A child Run inherits its
+  // parent's. Every token of every attempt carries it as onBehalfOf and
+  // onBehalfOfIss. It never comes from a request field.
+  Person on_behalf_of = 20;
 }

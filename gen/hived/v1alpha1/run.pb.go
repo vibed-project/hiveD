@@ -356,7 +356,13 @@ type RunStatus struct {
 	// Policy is the effective policy, fixed when the Run was first scheduled.
 	// Every check the Keeper makes for the Run reads it, never the Policies as
 	// they are now. Unset on a Run scheduled before Policies were enforced.
-	Policy        *EffectivePolicy `protobuf:"bytes,19,opt,name=policy,proto3" json:"policy,omitempty"`
+	Policy *EffectivePolicy `protobuf:"bytes,19,opt,name=policy,proto3" json:"policy,omitempty"`
+	// OnBehalfOf is the person the Run acts for, set by the Keeper once, when
+	// the Run is created: the signed-in person who created it, else the
+	// Agent's spec.on_behalf_of, else nobody. A child Run inherits its
+	// parent's. Every token of every attempt carries it as onBehalfOf and
+	// onBehalfOfIss. It never comes from a request field.
+	OnBehalfOf    *Person `protobuf:"bytes,20,opt,name=on_behalf_of,json=onBehalfOf,proto3" json:"on_behalf_of,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -524,6 +530,13 @@ func (x *RunStatus) GetPolicy() *EffectivePolicy {
 	return nil
 }
 
+func (x *RunStatus) GetOnBehalfOf() *Person {
+	if x != nil {
+		return x.OnBehalfOf
+	}
+	return nil
+}
+
 var File_hived_v1alpha1_run_proto protoreflect.FileDescriptor
 
 const file_hived_v1alpha1_run_proto_rawDesc = "" +
@@ -546,7 +559,7 @@ const file_hived_v1alpha1_run_proto_rawDesc = "" +
 	"sessionRef\x12$\n" +
 	"\x0eparent_run_ref\x18\x05 \x01(\tR\fparentRunRef\x12#\n" +
 	"\rexecutor_hint\x18\x06 \x01(\tR\fexecutorHint\x12\x16\n" +
-	"\x06cancel\x18\a \x01(\bR\x06cancel\"\xb5\x06\n" +
+	"\x06cancel\x18\a \x01(\bR\x06cancel\"\xef\x06\n" +
 	"\tRunStatus\x12.\n" +
 	"\x05phase\x18\x01 \x01(\x0e2\x18.hived.v1alpha1.RunPhaseR\x05phase\x12\x19\n" +
 	"\bcell_ref\x18\x02 \x01(\tR\acellRef\x12\x1a\n" +
@@ -573,7 +586,9 @@ const file_hived_v1alpha1_run_proto_rawDesc = "" +
 	"\x11last_heartbeat_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x0flastHeartbeatAt\x12*\n" +
 	"\x11agent_version_ref\x18\x11 \x01(\tR\x0fagentVersionRef\x121\n" +
 	"\x14bootstrapped_attempt\x18\x12 \x01(\x05R\x13bootstrappedAttempt\x127\n" +
-	"\x06policy\x18\x13 \x01(\v2\x1f.hived.v1alpha1.EffectivePolicyR\x06policy*\x88\x02\n" +
+	"\x06policy\x18\x13 \x01(\v2\x1f.hived.v1alpha1.EffectivePolicyR\x06policy\x128\n" +
+	"\fon_behalf_of\x18\x14 \x01(\v2\x16.hived.v1alpha1.PersonR\n" +
+	"onBehalfOf*\x88\x02\n" +
 	"\bRunPhase\x12\x19\n" +
 	"\x15RUN_PHASE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11RUN_PHASE_PENDING\x10\x01\x12\x18\n" +
@@ -612,6 +627,7 @@ var file_hived_v1alpha1_run_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
 	(*Condition)(nil),             // 8: hived.v1alpha1.Condition
 	(*EffectivePolicy)(nil),       // 9: hived.v1alpha1.EffectivePolicy
+	(*Person)(nil),                // 10: hived.v1alpha1.Person
 }
 var file_hived_v1alpha1_run_proto_depIdxs = []int32{
 	5,  // 0: hived.v1alpha1.Run.metadata:type_name -> hived.v1alpha1.ObjectMeta
@@ -626,11 +642,12 @@ var file_hived_v1alpha1_run_proto_depIdxs = []int32{
 	8,  // 9: hived.v1alpha1.RunStatus.conditions:type_name -> hived.v1alpha1.Condition
 	7,  // 10: hived.v1alpha1.RunStatus.last_heartbeat_at:type_name -> google.protobuf.Timestamp
 	9,  // 11: hived.v1alpha1.RunStatus.policy:type_name -> hived.v1alpha1.EffectivePolicy
-	12, // [12:12] is the sub-list for method output_type
-	12, // [12:12] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	10, // 12: hived.v1alpha1.RunStatus.on_behalf_of:type_name -> hived.v1alpha1.Person
+	13, // [13:13] is the sub-list for method output_type
+	13, // [13:13] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_hived_v1alpha1_run_proto_init() }

@@ -18,6 +18,10 @@ message Agent {
 
 message AgentSpec {
   string description = 1;
+  // OnBehalfOf binds the Agent to one person: a Run of it that no signed-in
+  // person creates acts for them, and its tokens say so. Only a hive-wide
+  // operator may set or change it. Unset, such a Run acts for nobody.
+  Person on_behalf_of = 2;
 }
 
 message AgentStatus {

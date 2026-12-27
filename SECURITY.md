@@ -92,6 +92,11 @@ Limits of the current implementation:
   token without `aud`, issued before the claim, until it expires; other
   services must refuse it. The contract is on the website's Authentication
   page.
+- A Run's `onBehalfOf` (on `main`) comes only from a verified identity or
+  from `Agent.spec.onBehalfOf`, which only a hive-wide operator may set, and
+  is fixed when the Run is created. Whoever holds a hive-wide operator token
+  can therefore make an Agent's Runs act for any person; services such as
+  StewarD still require that person's own consent.
 - Bootstrap succeeds once per attempt, and the Drone service and Event
   appends refuse an attempt that is no longer the Run's current one. The Event
   check and the write are not one transaction, so an Event sent just as an

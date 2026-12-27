@@ -10,6 +10,8 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
+	"github.com/vibed-project/hiveD/internal/identity"
+	"github.com/vibed-project/hiveD/internal/runs"
 	"github.com/vibed-project/hiveD/internal/store"
 )
 
@@ -80,6 +82,17 @@ func (h *RunHandler) Apply(ctx context.Context, req *connect.Request[v1alpha1.Ap
 	if err := requireExists(ctx, h.store, "Agent", r.Colony, obj.GetSpec().GetAgentRef(), "spec.agent_ref"); err != nil {
 		return nil, err
 	}
+	// The status only takes effect when the Run is created: an update keeps
+	// the stored one, so on_behalf_of is set once.
+	onBehalfOf, err := h.onBehalfOf(ctx, r.Colony, obj.GetSpec().GetAgentRef())
+	if err != nil {
+		return nil, err
+	}
+	if r.Status, err = marshalSpec(&v1alpha1.RunStatus{
+		Phase: v1alpha1.RunPhase_RUN_PHASE_PENDING, OnBehalfOf: runs.PersonProto(onBehalfOf),
+	}); err != nil {
+		return nil, err
+	}
 	saved, err := h.apply(ctx, r, obj.GetSpec(), req.Msg.IfResourceVersion)
 	if err != nil {
 		return nil, err
@@ -89,6 +102,24 @@ func (h *RunHandler) Apply(ctx context.Context, req *connect.Request[v1alpha1.Ap
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(out), nil
+}
+
+// onBehalfOf is the person a new Run acts for: the signed-in person creating
+// it, else the person its Agent is bound to, else nobody. It comes from the
+// verified caller and stored state only, never from the request.
+func (h *RunHandler) onBehalfOf(ctx context.Context, colony, agent string) (identity.Person, error) {
+	if p, _ := identity.PrincipalFromContext(ctx); !p.Person.IsZero() {
+		return p.Person, nil
+	}
+	res, err := h.store.Get(ctx, "Agent", colony, agent)
+	if err != nil {
+		return identity.Person{}, mapStoreErr(err)
+	}
+	a, err := resourceToAgent(res)
+	if err != nil {
+		return identity.Person{}, connect.NewError(connect.CodeInternal, err)
+	}
+	return runs.PersonFrom(a.GetSpec().GetOnBehalfOf()), nil
 }
 
 // maxApplyAttempts bounds the retries when a Run changes between the read

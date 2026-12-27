@@ -42,8 +42,8 @@ Custom claims, camelCase, present when the `use` needs them:
 | `run` | bootstrap and Run tokens | the Run's id (also `sub`) |
 | `attempt` | bootstrap and Run tokens | the attempt, from 1; a new Cell for the same Run is a new attempt |
 | `session`, `parentRun` | when set | the Run's session, and the Run that spawned it |
-| `onBehalfOf` | planned, [#63](https://github.com/vibed-project/hiveD/issues/63) | the OIDC `sub` of the person the Run acts for |
-| `onBehalfOfIss` | planned, [#63](https://github.com/vibed-project/hiveD/issues/63) | that person's OIDC issuer URL, exactly as in their token's `iss` |
+| `onBehalfOf` | bootstrap and Run tokens of a Run that acts for a person | the OIDC `sub` of that person |
+| `onBehalfOfIss` | with `onBehalfOf`, always | that person's OIDC issuer URL, exactly as in their token's `iss` |
 
 Lifetimes: operator tokens at most 7 days (8 hours by default), bootstrap
 tokens at most 15 minutes, Run tokens at most 24 hours. The Keeper issues Run
@@ -97,13 +97,33 @@ service needs to.
 
 ### On whose behalf
 
-Planned ([#63](https://github.com/vibed-project/hiveD/issues/63)). People
-are identified everywhere in the stack by the pair `(iss, sub)` from the
+On `main`, not yet released
+([#63](https://github.com/vibed-project/hiveD/issues/63)). People are
+identified everywhere in the stack by the pair `(iss, sub)` from the
 deployment's OIDC issuer. A Run that acts for a person carries
 `onBehalfOf` (the `sub`) and `onBehalfOfIss` (the `iss`) in every token of
-every attempt. Absent means no person: the Run was started by automation.
-The Keeper sets both from a verified identity when the Run is created, never
-from a field of a request.
+every attempt, always both. Absent means nobody: no person is known for the
+Run. It is never a placeholder.
+
+The Keeper decides once, when the Run is created, and stores the result in
+`Run.status.onBehalfOf`:
+
+1. A person signed in with OIDC who creates the Run: that person.
+   (Operator sign-in with OIDC is planned in
+   [#74](https://github.com/vibed-project/hiveD/issues/74); until then this
+   case does not occur.)
+2. Otherwise the Agent's binding, `Agent.spec.onBehalfOf`, which only a
+   hive-wide operator, or the person themselves once signed in, may set.
+3. Otherwise nobody: a Run started by an operator token or by automation
+   for an unbound Agent.
+
+A child Run started with `spawn_run` gets its parent's value, and nothing
+the agent sends can replace or drop it. No request field sets it.
+
+A verifier that keys access by person compares both claims with the
+`(iss, sub)` it knows. A verifier that compares only `onBehalfOf` with a
+`sub` from the same issuer, as StewarD does today, keeps working: the claim
+holds exactly the issuer's `sub`.
 
 ## Keys
 
