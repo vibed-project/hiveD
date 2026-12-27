@@ -54,4 +54,3 @@ func bearer(ctx context.Context) (string, bool) {
 	t, ok := ctx.Value(bearerKey{}).(string)
 	return t, ok && t != ""
 }
-
