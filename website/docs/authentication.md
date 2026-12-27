@@ -51,7 +51,7 @@ tokens for one hour and refreshes them on `Heartbeat`.
 
 ### Audiences
 
-On `main`, not yet released
+Since v0.5.0
 ([#73](https://github.com/vibed-project/hiveD/issues/73)). Every token the
 Keeper issues carries `aud`, one value, naming the one service that may
 accept it. The Keeper mints one token per service, so a token a tool server
@@ -97,7 +97,7 @@ service needs to.
 
 ### On whose behalf
 
-On `main`, not yet released
+Since v0.5.0
 ([#63](https://github.com/vibed-project/hiveD/issues/63)). People are
 identified everywhere in the stack by the pair `(iss, sub)` from the
 deployment's OIDC issuer. A Run that acts for a person carries
@@ -128,7 +128,7 @@ person, by OIDC sign-in or `Agent.spec.onBehalfOf`.
 
 ### Run tokens at tool servers
 
-On `main`, not yet released
+Since v0.5.0
 ([#72](https://github.com/vibed-project/hiveD/issues/72)). A Tool with
 `spec.credential.runToken` makes the Tool Broker send its server
 `Authorization: Bearer <Run token>`, minted for each request, valid for 5
@@ -139,7 +139,7 @@ above, with its own audience. See
 
 ### Run tokens at routeD
 
-On `main`, not yet released, with `HIVED_MODEL_AUTH=routed`. routeD can
+Since v0.5.0, with `HIVED_MODEL_AUTH=routed`. routeD can
 require a Run token on its model API (`--run-token-keys-url`, routeD
 ADR-0028), so that only Runs spend model budget and each routing decision
 names the hive, Colony and Run. The Model Gateway then sends, on every model
@@ -153,7 +153,7 @@ unset. Point routeD's `--run-token-keys-url` at the Keeper's
 
 ### Keeper tokens at vibeD
 
-On `main`, not yet released, with `HIVED_VIBED_AUTH=keeper`. The vibeD
+Since v0.5.0, with `HIVED_VIBED_AUTH=keeper`. The vibeD
 Executor then needs no vibeD API key: it presents tokens the Keeper signs
 for the audience `vibed`, minted per request and valid for 5 minutes.
 
@@ -193,8 +193,8 @@ switches and drop the old one after.
 The Keeper also signs a Run's mindD capability token, with a separate key
 and `iss: mindd`, because mindD requires that value. The Keeper never
 accepts one as its own. Its claims are mindD's: `tenant` (the Colony),
-`namespaces` and `ops` as exact lists, `sub` (the Agent), and, on `main`
-and not yet released ([#66](https://github.com/vibed-project/hiveD/issues/66)),
+`namespaces` and `ops` as exact lists, `sub` (the Agent), and, since
+v0.5.0 ([#66](https://github.com/vibed-project/hiveD/issues/66)),
 `key_prefixes` in mindD's object form:
 
 ```json
@@ -202,14 +202,14 @@ and not yet released ([#66](https://github.com/vibed-project/hiveD/issues/66)),
 ```
 
 It confines the Run to its own keys and its own transcript session. mindD
-enforces it after v0.3.0; v0.3.0 and older ignore it.
+enforces it since mindD v0.4.0; v0.3.0 and older ignore it.
 
-On `main`, not yet released, the token also carries `aud: mindd`, the token
-contract's audience for mindD. mindD after v0.3.0 checks it when its issuer
+Since v0.5.0, the token also carries `aud: mindd`, the token
+contract's audience for mindD. mindD v0.4.0 and later check it when its issuer
 config sets `audience: mindd` (mindD's
 [capability tokens](https://github.com/vibed-project/mindD/blob/main/website/docs/concepts/capabilities.md#audience));
 set that, so a token minted for another service is refused. Unset, and in
-v0.3.0 and older, mindD ignores `aud`. A Keeper from before this change
+v0.3.0 and older, mindD ignores `aud`. A Keeper older than v0.5.0
 sends no `aud`, which a mindD with `audience: mindd` refuses: upgrade the
 Keeper first.
 
@@ -221,7 +221,7 @@ They stay the way to authenticate automation. See
 [Authentication in the quickstart](./quickstart.md#authentication) for
 issuing and using them.
 
-On `main`, not yet released
+Since v0.5.0
 ([#74](https://github.com/vibed-project/hiveD/issues/74)): **people sign in
 with OIDC.** With `HIVED_OIDC_ISSUER` set, the Keeper also accepts an OIDC ID
 token or access token (a JWT) from that one issuer as an operator credential.
@@ -260,16 +260,16 @@ Colonies claim in its tokens. See the [CLI](./cli.md#hived-login).
 
 Both are off by default, and the stack runs without them.
 
-- **SPIFFE**, on `main`, not yet released
+- **SPIFFE**, since v0.5.0
   ([#75](https://github.com/vibed-project/hiveD/issues/75)). See
   [SPIFFE workload identity](#spiffe-workload-identity) below.
-- **A central PDP**, on `main`, not yet released
+- **A central PDP**, since v0.5.0
   ([#76](https://github.com/vibed-project/hiveD/issues/76)). See
   [A central PDP](#a-central-pdp) below.
 
 ## SPIFFE workload identity
 
-On `main`, not yet released. With `HIVED_SPIFFE_TRUST_DOMAIN` set, the
+Since v0.5.0. With `HIVED_SPIFFE_TRUST_DOMAIN` set, the
 Keeper takes an X.509-SVID and its trust bundle from the SPIFFE Workload API
 (SPIRE or another implementation), and follows the rotations the Workload
 API sends. SPIFFE IDs have the form
@@ -313,10 +313,10 @@ SVID for them.
 
 ### mindD with SPIFFE
 
-On `main`, not yet released. Cells call mindD themselves, with their mindD
+Since v0.5.0. Cells call mindD themselves, with their mindD
 token, and hold no SVID. A mindD with SPIFFE refuses every peer without an
 SVID on its mTLS ports, so it must also open its token-only port
-(`server.spiffe.token_only.grpc_tcp`, mindD after v0.3.0, see mindD's
+(`server.spiffe.token_only.grpc_tcp`, mindD v0.4.0 or later, see mindD's
 SPIFFE page, "Callers without an SVID"). There mindD serves TLS without
 asking for a client certificate, and every call needs a capability token.
 
@@ -358,7 +358,7 @@ API, serves no bundle, and calls every endpoint as before.
 
 ## A central PDP
 
-On `main`, not yet released, and off unless `HIVED_PDP_URL` is set. hiveD's
+Since v0.5.0, and off unless `HIVED_PDP_URL` is set. hiveD's
 run-time access decisions go through one seam, shaped as an
 [OpenID AuthZEN](https://openid.net/specs/authorization-api-1_0.html)
 request of a subject, an action, a resource and a context. By default the

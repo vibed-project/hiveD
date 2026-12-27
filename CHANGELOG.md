@@ -9,6 +9,43 @@ between minor versions.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
+Fifth tagged release. It carries the rest of M2's scope: the vibeD Executor
+runs each Cell as a vibeD job, Policies grant Cells their egress, and hiveD
+has its part of the stack's identity design: one audience per token,
+`onBehalfOf`, Run-confined mindD tokens, per-Tool credentials, operator
+sign-in with OIDC, and, off by default, SPIFFE and a central PDP. The vibeD
+Executor needs vibeD v0.9.0 or later. Without the new settings a Keeper
+behaves as v0.4.0 did, apart from the audience in its tokens.
+
+Upgrading from v0.4.x:
+
+- Run the Keeper and the Drone of the same version. A v0.4.x Drone ignores
+  the new mindD trust fields of the Bootstrap manifest (`ca_pem`,
+  `server_id`), so it cannot reach a mindD that runs with SPIFFE, and it
+  still exits on a Keeper without mindD (see Fixed).
+- Migration `00007_approval_decider_issuer` adds the column
+  `approvals.decided_by_iss`. It runs on startup with `HIVED_AUTO_MIGRATE`
+  (the default); otherwise run `hived-keeper migrate up` first.
+- The Keeper refuses a token whose `aud` is not `hived`. Tokens without
+  `aud`, issued by a v0.4.x Keeper, still work until they expire, an
+  operator token within 7 days at most. Issue new operator tokens after the
+  upgrade.
+- An AgentVersion that lists hosts in `spec.runtime.egress` gets none unless
+  a Policy allows them, and its Runs fail at scheduling with a
+  `PolicyDenied` Event. Only the vibeD Executor grants egress; on
+  `local-docker` such a Run fails. AgentVersions without egress are not
+  affected.
+- StewarD 0.3.0 requires `aud: steward` and refuses tokens of Keepers older
+  than v0.5.0: upgrade the Keeper first. routeD's run-token mode (routeD
+  v0.1.9 or later) needs this release with `HIVED_MODEL_AUTH=routed`.
+- `HIVED_EXECUTOR=vibed` needs vibeD v0.9.0 or later, and
+  `HIVED_VIBED_AUTH=keeper` a vibeD that trusts the hive (`auth.hived`).
+  Run-confined mindD tokens take effect with mindD v0.4.0 or later; with
+  mindD v0.3.0 nothing changes. A mindD with `audience: mindd` refuses the
+  tokens of Keepers older than v0.5.0, so upgrade the Keeper first.
+
 ### Added
 
 - Cells can reach a mindD that runs with SPIFFE, on its token-only port:
@@ -19,7 +56,7 @@ between minor versions.
 
 - mindD capability tokens carry `aud: mindd`, the token contract's audience
   for mindD. A mindD that checks the audience (`audience: mindd` on its
-  issuer, after mindD v0.3.0) now accepts them; one that does not ignores it.
+  issuer, mindD v0.4.0 or later) now accepts them; one that does not ignores it.
 
 - The Model Gateway can send routeD a Run token instead of a provider key:
   `HIVED_MODEL_AUTH=routed`. Every model call then carries a token minted for
@@ -70,9 +107,9 @@ between minor versions.
   and a Cell reaches only the Keeper's and mindD's Services, which
   `HIVED_CELL_KEEPER_URL` and `HIVED_MIND_ENDPOINT` must name. The Keeper
   refuses to start against a vibeD that lacks the job features it uses or an
-  egress allowlist. It needs vibeD's jobs, which are on vibeD's `main` after
-  v0.8.0 and not in a vibeD release yet; `third_party/vibed/` pins the
-  commit its client is generated from (`make vibed-client`).
+  egress allowlist. It needs vibeD v0.9.0 or later, the first vibeD release
+  with jobs; `third_party/vibed/` pins the commit its client is generated
+  from (`make vibed-client`).
 - Lane hints: `Run.spec.executorHint`, else
   `AgentVersion.spec.runtime.executor`, is passed to the Executor as the
   Cell's lane. The vibeD Executor fails a Run that asks for `fast` or an
@@ -102,7 +139,7 @@ between minor versions.
 - Run-confined mindD tokens (#66): each Run's mindD token carries mindD's
   `key_prefixes` claim, confining it to its own keys (`run/<uid>/`) and its
   own transcript session (`run/<uid>`). With a mindD that enforces the claim,
-  the first release after mindD v0.3.0, a Run can no longer read or
+  mindD v0.4.0 or later, a Run can no longer read or
   overwrite another Run's checkpoint or transcript in the same Colony.
   mindD v0.3.0, which `deploy/compose` still pins, ignores the claim, so
   nothing changes there. `scripts/test-mind.sh` takes `HIVED_MIND_IMAGE` to
@@ -124,8 +161,8 @@ between minor versions.
 ### Changed
 
 - ADR-0003 (the vibeD executor contract) restates the Cell contract as M1
-  built it, and lists what hiveD needs from vibeD before a vibeD Executor can
-  be built. The vibeD Executor waits on those features.
+  built it, and lists what hiveD needs from vibeD for a vibeD Executor.
+  vibeD v0.9.0 is the first vibeD release with them.
 
 ### Fixed
 
@@ -651,7 +688,8 @@ real PASETO token issuance, real mindD memory integration, the Python SDK,
 the Helm chart, and OpenAPI publication. See `CLAUDE.md` for the full
 scope and out-of-scope breakdown of the current milestone.
 
-[Unreleased]: https://github.com/vibed-project/hiveD/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/vibed-project/hiveD/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/vibed-project/hiveD/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/vibed-project/hiveD/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/vibed-project/hiveD/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/vibed-project/hiveD/compare/v0.2.0...v0.3.0

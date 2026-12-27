@@ -3,11 +3,11 @@
 hiveD is a control plane for running AI agents with an explicit identity,
 policy, and audit model, see [docs/PROJECT.md](docs/PROJECT.md) sections 1 to 3.
 This document covers how to report a vulnerability and the security model
-the project is being built around. **hiveD is pre-alpha**: v0.4.0 is the latest
-tag, M1 is complete and M2 is in progress. Token issuance and verification
+the project is being built around. **hiveD is pre-alpha**: v0.5.0 is the latest
+tag, and M1 and M2 are complete. Token issuance and verification
 are implemented. Since v0.4.0 Policies are enforced, approval gates included;
-in v0.3.x they were stored but not enforced. vibeD executor egress control
-does not exist yet. See [docs/adr/](docs/adr/) for what is drafted versus
+in v0.3.x they were stored but not enforced. Since v0.5.0 the vibeD Executor
+enforces the egress a Policy grants; `local-docker` cannot enforce it. See [docs/adr/](docs/adr/) for what is drafted versus
 built, and treat this document as a statement of intent as much as current
 behavior.
 
@@ -43,7 +43,7 @@ the next tagged release; there are no backports to earlier tags.
 | Version | Supported |
 |---------|-----------|
 | `main` | ✅ |
-| `v0.4.x` (latest tag) | ✅ |
+| `v0.5.x` (latest tag) | ✅ |
 | Older tags | ❌ |
 
 ### Verifying releases
@@ -83,7 +83,7 @@ Limits of the current implementation:
   tokens over any network.
 - Operator tokens last at most 7 days, and the Keeper rejects any issued for
   longer.
-- With `HIVED_OIDC_ISSUER` set (on `main`, not yet released), OIDC tokens from
+- With `HIVED_OIDC_ISSUER` set (since v0.5.0), OIDC tokens from
   that issuer are operator credentials too, and the issuer then decides who
   is an operator of which Colony, through the `hived_colonies` claim. Give
   that claim only to the people who should manage a Colony, and `*` only to
@@ -98,12 +98,12 @@ Limits of the current implementation:
   set, followed by a restart, invalidates every token it signed.
 - Anyone who can read the signing key can issue any token. Protect it like an
   administrator password.
-- Every token names one audience in `aud` (on `main`, not yet released), and
+- Every token names one audience in `aud` (since v0.5.0), and
   the Keeper refuses one for another service. The Keeper still accepts a
   token without `aud`, issued before the claim, until it expires; other
   services must refuse it. The contract is on the website's Authentication
   page.
-- A Run's `onBehalfOf` (on `main`) comes only from a verified identity or
+- A Run's `onBehalfOf` (since v0.5.0) comes only from a verified identity or
   from `Agent.spec.onBehalfOf`, which only a hive-wide operator may set, and
   is fixed when the Run is created. Whoever holds a hive-wide operator token
   can therefore make an Agent's Runs act for any person; services such as
@@ -115,7 +115,7 @@ Limits of the current implementation:
 
 ### SPIFFE workload identity
 
-On `main`, not yet released, and off unless `HIVED_SPIFFE_TRUST_DOMAIN` is
+Since v0.5.0, and off unless `HIVED_SPIFFE_TRUST_DOMAIN` is
 set. The Keeper takes its X.509-SVID from the SPIFFE Workload API and calls
 the endpoints in `HIVED_SPIFFE_PEERS_FILE` over mTLS with it, admitting only
 servers whose SPIFFE ID that file allows for the endpoint. A listed host is
@@ -167,9 +167,9 @@ ADR-0001. **The Drone does not exist yet in M0.**
 
 Cell isolation and egress control are the responsibility of the pluggable
 Executor (vibeD, local-docker, ...), never the Drone — see ADR-0003 for the
-vibeD executor contract (drafted, not yet implemented: it needs vibeD
-features listed there). No Executor is part
-of v0.1.0. Since v0.2.0 the Keeper can use the `local-docker` Executor.
+vibeD executor contract. No Executor is part of v0.1.0. Since v0.2.0 the
+Keeper can use the `local-docker` Executor, and since v0.5.0 the vibeD
+Executor, which needs vibeD v0.9.0 or later.
 
 `local-docker` is for development and CI:
 
@@ -191,6 +191,20 @@ of v0.1.0. Since v0.2.0 the Keeper can use the `local-docker` Executor.
   until that host restarts (ADR-0003).
 - The bootstrap token reaches the Cell as an environment variable, which
   anyone with engine access can read (ADR-0003).
+- `local-docker` cannot enforce egress to external hosts, so it refuses a
+  Run that a Policy grants any.
+
+The vibeD Executor runs each Cell as a vibeD job, in a Kata microVM where
+vibeD has a RuntimeClass for it:
+
+- The Keeper refuses to start against a vibeD without an egress allowlist. A
+  Cell reaches the Keeper's and mindD's Services and the external hosts a
+  Policy grants it, through vibeD's egress proxy over HTTP(S), and nothing
+  else.
+- The bootstrap token goes to vibeD as a job secret, kept in a Kubernetes
+  Secret owned by the job, never in its spec.
+- Without a microVM RuntimeClass in vibeD, a Cell is a Pod that shares its
+  node's kernel; the Keeper accepts that with a warning.
 
 ### Memory scoping
 
@@ -201,8 +215,8 @@ signed with a key separate from the Keeper's own and lasts at most one hour
 unless refreshed.
 
 - **Runs of one Colony are isolated from each other only by a mindD that
-  enforces `key_prefixes`, the first release after mindD v0.3.0.** On `main`,
-  not yet released, the Keeper confines each Run's token to its own keys
+  enforces `key_prefixes`, mindD v0.4.0 or later.** Since v0.5.0 the Keeper
+  confines each Run's token to its own keys
   (`run/<uid>/`) and its own transcript session (`run/<uid>`), so a Run
   cannot read or overwrite another Run's checkpoint or transcript. mindD
   v0.3.0, which `deploy/compose` still pins, ignores the claim: there a Run's
@@ -251,8 +265,8 @@ tool server is contacted.
 - **A call is sent at most once.** If the connection breaks after a call was
   sent, the Broker reports an unknown outcome and does not send it again. The
   tool may or may not have run.
-- **The Broker sends a credential only if a Tool asks for one** (on `main`,
-  not yet released). Without `spec.credential` a tool server must accept the
+- **The Broker sends a credential only if a Tool asks for one** (since
+  v0.5.0). Without `spec.credential` a tool server must accept the
   Keeper, and should accept nothing else: anyone who can reach the server can
   call its tools as the Keeper does. With one, the server gets a Run token for
   the Tool's own audience, or one for a service or a secret that the Keeper's
@@ -305,29 +319,29 @@ Keeper, from a copy made when a Run is first scheduled.
   not sent until an operator approves it, and is sent exactly as it was held.
 - **Fail closed.** A Policy a Colony or AgentVersion names that does not exist
   fails the Run, and a Tool without a risk class counts as `destructive`.
-- **What they do not protect yet.** Policies say nothing about egress, memory,
-  arguments or cost. A Policy tightened after a Run was scheduled does not
+- **What they do not protect yet.** Policies say nothing about memory,
+  arguments or cost (egress rules exist since v0.5.0). A Policy tightened after a Run was scheduled does not
   reach that Run: cancel it. Any operator of the Colony can decide an
   Approval, including one who started the Run; an approver role comes with
   colony RBAC.
 - **Who can change them.** Operator tokens for the Colony, or for all
   Colonies. A Run token cannot read or write a Policy, nor read or decide an
   Approval, so no Run can approve its own call or another Run's.
-- **mindD with SPIFFE** (on `main`): Cells, which hold no SVID, use mindD's
+- **mindD with SPIFFE** (since v0.5.0): Cells, which hold no SVID, use mindD's
   token-only port and check its SVID against a trust bundle and mindD's
   SPIFFE ID. The bundle a Cell gets is public certificates only. Keep Cells
   off mindD's mTLS port with a NetworkPolicy.
-- **Model calls through routeD** (on `main`): with `HIVED_MODEL_AUTH=routed`
+- **Model calls through routeD** (since v0.5.0): with `HIVED_MODEL_AUTH=routed`
   the Keeper holds no provider key. Each model call carries a Run token for
   `routed` alone, so routeD can refuse callers that are not Runs of a
   trusted hive and attribute spend to a Run. The Cell never sees it.
-- **The vibeD Executor's identity** (on `main`): with
+- **The vibeD Executor's identity** (since v0.5.0): with
   `HIVED_VIBED_AUTH=keeper` the Keeper holds no vibeD API key. It signs a
   Run token for each job it creates and an operator token for its hive's
   jobs, both for the audience `vibed` and for 5 minutes, so vibeD can tell
   which Run made a job and a leaked token reaches only that hive's jobs.
-- **A central PDP** (on `main`, not yet released, off unless `HIVED_PDP_URL`
-  is set) is asked about each tool and model decision the Policies allow. It
+- **A central PDP** (since v0.5.0, off unless `HIVED_PDP_URL` is
+  set) is asked about each tool and model decision the Policies allow. It
   can only narrow them: it is not asked about anything a Policy denies, and
   no answer, an error or an unreadable answer is a denial. It sees the Run,
   the tool or model and on whose behalf the Run runs, never arguments,

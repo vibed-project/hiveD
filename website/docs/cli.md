@@ -22,7 +22,7 @@ These are accepted by every subcommand.
 |---|---|---|---|
 | `--server` | string | `http://localhost:8080` | hiveD Keeper base URL. |
 | `--colony` | string | `""` | Colony to scope colony-scoped commands to. |
-| `--token` | string | `""` | Bearer token, sent as `Authorization: Bearer <token>` on unary **and** streaming requests. An operator token from `hived-keeper token issue`; unnecessary with insecure dev auth. A v0.1.0 Keeper ignores it. Without it, `hived` sends the sign-in that [`hived login`](#hived-login) kept for `--server`, if any (on `main`). |
+| `--token` | string | `""` | Bearer token, sent as `Authorization: Bearer <token>` on unary **and** streaming requests. An operator token from `hived-keeper token issue`; unnecessary with insecure dev auth. A v0.1.0 Keeper ignores it. Without it, `hived` sends the sign-in that [`hived login`](#hived-login) kept for `--server`, if any (since v0.5.0). |
 | `-o`, `--output` | string | `table` | Output format: `table`, `json` or `yaml`. Validated before the command runs, so a bogus value fails rather than printing nothing. |
 | `--timeout` | duration | `30s` | Per-request timeout. `0` disables it. |
 
@@ -242,7 +242,7 @@ Approval with `-o json` or `-o yaml`.
 Find the name with `hived get approvals`. Deciding an Approval that is already
 decided differently, has expired, or whose Run has ended fails; the same
 decision again succeeds. Only operators can decide: an operator token, or a
-person signed in with `hived login` (on `main`), whose issuer is then
+person signed in with `hived login` (since v0.5.0), whose issuer is then
 recorded with their subject.
 
 In v0.3.x, `hived approve <run>` exits non-zero with a "not implemented"
@@ -255,7 +255,7 @@ hived login [--issuer URL] [--client-id ID] [--audience AUD] [--scopes a,b]
 hived logout
 ```
 
-On `main`, not yet released. Signs in to the Keeper at `--server` with its
+Since v0.5.0. Signs in to the Keeper at `--server` with its
 OIDC identity provider, using the OAuth 2.0 device flow: it prints a URL and
 a code, and waits until you have signed in there, from any device. The
 issuer, client ID, audience and scopes come from the Keeper's

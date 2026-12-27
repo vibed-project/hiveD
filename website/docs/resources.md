@@ -113,7 +113,7 @@ spec lives on `AgentVersion`.
 | Field | Type | Meaning |
 |---|---|---|
 | `description` | string | |
-| `onBehalfOf` | Person | On `main`, not yet released. Binds the Agent to one person: a Run of it that no signed-in person creates [acts for them](./authentication.md#on-whose-behalf). Only a hive-wide operator may set or change it, or a signed-in person to themselves; any operator of the Colony may remove it or re-apply it unchanged. `PermissionDenied` otherwise. |
+| `onBehalfOf` | Person | Since v0.5.0. Binds the Agent to one person: a Run of it that no signed-in person creates [acts for them](./authentication.md#on-whose-behalf). Only a hive-wide operator may set or change it, or a signed-in person to themselves; any operator of the Colony may remove it or re-apply it unchanged. `PermissionDenied` otherwise. |
 
 Everything else is on the version.
 
@@ -182,7 +182,7 @@ change an agent, create a new version.
 | `executor` | string | A **hint**, not a binding assignment: the Executor lane, which a Run's `executorHint` overrides. See ADR-0003. |
 | `image` | string | |
 | `env` | map | |
-| `egress` | []string | On `main`, not yet released. External hosts the agent needs, each a lower-case host name such as `api.example.com` or a wildcard such as `*.example.com`, without a port or scheme; at most 64. A Cell reaches none of them unless a [Policy](#egress) allows it, and only with an Executor that enforces egress: the vibeD Executor, through vibeD's egress proxy over HTTP(S). With `local-docker` a Run that is granted any fails. |
+| `egress` | []string | Since v0.5.0. External hosts the agent needs, each a lower-case host name such as `api.example.com` or a wildcard such as `*.example.com`, without a port or scheme; at most 64. A Cell reaches none of them unless a [Policy](#egress) allows it, and only with an Executor that enforces egress: the vibeD Executor, through vibeD's egress proxy over HTTP(S). With `local-docker` a Run that is granted any fails. |
 
 `spec.limits` (LimitsSpec):
 
@@ -233,7 +233,7 @@ configured, and always in v0.1.0, a Run stays `PENDING`. See
 | `input` | struct | Arbitrary JSON object passed to the Run. |
 | `sessionRef` | string | Session grouping. Session is not a resource yet. |
 | `parentRunRef` | string | Set when a Run was spawned by another Run. Since v0.3.0 the Tool Broker sets it on child Runs, together with the label `hived.io/parent-run`. |
-| `executorHint` | string | The Executor lane the Run asks for, over its AgentVersion's `spec.runtime.executor` (ADR-0003). The vibeD Executor (on `main`) runs `general` or no hint and fails the Run for `fast` or any other lane; `local-docker` ignores it. |
+| `executorHint` | string | The Executor lane the Run asks for, over its AgentVersion's `spec.runtime.executor` (ADR-0003). The vibeD Executor (since v0.5.0) runs `general` or no hint and fails the Run for `fast` or any other lane; `local-docker` ignores it. |
 | `cancel` | bool | Desired state, Kubernetes style: setting it asks the Scheduler to stop the Run and move it to `RUN_PHASE_CANCELLED`. It has no effect on a terminal Run. Once set it cannot be cleared (since v0.2.0). |
 
 `status`:
@@ -257,7 +257,7 @@ configured, and always in v0.1.0, a Run stays `PENDING`. See
 | `lastHeartbeatAt` | timestamp | |
 | `agentVersionRef` | string | Resource name of the AgentVersion every attempt executes (since v0.2.0). |
 | `bootstrappedAttempt` | int32 | Latest attempt whose Drone bootstrapped (since v0.2.0). |
-| `onBehalfOf` | Person | On `main`, not yet released. The person the Run acts for, set once by the Keeper when the Run is created: the signed-in person who created it, else the Agent's `spec.onBehalfOf`, else unset (nobody). A child Run gets its parent's. Never taken from the request, and never changed afterwards. Every token of every attempt carries it. |
+| `onBehalfOf` | Person | Since v0.5.0. The person the Run acts for, set once by the Keeper when the Run is created: the signed-in person who created it, else the Agent's `spec.onBehalfOf`, else unset (nobody). A child Run gets its parent's. Never taken from the request, and never changed afterwards. Every token of every attempt carries it. |
 | `policy` | EffectivePolicy | Since v0.4.0. A copy of every [Policy](#policy) that governs the Run, made when it was first scheduled: each entry has the Policy's `name`, `generation`, `spec` and `source` (`colony`, `agent-version` or `parent`). |
 
 `RunPhase`:
@@ -297,7 +297,7 @@ stored and not served.
 | `builtin` | string | Names the broker-internal implementation, for `TOOL_TYPE_BUILTIN`. |
 | `agentRef` | string | Agent to spawn, for `TOOL_TYPE_AGENT`. For that type it must name an existing Agent in the same Colony (since v0.2.0). |
 | `riskClass` | string | `read`, `write`, `destructive` or `external-money`, matched by [Policy](#policy) rules. Since v0.4.0, any other value is refused with `InvalidArgument`, and a Tool without one counts as `destructive`. |
-| `credential` | ToolCredential | On `main`, not yet released. What the Tool Broker attaches to every request to the server, for `TOOL_TYPE_MCP` only: `runToken` or `secret`. See [Tool credentials](#tool-credentials). Unset, the Broker sends none, as before. |
+| `credential` | ToolCredential | Since v0.5.0. What the Tool Broker attaches to every request to the server, for `TOOL_TYPE_MCP` only: `runToken` or `secret`. See [Tool credentials](#tool-credentials). Unset, the Broker sends none, as before. |
 
 `ToolType`:
 
@@ -312,7 +312,7 @@ stored and not served.
 
 ### Tool credentials
 
-On `main`, not yet released. A Tool's server can know which Run is calling,
+Since v0.5.0. A Tool's server can know which Run is calling,
 and for whom, without trusting its network. The Broker attaches the
 credential to every request of a listing or a call, and the Cell never sees
 it: not in its environment, its manifest, the tool list, the Run's Events,
@@ -432,8 +432,8 @@ defines the language.
 **What is enforced.** In v0.3.x a Policy is stored and validated but changes
 nothing a Run can do. Since v0.4.0 the Keeper enforces the
 `tools`, `models`, `limits` and `approvals` sections (see
-[Enforcement](#enforcement) and [Approval gates](#approval-gates) below). On
-`main`, not yet released, it also enforces `egress` (see [Egress](#egress)).
+[Enforcement](#enforcement) and [Approval gates](#approval-gates) below). Since
+v0.5.0 it also enforces `egress` (see [Egress](#egress)).
 
 `spec` has up to five sections, each optional. An empty spec restricts
 nothing.
@@ -446,7 +446,7 @@ nothing.
 | `models.deny` | []ModelMatcher | Models a Run may never use. |
 | `approvals` | []ApprovalRule | Tool calls that wait for a person to approve or deny them. |
 | `limits` | PolicyLimits | Ceilings on the AgentVersion's limits. |
-| `egress.allow` | []string | External hosts a Run's Cells may reach, of those its AgentVersion asks for in `spec.runtime.egress`. A host name or a `*.example.com` wildcard. On `main`, not yet released. |
+| `egress.allow` | []string | External hosts a Run's Cells may reach, of those its AgentVersion asks for in `spec.runtime.egress`. A host name or a `*.example.com` wildcard. Since v0.5.0. |
 | `egress.deny` | []string | Hosts a Run's Cells may never reach. Deny wins. |
 
 ToolMatcher sets exactly one of `tool` and `riskClass`:
@@ -489,7 +489,7 @@ is missing fails; a missing Policy never means "no rules".
 | Where | What happens |
 |---|---|
 | AgentVersion apply | Refused with `FailedPrecondition` if a Policy that exists then denies its model or sets a ceiling below one of its limits. A convenience: scheduling is the check that counts. |
-| Scheduling | The Run fails if a Policy denies its model, a limit is over a ceiling, an egress host is not granted (on `main`), a named Policy is missing, or a child's parent Run is gone. Each declared tool a Policy takes away is recorded once as a `PolicyDenied` Event. |
+| Scheduling | The Run fails if a Policy denies its model, a limit is over a ceiling, an egress host is not granted (since v0.5.0), a named Policy is missing, or a child's parent Run is gone. Each declared tool a Policy takes away is recorded once as a `PolicyDenied` Event. |
 | Tool list | The Tool Broker leaves out every tool the Run's Policies deny. `spawn_run` goes too when no allowed `AGENT` Tool is left. |
 | Tool call | A call to a denied tool is refused with `PermissionDenied` and a `PolicyDenied` Event, and nothing is sent. |
 | Model Gateway | A call to a denied model is refused (`model_not_allowed`), with a `PolicyDenied` Event. |
@@ -503,7 +503,7 @@ less guarded.
 
 ### Egress
 
-On `main`, not yet released. Unlike tools and models, **egress is denied unless
+Since v0.5.0. Unlike tools and models, **egress is denied unless
 a Policy allows it**: an AgentVersion that asks for a host in
 `spec.runtime.egress` does not get it just by asking. Each host it asks for is
 granted only when:
@@ -629,15 +629,15 @@ Keeper-emitted, written by the Scheduler and the Tool Broker:
 
 | Type | When |
 |---|---|
-| `RunScheduled` | PENDING to SCHEDULING; AgentVersion resolved, policy passed. Names the person the Run acts for, if any (`on_behalf_of`, `on_behalf_of_iss`, on `main`) |
+| `RunScheduled` | PENDING to SCHEDULING; AgentVersion resolved, policy passed. Names the person the Run acts for, if any (`on_behalf_of`, `on_behalf_of_iss`, since v0.5.0) |
 | `CellProvisioned` | Executor returned a Cell handle |
 | `CellLost` | Cell exited or vanished without `Finish`, or heartbeats stopped |
 | `RunTimedOut` | `limits.timeout` elapsed |
 | `RunCancelled` | `spec.cancel` honoured |
 | `ToolCalled` | A Tool Broker call returned, was repeated or was denied. The Broker writes it, not the Drone. |
 | `ApprovalRequested` | Since v0.4.0. A Policy holds a tool call for a person. The payload names the `approval`, `tool`, `risk_class`, `policy` and `deadline`. |
-| `ApprovalDecided` | Since v0.4.0. An Approval was decided: `decision` is `approved`, `denied` or `expired`, with `decided_by` and `reason`. On `main`, a signed-in person also adds `decided_by_iss`, their issuer. |
-| `PolicyDenied` | Since v0.4.0. A Policy refused a tool, a model or a limit, or (on `main`) an egress host. The payload names `what` (`tool`, `model`, `limit` or `egress`), the `subject` (a tool by the name the model calls it, such as `files__write`; a model as `provider/name`; a host), the `policy` (empty when no Policy allows egress) and its `reason`. Written by the Scheduler, the Tool Broker and the Model Gateway. On `main`, a denial by a [central PDP](./authentication.md#a-central-pdp) names it as `policy: pdp:<name>`. |
+| `ApprovalDecided` | Since v0.4.0. An Approval was decided: `decision` is `approved`, `denied` or `expired`, with `decided_by` and `reason`. Since v0.5.0, a signed-in person also adds `decided_by_iss`, their issuer. |
+| `PolicyDenied` | Since v0.4.0. A Policy refused a tool, a model or a limit, or (since v0.5.0) an egress host. The payload names `what` (`tool`, `model`, `limit` or `egress`), the `subject` (a tool by the name the model calls it, such as `files__write`; a model as `provider/name`; a host), the `policy` (empty when no Policy allows egress) and its `reason`. Written by the Scheduler, the Tool Broker and the Model Gateway. Since v0.5.0, a denial by a [central PDP](./authentication.md#a-central-pdp) names it as `policy: pdp:<name>`. |
 
 Drone-emitted, authenticated with the Run token:
 
@@ -672,12 +672,12 @@ first) and `Decide`. All three take operator tokens only, within their Colony.
 | `colony`, `run`, `attempt`, `step`, `callId` | The held call. |
 | `tool` | The name the model called, as in `ToolCalled`. |
 | `riskClass` | The Tool's risk class as the Policy saw it: `destructive` for one without. |
-| `policy` | The Policy whose rule holds the call, or `pdp:<name>` when a [central PDP](./authentication.md#a-central-pdp) asked for the Approval (on `main`). |
+| `policy` | The Policy whose rule holds the call, or `pdp:<name>` when a [central PDP](./authentication.md#a-central-pdp) asked for the Approval (since v0.5.0). |
 | `arguments` | What will be sent if it is approved, exactly. |
 | `state` | `APPROVAL_STATE_PENDING`, `_APPROVED`, `_DENIED` or `_EXPIRED`. Only a pending one changes, once. |
 | `requestedAt`, `deadline` | When it was held, and when it expires undecided. |
 | `decidedBy`, `decidedAt`, `reason` | Who decided (the operator token's subject, a signed-in person's OIDC subject, or `hived-keeper` for an expiry), when and why. |
-| `decidedByIss` | On `main`. The OIDC issuer of a signed-in person who decided; empty for an operator token or an expiry. |
+| `decidedByIss` | Since v0.5.0. The OIDC issuer of a signed-in person who decided; empty for an operator token or an expiry. |
 
 `Decide` takes `APPROVAL_STATE_APPROVED` or `APPROVAL_STATE_DENIED`, and a
 `reason` of at most 1024 bytes. It answers `FailedPrecondition` for an

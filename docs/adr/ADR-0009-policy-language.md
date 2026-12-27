@@ -3,7 +3,7 @@
 ## Status
 Draft. M2 builds it in steps. The `Policy` resource shipped in v0.3.0
 (stored and validated). Enforcement of tools, models and limits, and approval
-gates, shipped in v0.4.0. Egress rules are on `main`, not yet in a release (see
+gates, shipped in v0.4.0. Egress rules shipped in v0.5.0 (see
 "Update: egress"). See the update at the end for how the Drone's wait was
 built.
 
@@ -226,8 +226,8 @@ whether a Run may act.
 
 ## Update: egress
 
-Added in M2 with the vibeD Executor, which can enforce it (ADR-0003). On
-`main`, not yet in a release.
+Added in M2 with the vibeD Executor, which can enforce it (ADR-0003). Since
+v0.5.0.
 
 - **What is asked for.** `AgentVersion.spec.runtime.egress` lists the external
   hosts the agent needs: lower-case host names such as `api.example.com`, or

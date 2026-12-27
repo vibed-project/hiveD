@@ -25,18 +25,21 @@ use these words exactly, in code, docs, and UI, not synonyms:
 | Keeper | The control plane process. Binary `hived-keeper`. |
 | Drone | The per-Cell runtime binary. Binary `hived-drone`. |
 
-## Current milestone: M2 (vibeD and policy)
+## Current milestone: none chosen (M2, vibeD and policy, is done)
 
 M0 (foundations) shipped in v0.1.0. M1 (first colony) shipped in v0.3.0: a
 Run executes end to end in a Cell and survives losing it, proven by
 `make test-acceptance` in CI. M2's first part, the Policy engine and approval
-gates, shipped in v0.4.0 and is checked by the same acceptance test. The vibeD
-Executor (`internal/executor/vibed`) is on `main`, checked against a real
-vibeD on Kind by `make test-vibed`; it waits on a vibeD release with jobs
-before M2 can ship. M2 is planned one work package at a time; each
-lands as its own PR and leaves `main` green and demoable.
+gates, shipped in v0.4.0 and is checked by the same acceptance test. The rest
+of M2's scope shipped in v0.5.0: the vibeD Executor
+(`internal/executor/vibed`, needs vibeD v0.9.0 or later, checked against a
+real vibeD on Kind by `make test-vibed`), egress granted by Policy, and
+hiveD's part of the identity design. M2 is done. The next milestone is not
+chosen yet: until the user names it, build only fixes and maintenance of what
+M0 to M2 shipped. Each change lands as its own PR and leaves `main` green and
+demoable.
 
-**In scope:** the vibeD Executor and lane hints (ADR-0003); egress granted by
+**M2's scope (shipped):** the vibeD Executor and lane hints (ADR-0003); egress granted by
 Policy and enforced by the vibeD Executor (ADR-0009 "Update: egress"); the
 Policy engine and approval flow (`hived approve`, `Tool.spec.risk_class` enforced, and the
 policy and approval Events ADR-0005 reserves for M2); hiveD's part of the

@@ -4,7 +4,8 @@
 Draft. Decision (a) below applies from M1 regardless of whether the proposal in
 Decision (b) is accepted. M1 implements it as described in "M1 implementation".
 The context section records what was true when this ADR was written.
-The proposal in (b) shipped in mindD after v0.3.0, and the Keeper uses it: see
+The proposal in (b) shipped in mindD v0.4.0, and the Keeper uses it since
+hiveD v0.5.0: see
 "Update: key prefixes" (hiveD#66), which closes the gap that (a) records for
 every mindD that enforces the claim.
 
@@ -143,7 +144,7 @@ Status when mindD's maintainers respond.
 
 ## Update: key prefixes (hiveD#66)
 
-mindD#64 shipped on mindD's `main` after v0.3.0: an optional `key_prefixes`
+mindD#64, released in mindD v0.4.0, added an optional `key_prefixes`
 claim, enforced on kv, lease, artifact, episodic, semantic and graph. The
 Keeper now confines every Run's mindD token with it, in the object form:
 
@@ -160,8 +161,8 @@ The key layout is unchanged, as (a) intended, so no data moves.
 
 mindD v0.3.0 and older ignore claims they do not know, so against them a
 token keeps reaching the whole Colony, as before; the Keeper cannot tell the
-difference. The boundary therefore needs the first mindD release after
-v0.3.0 (mindD `main` from commit `ea51967`). Until hiveD pins that release,
+difference. The boundary therefore needs mindD v0.4.0 or later, the first
+release with the claim (mindD `main` from commit `ea51967`). Until hiveD pins that release,
 `deploy/compose` keeps v0.3.0 and the acceptance test of the boundary,
 `TestMindSeparatesRunsOfAColony`, runs only when `scripts/test-mind.sh` is
 given a newer image (`HIVED_MIND_IMAGE`).
