@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/vibed-project/hiveD/internal/identity"
 	"github.com/vibed-project/hiveD/internal/store"
 )
 
@@ -45,8 +46,13 @@ type Ref struct {
 }
 
 // RunScheduled records that a Run left PENDING.
-func RunScheduled(r Ref, agentVersion, executor string, attempt int32) store.Event {
-	return event(r, TypeRunScheduled, map[string]any{"agent_version": agentVersion, "executor": executor, "attempt": attempt})
+// onBehalfOf, the person the Run acts for, is left out when it is nobody.
+func RunScheduled(r Ref, agentVersion, executor string, attempt int32, onBehalfOf identity.Person) store.Event {
+	p := map[string]any{"agent_version": agentVersion, "executor": executor, "attempt": attempt}
+	if !onBehalfOf.IsZero() {
+		p["on_behalf_of"], p["on_behalf_of_iss"] = onBehalfOf.Subject, onBehalfOf.Issuer
+	}
+	return event(r, TypeRunScheduled, p)
 }
 
 // CellProvisioned records that an Executor returned a Cell.
@@ -110,11 +116,17 @@ func ApprovalRequested(r Ref, attempt int32, step int64, callID, approval, tool,
 
 // ApprovalDecided records the decision on an Approval: approved, denied or
 // expired, who decided, and why.
-func ApprovalDecided(r Ref, attempt int32, callID, approval, decision, decidedBy, reason string) store.Event {
-	return event(r, TypeApprovalDecided, map[string]any{
+// A person is named by decided_by (their OIDC subject) and decided_by_iss
+// (their issuer); an operator token or the Keeper by decided_by alone.
+func ApprovalDecided(r Ref, attempt int32, callID, approval, decision string, by store.Decider, reason string) store.Event {
+	p := map[string]any{
 		"attempt": attempt, "call_id": callID, "approval": approval, "decision": decision,
-		"decided_by": decidedBy, "reason": reason,
-	})
+		"decided_by": by.Subject, "reason": reason,
+	}
+	if by.Issuer != "" {
+		p["decided_by_iss"] = by.Issuer
+	}
+	return event(r, TypeApprovalDecided, p)
 }
 
 func event(r Ref, kind string, payload map[string]any) store.Event {

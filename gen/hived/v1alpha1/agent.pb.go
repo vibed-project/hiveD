@@ -86,8 +86,12 @@ func (x *Agent) GetStatus() *AgentStatus {
 }
 
 type AgentSpec struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Description   string                 `protobuf:"bytes,1,opt,name=description,proto3" json:"description,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Description string                 `protobuf:"bytes,1,opt,name=description,proto3" json:"description,omitempty"`
+	// OnBehalfOf binds the Agent to one person: a Run of it that no signed-in
+	// person creates acts for them, and its tokens say so. Only a hive-wide
+	// operator may set or change it. Unset, such a Run acts for nobody.
+	OnBehalfOf    *Person `protobuf:"bytes,2,opt,name=on_behalf_of,json=onBehalfOf,proto3" json:"on_behalf_of,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -127,6 +131,13 @@ func (x *AgentSpec) GetDescription() string {
 		return x.Description
 	}
 	return ""
+}
+
+func (x *AgentSpec) GetOnBehalfOf() *Person {
+	if x != nil {
+		return x.OnBehalfOf
+	}
+	return nil
 }
 
 type AgentStatus struct {
@@ -797,9 +808,11 @@ const file_hived_v1alpha1_agent_proto_rawDesc = "" +
 	"\x05Agent\x126\n" +
 	"\bmetadata\x18\x01 \x01(\v2\x1a.hived.v1alpha1.ObjectMetaR\bmetadata\x12-\n" +
 	"\x04spec\x18\x02 \x01(\v2\x19.hived.v1alpha1.AgentSpecR\x04spec\x123\n" +
-	"\x06status\x18\x03 \x01(\v2\x1b.hived.v1alpha1.AgentStatusR\x06status\"-\n" +
+	"\x06status\x18\x03 \x01(\v2\x1b.hived.v1alpha1.AgentStatusR\x06status\"g\n" +
 	"\tAgentSpec\x12 \n" +
-	"\vdescription\x18\x01 \x01(\tR\vdescription\"~\n" +
+	"\vdescription\x18\x01 \x01(\tR\vdescription\x128\n" +
+	"\fon_behalf_of\x18\x02 \x01(\v2\x16.hived.v1alpha1.PersonR\n" +
+	"onBehalfOf\"~\n" +
 	"\vAgentStatus\x12\x18\n" +
 	"\acurrent\x18\x01 \x01(\tR\acurrent\x12\x1a\n" +
 	"\bversions\x18\x02 \x03(\tR\bversions\x129\n" +
@@ -895,33 +908,35 @@ var file_hived_v1alpha1_agent_proto_goTypes = []any{
 	nil,                         // 13: hived.v1alpha1.ToolRef.ConfigEntry
 	nil,                         // 14: hived.v1alpha1.RuntimeSpec.EnvEntry
 	(*ObjectMeta)(nil),          // 15: hived.v1alpha1.ObjectMeta
-	(*Condition)(nil),           // 16: hived.v1alpha1.Condition
-	(*durationpb.Duration)(nil), // 17: google.protobuf.Duration
+	(*Person)(nil),              // 16: hived.v1alpha1.Person
+	(*Condition)(nil),           // 17: hived.v1alpha1.Condition
+	(*durationpb.Duration)(nil), // 18: google.protobuf.Duration
 }
 var file_hived_v1alpha1_agent_proto_depIdxs = []int32{
 	15, // 0: hived.v1alpha1.Agent.metadata:type_name -> hived.v1alpha1.ObjectMeta
 	1,  // 1: hived.v1alpha1.Agent.spec:type_name -> hived.v1alpha1.AgentSpec
 	2,  // 2: hived.v1alpha1.Agent.status:type_name -> hived.v1alpha1.AgentStatus
-	16, // 3: hived.v1alpha1.AgentStatus.conditions:type_name -> hived.v1alpha1.Condition
-	12, // 4: hived.v1alpha1.ModelSpec.params:type_name -> hived.v1alpha1.ModelSpec.ParamsEntry
-	13, // 5: hived.v1alpha1.ToolRef.config:type_name -> hived.v1alpha1.ToolRef.ConfigEntry
-	14, // 6: hived.v1alpha1.RuntimeSpec.env:type_name -> hived.v1alpha1.RuntimeSpec.EnvEntry
-	17, // 7: hived.v1alpha1.LimitsSpec.timeout:type_name -> google.protobuf.Duration
-	15, // 8: hived.v1alpha1.AgentVersion.metadata:type_name -> hived.v1alpha1.ObjectMeta
-	10, // 9: hived.v1alpha1.AgentVersion.spec:type_name -> hived.v1alpha1.AgentVersionSpec
-	11, // 10: hived.v1alpha1.AgentVersion.status:type_name -> hived.v1alpha1.AgentVersionStatus
-	3,  // 11: hived.v1alpha1.AgentVersionSpec.model:type_name -> hived.v1alpha1.ModelSpec
-	4,  // 12: hived.v1alpha1.AgentVersionSpec.tools:type_name -> hived.v1alpha1.ToolRef
-	5,  // 13: hived.v1alpha1.AgentVersionSpec.memory:type_name -> hived.v1alpha1.MemorySpec
-	6,  // 14: hived.v1alpha1.AgentVersionSpec.runtime:type_name -> hived.v1alpha1.RuntimeSpec
-	7,  // 15: hived.v1alpha1.AgentVersionSpec.limits:type_name -> hived.v1alpha1.LimitsSpec
-	8,  // 16: hived.v1alpha1.AgentVersionSpec.io:type_name -> hived.v1alpha1.IOSpec
-	16, // 17: hived.v1alpha1.AgentVersionStatus.conditions:type_name -> hived.v1alpha1.Condition
-	18, // [18:18] is the sub-list for method output_type
-	18, // [18:18] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	16, // 3: hived.v1alpha1.AgentSpec.on_behalf_of:type_name -> hived.v1alpha1.Person
+	17, // 4: hived.v1alpha1.AgentStatus.conditions:type_name -> hived.v1alpha1.Condition
+	12, // 5: hived.v1alpha1.ModelSpec.params:type_name -> hived.v1alpha1.ModelSpec.ParamsEntry
+	13, // 6: hived.v1alpha1.ToolRef.config:type_name -> hived.v1alpha1.ToolRef.ConfigEntry
+	14, // 7: hived.v1alpha1.RuntimeSpec.env:type_name -> hived.v1alpha1.RuntimeSpec.EnvEntry
+	18, // 8: hived.v1alpha1.LimitsSpec.timeout:type_name -> google.protobuf.Duration
+	15, // 9: hived.v1alpha1.AgentVersion.metadata:type_name -> hived.v1alpha1.ObjectMeta
+	10, // 10: hived.v1alpha1.AgentVersion.spec:type_name -> hived.v1alpha1.AgentVersionSpec
+	11, // 11: hived.v1alpha1.AgentVersion.status:type_name -> hived.v1alpha1.AgentVersionStatus
+	3,  // 12: hived.v1alpha1.AgentVersionSpec.model:type_name -> hived.v1alpha1.ModelSpec
+	4,  // 13: hived.v1alpha1.AgentVersionSpec.tools:type_name -> hived.v1alpha1.ToolRef
+	5,  // 14: hived.v1alpha1.AgentVersionSpec.memory:type_name -> hived.v1alpha1.MemorySpec
+	6,  // 15: hived.v1alpha1.AgentVersionSpec.runtime:type_name -> hived.v1alpha1.RuntimeSpec
+	7,  // 16: hived.v1alpha1.AgentVersionSpec.limits:type_name -> hived.v1alpha1.LimitsSpec
+	8,  // 17: hived.v1alpha1.AgentVersionSpec.io:type_name -> hived.v1alpha1.IOSpec
+	17, // 18: hived.v1alpha1.AgentVersionStatus.conditions:type_name -> hived.v1alpha1.Condition
+	19, // [19:19] is the sub-list for method output_type
+	19, // [19:19] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_hived_v1alpha1_agent_proto_init() }

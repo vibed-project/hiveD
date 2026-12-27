@@ -199,6 +199,42 @@ credentials and operator sign-in with OIDC follow, with SPIFFE and a central
 PDP as options. The token contract other services
 verify against is on [Authentication](./authentication.md).
 
+On `main`, not yet released: **on whose behalf.** A Run that acts for a
+person carries `onBehalfOf` and `onBehalfOfIss` in its tokens, taken from
+the signed-in person who creates it or from `Agent.spec.onBehalfOf`, and
+fixed when the Run is created. See
+[On whose behalf](./authentication.md#on-whose-behalf).
+
+On `main`, not yet released: **Run-confined mindD tokens.** Each Run's mindD
+token is confined to its own keys and transcript session with mindD's
+`key_prefixes` claim, which makes Runs of one Colony unable to read each
+other's memory. It needs the first mindD release after v0.3.0; v0.3.0 ignores
+the claim.
+
+On `main`, not yet released: **Tool credentials.** A Tool's `spec.credential`
+makes the Tool Broker send its server a Run token for the Tool's own
+audience, a Run token for a service the Keeper's configuration allows for
+that server, or a named secret. Cells never hold them. See
+[Tool credentials](./resources.md#tool-credentials).
+
+On `main`, not yet released: **operator sign-in with OIDC.** With
+`HIVED_OIDC_ISSUER` set, people sign in with `hived login` through the
+deployment's identity provider, get a Colony from a claim, and are recorded
+by `(iss, sub)` in the Runs they create and the Approvals they decide.
+Operator tokens stay for automation. See
+[People and automation](./authentication.md#people-and-automation-at-the-keeper).
+
+On `main`, not yet released, as an option: **SPIFFE workload identity.** The
+Keeper takes an SVID from the SPIFFE Workload API, and calls the tool
+servers, model providers and vibeD that the configuration lists over mTLS
+with it. Cells get none. See
+[SPIFFE workload identity](./authentication.md#spiffe-workload-identity).
+
+On `main`, not yet released, as an option: **a central PDP.** Tool and model
+decisions go through one AuthZEN-shaped seam, and a configured PDP can deny
+or hold what the Policies allow, never more; an unreachable PDP denies. See
+[A central PDP](./authentication.md#a-central-pdp).
+
 ## Explicitly out of scope until a later milestone
 
 These are not "coming soon". They are deliberately deferred, and a change that

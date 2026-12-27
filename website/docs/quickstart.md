@@ -139,6 +139,20 @@ The Keeper is configured entirely through environment variables.
 | `HIVED_TRUSTED_KEYS_FILE` | none | More public keys to accept, one hex key per line, for rotation (since v0.2.0) |
 | `HIVED_HIVE_NAME` | `default` | Written into every token and checked on verification (since v0.2.0) |
 | `HIVED_INSECURE_DEV_AUTH` | `false` | Accept every request without a token. Local development only; the compose stack sets it (since v0.2.0) |
+| `HIVED_OIDC_ISSUER` | none | On `main`. Also accept OIDC tokens from this issuer, so people sign in with `hived login`. See [People and automation](./authentication.md#people-and-automation-at-the-keeper). It cannot be combined with insecure dev auth |
+| `HIVED_OIDC_CLIENT_ID` | none | On `main`. The public OAuth client `hived login` uses, with the device grant |
+| `HIVED_OIDC_AUDIENCE` | `HIVED_OIDC_CLIENT_ID` | On `main`. What an OIDC token's `aud` must contain. Set it when the CLI sends access tokens for an API audience instead of ID tokens |
+| `HIVED_OIDC_COLONIES_CLAIM` | `hived_colonies` | On `main`. The claim naming the one Colony a person manages, or `*` for all |
+| `HIVED_OIDC_SCOPES` | `openid,profile,offline_access` | On `main`. The scopes `hived login` asks for |
+| `HIVED_SPIFFE_TRUST_DOMAIN` | none | On `main`. Turns on SPIFFE workload identity: the Keeper takes its SVID from the Workload API and calls listed peers over mTLS. See [SPIFFE workload identity](./authentication.md#spiffe-workload-identity) |
+| `HIVED_SPIFFE_SOCKET` | `$SPIFFE_ENDPOINT_SOCKET` | On `main`. The Workload API address, such as `unix:///run/spire/agent/public/api.sock` |
+| `HIVED_SPIFFE_ID` | `spiffe://<trust-domain>/hived/<hive>/keeper` | On `main`. The SPIFFE ID the Keeper's SVID must have |
+| `HIVED_SPIFFE_PEERS_FILE` | none | On `main`. YAML or JSON listing the endpoints called over mTLS and the SPIFFE IDs their servers may have |
+| `HIVED_PDP_URL` | none | On `main`. A central PDP's base URL. Tool and model decisions the Policies allow are then asked of it over AuthZEN, and no answer denies. See [A central PDP](./authentication.md#a-central-pdp) |
+| `HIVED_PDP_NAME` | the URL's host | On `main`. How Events name the PDP: `pdp:<name>` |
+| `HIVED_PDP_TOKEN_FILE` | none | On `main`. A bearer token for the PDP |
+| `HIVED_PDP_TIMEOUT` | `2s` | On `main`. How long one PDP request may take before it counts as a denial |
+| `HIVED_PDP_CACHE_TTL` | `0` | On `main`. How long a PDP decision is kept. `0` keeps none |
 
 ### Running Cells
 
@@ -200,7 +214,8 @@ this no tool server is contacted.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `HIVED_TOOL_ENDPOINTS` | none | Comma-separated URLs of MCP servers, such as `http://tools:9000/mcp`. A Tool whose endpoint is not inside one of them is never contacted. The Keeper sends no credentials, so the server must accept it, and only it. |
+| `HIVED_TOOL_ENDPOINTS` | none | Comma-separated URLs of MCP servers, such as `http://tools:9000/mcp`. A Tool whose endpoint is not inside one of them is never contacted. Unless a Tool asks for a credential, the Keeper sends none, so the server must accept it, and only it. |
+| `HIVED_TOOL_CREDENTIALS_FILE` | none | On `main`. Which credentials a Tool's `spec.credential` may ask for, and for which servers: Run tokens for a service's audience, and secrets. See [Tool credentials](./resources.md#tool-credentials). Without it, a Tool may only ask for a Run token for its own audience. |
 | `HIVED_TOOL_CALL_TIMEOUT` | `60s` | How long one call may take. After it the outcome is unknown. |
 | `HIVED_TOOL_CALL_RETENTION` | `720h` | How long call records, which hold tool arguments and results, are kept. |
 
@@ -478,6 +493,18 @@ per-token revocation: to cut access early, replace the signing key and restart.
 To rotate without cutting access, also list the old public key in
 `HIVED_TRUSTED_KEYS_FILE` until its tokens expire. The Keeper does not
 terminate TLS, so put TLS in front of it before sending tokens over a network.
+
+People can sign in with the deployment's OIDC identity provider instead (on
+`main`, not yet released). Set `HIVED_OIDC_ISSUER` and `HIVED_OIDC_CLIENT_ID`
+on the Keeper, give people the `hived_colonies` claim, and then:
+
+```bash
+hived --server https://keeper.example.internal login
+hived --server https://keeper.example.internal --colony acme get agents
+```
+
+Operator tokens keep working alongside, for automation. See
+[People and automation](./authentication.md#people-and-automation-at-the-keeper).
 
 Every token the Keeper issues names the one service it is for in `aud`, and
 the Keeper refuses a token meant for another service (on `main`, not yet

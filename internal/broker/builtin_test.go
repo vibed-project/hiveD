@@ -73,6 +73,31 @@ func TestSpawnRunStartsAChildOfADeclaredAgent(t *testing.T) {
 	}
 }
 
+// TestAChildRunActsForItsParentsPerson: spawn_run copies on_behalf_of, and
+// the parent's input cannot replace it.
+func TestAChildRunActsForItsParentsPerson(t *testing.T) {
+	h := newHarness(t)
+	h.setStatus(`{"phase":"RUN_PHASE_RUNNING","attempt":1,"bootstrappedAttempt":1,"agentVersionRef":"av",
+		"onBehalfOf":{"issuer":"https://id.example.com","subject":"alice-sub"}}`)
+	res, err := h.call(1, "c1", "spawn", map[string]any{"agent": "helper", "input": map[string]any{
+		"onBehalfOf": map[string]any{"issuer": "https://evil.example", "subject": "mallory"},
+	}})
+	if err != nil || res.IsError {
+		t.Fatalf("spawn: %v %v", err, res)
+	}
+	kids := h.children()
+	if len(kids) != 1 {
+		t.Fatalf("children = %d, want 1", len(kids))
+	}
+	child, err := runs.Decode(kids[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := child.OnBehalfOf(); got.Issuer != "https://id.example.com" || got.Subject != "alice-sub" {
+		t.Fatalf("child acts for %+v", got)
+	}
+}
+
 func TestAnAgentToolStartsItsAgent(t *testing.T) {
 	h := newHarness(t)
 	res, err := h.call(1, "c1", "helper", map[string]any{"input": map[string]any{"n": 1}})

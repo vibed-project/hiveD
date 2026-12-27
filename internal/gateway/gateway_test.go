@@ -129,7 +129,7 @@ const hive = "test"
 
 // newHarness has two running Runs, r1 and r2, in Colony acme, allowed the
 // model "small" of provider "p".
-func newHarness(t *testing.T, providers map[string]gateway.Provider, limits string) *harness {
+func newHarness(t *testing.T, providers map[string]gateway.Provider, limits string, mutate ...func(*gateway.Config)) *harness {
 	t.Helper()
 	key := identity.GenerateSigningKey()
 	verifier, err := identity.NewTokenVerifier(hive, key.Public())
@@ -140,7 +140,11 @@ func newHarness(t *testing.T, providers map[string]gateway.Provider, limits stri
 	if providers == nil {
 		providers = map[string]gateway.Provider{"p": h.provider}
 	}
-	g, err := gateway.New(gateway.Config{Providers: providers, Events: h.store}, verifier, h.store, h.store,
+	cfg := gateway.Config{Providers: providers, Events: h.store}
+	for _, m := range mutate {
+		m(&cfg)
+	}
+	g, err := gateway.New(cfg, verifier, h.store, h.store,
 		slog.New(slog.NewTextHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	if err != nil {
 		t.Fatal(err)

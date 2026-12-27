@@ -422,6 +422,63 @@ func (x *ListMeta) GetResourceVersion() int64 {
 	return 0
 }
 
+// Person is a human, identified as everywhere in the stack by the issuer and
+// subject of their OIDC identity (vibeD ADR-0003). Both are copied exactly as
+// the identity provider issues them.
+type Person struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Issuer is the OIDC issuer URL, the iss of the person's token.
+	Issuer string `protobuf:"bytes,1,opt,name=issuer,proto3" json:"issuer,omitempty"`
+	// Subject is the OIDC sub: not an email address or display name.
+	Subject       string `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Person) Reset() {
+	*x = Person{}
+	mi := &file_hived_v1alpha1_meta_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Person) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Person) ProtoMessage() {}
+
+func (x *Person) ProtoReflect() protoreflect.Message {
+	mi := &file_hived_v1alpha1_meta_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Person.ProtoReflect.Descriptor instead.
+func (*Person) Descriptor() ([]byte, []int) {
+	return file_hived_v1alpha1_meta_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *Person) GetIssuer() string {
+	if x != nil {
+		return x.Issuer
+	}
+	return ""
+}
+
+func (x *Person) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
 var File_hived_v1alpha1_meta_proto protoreflect.FileDescriptor
 
 const file_hived_v1alpha1_meta_proto_rawDesc = "" +
@@ -469,7 +526,10 @@ const file_hived_v1alpha1_meta_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"]\n" +
 	"\bListMeta\x12&\n" +
 	"\x0fnext_page_token\x18\x01 \x01(\tR\rnextPageToken\x12)\n" +
-	"\x10resource_version\x18\x02 \x01(\x03R\x0fresourceVersion*\xaa\x01\n" +
+	"\x10resource_version\x18\x02 \x01(\x03R\x0fresourceVersion\":\n" +
+	"\x06Person\x12\x16\n" +
+	"\x06issuer\x18\x01 \x01(\tR\x06issuer\x12\x18\n" +
+	"\asubject\x18\x02 \x01(\tR\asubject*\xaa\x01\n" +
 	"\x0eWatchEventType\x12 \n" +
 	"\x1cWATCH_EVENT_TYPE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16WATCH_EVENT_TYPE_ADDED\x10\x01\x12\x1d\n" +
@@ -491,26 +551,27 @@ func file_hived_v1alpha1_meta_proto_rawDescGZIP() []byte {
 }
 
 var file_hived_v1alpha1_meta_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_hived_v1alpha1_meta_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_hived_v1alpha1_meta_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_hived_v1alpha1_meta_proto_goTypes = []any{
 	(WatchEventType)(0),           // 0: hived.v1alpha1.WatchEventType
 	(*ObjectMeta)(nil),            // 1: hived.v1alpha1.ObjectMeta
 	(*Condition)(nil),             // 2: hived.v1alpha1.Condition
 	(*ListOptions)(nil),           // 3: hived.v1alpha1.ListOptions
 	(*ListMeta)(nil),              // 4: hived.v1alpha1.ListMeta
-	nil,                           // 5: hived.v1alpha1.ObjectMeta.LabelsEntry
-	nil,                           // 6: hived.v1alpha1.ObjectMeta.AnnotationsEntry
-	nil,                           // 7: hived.v1alpha1.ListOptions.LabelSelectorEntry
-	(*timestamppb.Timestamp)(nil), // 8: google.protobuf.Timestamp
+	(*Person)(nil),                // 5: hived.v1alpha1.Person
+	nil,                           // 6: hived.v1alpha1.ObjectMeta.LabelsEntry
+	nil,                           // 7: hived.v1alpha1.ObjectMeta.AnnotationsEntry
+	nil,                           // 8: hived.v1alpha1.ListOptions.LabelSelectorEntry
+	(*timestamppb.Timestamp)(nil), // 9: google.protobuf.Timestamp
 }
 var file_hived_v1alpha1_meta_proto_depIdxs = []int32{
-	5, // 0: hived.v1alpha1.ObjectMeta.labels:type_name -> hived.v1alpha1.ObjectMeta.LabelsEntry
-	6, // 1: hived.v1alpha1.ObjectMeta.annotations:type_name -> hived.v1alpha1.ObjectMeta.AnnotationsEntry
-	8, // 2: hived.v1alpha1.ObjectMeta.created_at:type_name -> google.protobuf.Timestamp
-	8, // 3: hived.v1alpha1.ObjectMeta.updated_at:type_name -> google.protobuf.Timestamp
-	8, // 4: hived.v1alpha1.ObjectMeta.deleted_at:type_name -> google.protobuf.Timestamp
-	8, // 5: hived.v1alpha1.Condition.last_transition_time:type_name -> google.protobuf.Timestamp
-	7, // 6: hived.v1alpha1.ListOptions.label_selector:type_name -> hived.v1alpha1.ListOptions.LabelSelectorEntry
+	6, // 0: hived.v1alpha1.ObjectMeta.labels:type_name -> hived.v1alpha1.ObjectMeta.LabelsEntry
+	7, // 1: hived.v1alpha1.ObjectMeta.annotations:type_name -> hived.v1alpha1.ObjectMeta.AnnotationsEntry
+	9, // 2: hived.v1alpha1.ObjectMeta.created_at:type_name -> google.protobuf.Timestamp
+	9, // 3: hived.v1alpha1.ObjectMeta.updated_at:type_name -> google.protobuf.Timestamp
+	9, // 4: hived.v1alpha1.ObjectMeta.deleted_at:type_name -> google.protobuf.Timestamp
+	9, // 5: hived.v1alpha1.Condition.last_transition_time:type_name -> google.protobuf.Timestamp
+	8, // 6: hived.v1alpha1.ListOptions.label_selector:type_name -> hived.v1alpha1.ListOptions.LabelSelectorEntry
 	7, // [7:7] is the sub-list for method output_type
 	7, // [7:7] is the sub-list for method input_type
 	7, // [7:7] is the sub-list for extension type_name
@@ -529,7 +590,7 @@ func file_hived_v1alpha1_meta_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hived_v1alpha1_meta_proto_rawDesc), len(file_hived_v1alpha1_meta_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   7,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

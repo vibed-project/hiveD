@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,8 +29,20 @@ type MemoryGrant struct {
 	Namespaces []string
 	// Ops are exact "block.verb" entries.
 	Ops []string
-	TTL time.Duration
+	// KeyPrefixes confines keys in some of the Namespaces to the given
+	// prefixes: mindD's key_prefixes claim in its object form. Each entry
+	// names one of Namespaces exactly. A namespace without an entry is not
+	// confined. mindD releases up to v0.3.0 ignore the claim.
+	KeyPrefixes map[string][]string
+	TTL         time.Duration
 }
+
+// mindD's limits on key_prefixes.
+const (
+	maxPrefixPatterns = 32
+	maxPrefixes       = 16
+	maxPrefixBytes    = 256
+)
 
 // MemoryIssuer signs mindD capability tokens.
 type MemoryIssuer struct {
@@ -56,6 +69,9 @@ func (m *MemoryIssuer) Issue(g MemoryGrant) (string, error) {
 	tok.SetExpiration(now.Add(g.TTL))
 	tok.SetJti(newTokenID())
 	set := map[string]any{"tenant": g.Tenant, "namespaces": g.Namespaces, "ops": g.Ops}
+	if len(g.KeyPrefixes) > 0 {
+		set["key_prefixes"] = g.KeyPrefixes
+	}
 	if g.Agent != "" {
 		tok.SetSubject(g.Agent)
 		set["agent"] = g.Agent
@@ -93,6 +109,23 @@ func (g MemoryGrant) validate() error {
 		}
 		if block == "admin" {
 			return fmt.Errorf("identity: mind op %q is not grantable to a Run", op)
+		}
+	}
+	if len(g.KeyPrefixes) > maxPrefixPatterns {
+		return fmt.Errorf("identity: mind token key prefixes cover more than %d namespaces", maxPrefixPatterns)
+	}
+	for ns, prefixes := range g.KeyPrefixes {
+		if !slices.Contains(g.Namespaces, ns) {
+			return fmt.Errorf("identity: mind key prefixes name %q, which is not one of the token's namespaces", ns)
+		}
+		// An empty list would be malformed to mindD, never "no confinement".
+		if len(prefixes) == 0 || len(prefixes) > maxPrefixes {
+			return fmt.Errorf("identity: mind key prefixes for %q must be 1 to %d prefixes", ns, maxPrefixes)
+		}
+		for _, p := range prefixes {
+			if p == "" || len(p) > maxPrefixBytes {
+				return fmt.Errorf("identity: mind key prefix for %q must be 1 to %d bytes", ns, maxPrefixBytes)
+			}
 		}
 	}
 	return nil

@@ -159,7 +159,7 @@ func TestLayout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := l.Grant("acme", "bot", time.Hour)
+	g := l.Grant("acme", "bot", "uid-1", time.Hour)
 	if g.Tenant != "acme" || g.Agent != "bot" || g.TTL != time.Hour {
 		t.Fatalf("grant = %+v", g)
 	}
@@ -170,8 +170,19 @@ func TestLayout(t *testing.T) {
 	if want := []string{"kv.get", "kv.put", "episodic.append", "episodic.range"}; !slices.Equal(g.Ops, want) {
 		t.Fatalf("ops = %v", g.Ops)
 	}
+	// Each Run is confined to its own keys and its own transcript session.
+	want := map[string][]string{"kv/hived-state": {"run/uid-1/"}, "episodic/hived-transcripts": {"run/uid-1"}}
+	if len(g.KeyPrefixes) != len(want) {
+		t.Fatalf("key prefixes = %v", g.KeyPrefixes)
+	}
+	for ns, p := range want {
+		if !slices.Equal(g.KeyPrefixes[ns], p) {
+			t.Fatalf("key prefixes = %v, want %v", g.KeyPrefixes, want)
+		}
+	}
 	g.Ops[0] = "*"
-	if l.Grant("acme", "bot", time.Hour).Ops[0] != "kv.get" {
+	g.KeyPrefixes["kv/hived-state"][0] = ""
+	if again := l.Grant("acme", "bot", "uid-1", time.Hour); again.Ops[0] != "kv.get" || again.KeyPrefixes["kv/hived-state"][0] != "run/uid-1/" {
 		t.Fatal("a caller can change what later grants allow")
 	}
 	c := l.Config("uid-1")

@@ -83,6 +83,17 @@ Limits of the current implementation:
   tokens over any network.
 - Operator tokens last at most 7 days, and the Keeper rejects any issued for
   longer.
+- With `HIVED_OIDC_ISSUER` set (on `main`, not yet released), OIDC tokens from
+  that issuer are operator credentials too, and the issuer then decides who
+  is an operator of which Colony, through the `hived_colonies` claim. Give
+  that claim only to the people who should manage a Colony, and `*` only to
+  hive administrators: a hive-wide person can do anything a hive-wide
+  operator token can. The Keeper trusts the issuer's published keys over
+  TLS, so the issuer must use `https` (plain `http` only on loopback).
+  Revoking a person at the issuer takes effect when their current token
+  expires, so keep token lifetimes short. `hived login` keeps tokens,
+  including a refresh token, in the user's config directory with mode
+  0600.
 - There is no per-token revocation. Removing a signing key from the trusted
   set, followed by a restart, invalidates every token it signed.
 - Anyone who can read the signing key can issue any token. Protect it like an
@@ -92,10 +103,35 @@ Limits of the current implementation:
   token without `aud`, issued before the claim, until it expires; other
   services must refuse it. The contract is on the website's Authentication
   page.
+- A Run's `onBehalfOf` (on `main`) comes only from a verified identity or
+  from `Agent.spec.onBehalfOf`, which only a hive-wide operator may set, and
+  is fixed when the Run is created. Whoever holds a hive-wide operator token
+  can therefore make an Agent's Runs act for any person; services such as
+  StewarD still require that person's own consent.
 - Bootstrap succeeds once per attempt, and the Drone service and Event
   appends refuse an attempt that is no longer the Run's current one. The Event
   check and the write are not one transaction, so an Event sent just as an
   attempt ends can still be stored.
+
+### SPIFFE workload identity
+
+On `main`, not yet released, and off unless `HIVED_SPIFFE_TRUST_DOMAIN` is
+set. The Keeper takes its X.509-SVID from the SPIFFE Workload API and calls
+the endpoints in `HIVED_SPIFFE_PEERS_FILE` over mTLS with it, admitting only
+servers whose SPIFFE ID that file allows for the endpoint. A listed host is
+never called over plain `http`.
+
+- **Cells get no SVID** and no Workload API socket, since the agent's code
+  could read them. Their environment is what the Scheduler sets and nothing
+  of the Keeper's.
+- **The SVID authenticates the hop, not the Run.** Requests keep their
+  tokens.
+- **The bundle at `/.well-known/hived-keys.spiffe.json`** holds the Keeper's
+  token keys marked `jwt-svid`. Never federate it as a trust domain's
+  bundle, or a stolen Keeper key could forge JWT-SVIDs as well as Keeper
+  tokens.
+- **Whoever can write the peers file** decides which servers the Keeper's
+  SVID is shown to, and which servers it trusts for those endpoints.
 
 ### Running Cells
 
@@ -164,10 +200,15 @@ reading and writing keys and to appending to and reading event history. It is
 signed with a key separate from the Keeper's own and lasts at most one hour
 unless refreshed.
 
-- **Runs of one Colony are not isolated from each other.** A Run's token can
-  read and write any key and any history in the Colony. The `run/<uid>/` prefix
-  only organizes data. Put Runs that do not trust each other in different
-  Colonies.
+- **Runs of one Colony are isolated from each other only by a mindD that
+  enforces `key_prefixes`, the first release after mindD v0.3.0.** On `main`,
+  not yet released, the Keeper confines each Run's token to its own keys
+  (`run/<uid>/`) and its own transcript session (`run/<uid>`), so a Run
+  cannot read or overwrite another Run's checkpoint or transcript. mindD
+  v0.3.0, which `deploy/compose` still pins, ignores the claim: there a Run's
+  token can read and write any key and any history in the Colony, and the
+  prefix only organizes data. With such a mindD, put Runs that do not trust
+  each other in different Colonies.
 - **Colonies are separated only if mindD runs with `tenant_isolation: true`.**
   hiveD cannot check this. The configuration in `deploy/compose` sets it.
 - A mind token cannot be revoked, and mindD does not know that an attempt was
@@ -210,9 +251,14 @@ tool server is contacted.
 - **A call is sent at most once.** If the connection breaks after a call was
   sent, the Broker reports an unknown outcome and does not send it again. The
   tool may or may not have run.
-- **The Broker sends no credentials.** A tool server must accept the Keeper,
-  and should accept nothing else. Anyone who can reach the server can call its
-  tools as the Keeper does.
+- **The Broker sends a credential only if a Tool asks for one** (on `main`,
+  not yet released). Without `spec.credential` a tool server must accept the
+  Keeper, and should accept nothing else: anyone who can reach the server can
+  call its tools as the Keeper does. With one, the server gets a Run token for
+  the Tool's own audience, or one for a service or a secret that the Keeper's
+  `HIVED_TOOL_CREDENTIALS_FILE` allows for that endpoint. The Cell never holds
+  any of them, and they are in no Event, call record or log. Whoever can edit
+  that file, or read the secret files it names, controls where secrets go.
 - **Tool servers are not trusted.** Their descriptions and schemas are bounded
   and reach the model, so a hostile server can still try to steer it. Allow only
   servers whose tools you would let the agent use.
@@ -267,6 +313,13 @@ Keeper, from a copy made when a Run is first scheduled.
 - **Who can change them.** Operator tokens for the Colony, or for all
   Colonies. A Run token cannot read or write a Policy, nor read or decide an
   Approval, so no Run can approve its own call or another Run's.
+- **A central PDP** (on `main`, not yet released, off unless `HIVED_PDP_URL`
+  is set) is asked about each tool and model decision the Policies allow. It
+  can only narrow them: it is not asked about anything a Policy denies, and
+  no answer, an error or an unreadable answer is a denial. It sees the Run,
+  the tool or model and on whose behalf the Run runs, never arguments,
+  prompts or tokens. With `HIVED_PDP_CACHE_TTL`, a revocation at the PDP
+  takes up to that long to apply.
 - **What an Approval shows.** It holds the held call's arguments, which are
   tool content, so it is purged with the call record after
   `HIVED_TOOL_CALL_RETENTION`. The `ApprovalRequested` Event does not carry

@@ -111,7 +111,7 @@ func (h *DroneHandler) memoryToken(r *runs.Run) (string, error) {
 	if h.memory == nil {
 		return "", nil
 	}
-	return h.memory.issuer.Issue(h.memory.layout.Grant(r.Resource.Colony, r.Spec.GetAgentRef(), h.tokenTTL))
+	return h.memory.issuer.Issue(h.memory.layout.Grant(r.Resource.Colony, r.Spec.GetAgentRef(), r.Resource.UID, h.tokenTTL))
 }
 
 func failedPrecondition(msg string) error {
@@ -147,7 +147,7 @@ func (h *DroneHandler) runToken(r *runs.Run, agentVersion *v1alpha1.AgentVersion
 		Colony: r.Resource.Colony, Run: r.Resource.Name, Attempt: attempt,
 		Agent: r.Spec.GetAgentRef(), AgentVersion: agentVersion.GetMetadata().GetName(),
 		Session: r.Spec.GetSessionRef(), ParentRun: r.Spec.GetParentRunRef(),
-		TTL: h.tokenTTL,
+		OnBehalfOf: r.OnBehalfOf(), TTL: h.tokenTTL,
 	})
 }
 

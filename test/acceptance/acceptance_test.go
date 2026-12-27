@@ -471,3 +471,18 @@ func TestSpawnAndWait(t *testing.T) {
 		t.Fatalf("child input %s", input)
 	}
 }
+
+// TestAToolGetsARunToken is #72's: the Broker sends the Tool "whoami" a Run
+// token for its own audience, which the server verifies with the Keeper's
+// published keys; the same server through a Tool without a credential gets
+// none. The Cell holds neither.
+func TestAToolGetsARunToken(t *testing.T) {
+	e := setup(t)
+	run := name("whoami")
+	e.start(t, "accept", "whoami", run)
+	expectSucceeded(t, e.finish(t, "accept", run), "true accept "+run)
+
+	anon := name("anonymous")
+	e.start(t, "accept", "anonymous", anon)
+	expectSucceeded(t, e.finish(t, "accept", anon), "false no credential")
+}

@@ -53,12 +53,12 @@ func (d *Desk) Now() time.Time { return d.now() }
 // Decide moves a pending Approval to state, appends ApprovalDecided and
 // settles the Run's phase. An Approval that is no longer pending is returned
 // as it is, with store.ErrConflict.
-func (d *Desk) Decide(ctx context.Context, colony, name string, state store.ApprovalState, by, reason string) (store.Approval, error) {
+func (d *Desk) Decide(ctx context.Context, colony, name string, state store.ApprovalState, by store.Decider, reason string) (store.Approval, error) {
 	a, err := d.approvals.DecideApproval(ctx, colony, name, state, by, reason, d.now())
 	if err != nil {
 		return a, err
 	}
-	e := events.ApprovalDecided(events.Ref{Colony: a.Colony, Run: a.Run}, a.Attempt, a.CallID, a.Name, string(a.State), a.DecidedBy, a.Reason)
+	e := events.ApprovalDecided(events.Ref{Colony: a.Colony, Run: a.Run}, a.Attempt, a.CallID, a.Name, string(a.State), store.Decider{Subject: a.DecidedBy, Issuer: a.DecidedByIss}, a.Reason)
 	if _, err := d.events.Append(context.WithoutCancel(ctx), e); err != nil {
 		d.log.Warn("approval: append ApprovalDecided", "colony", a.Colony, "approval", a.Name, "error", err)
 	}
@@ -75,7 +75,7 @@ func (d *Desk) ExpireIfDue(ctx context.Context, a store.Approval) (store.Approva
 	if a.State != store.ApprovalPending || d.now().Before(a.Deadline) {
 		return a, nil
 	}
-	got, err := d.Decide(ctx, a.Colony, a.Name, store.ApprovalExpired, Keeper, ReasonDeadline)
+	got, err := d.Decide(ctx, a.Colony, a.Name, store.ApprovalExpired, store.Decider{Subject: Keeper}, ReasonDeadline)
 	if errors.Is(err, store.ErrConflict) {
 		// Decided meanwhile: that decision stands.
 		return got, nil
@@ -99,7 +99,7 @@ func (d *Desk) Expire(ctx context.Context, runUID string, ended bool) (int, erro
 		if ended {
 			reason = ReasonRunEnded
 		}
-		_, err := d.Decide(ctx, a.Colony, a.Name, store.ApprovalExpired, Keeper, reason)
+		_, err := d.Decide(ctx, a.Colony, a.Name, store.ApprovalExpired, store.Decider{Subject: Keeper}, reason)
 		if errors.Is(err, store.ErrConflict) {
 			continue // decided meanwhile
 		}

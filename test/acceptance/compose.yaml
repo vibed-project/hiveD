@@ -25,3 +25,9 @@ services:
     build:
       context: ../..
       dockerfile: examples/hello-agent/Dockerfile
+    # whoami checks Run tokens for the Tool "whoami" of the Colony "accept"
+    # against the Keeper's published keys, as a service that trusts it would.
+    command:
+      - -keys-url=http://keeper:8080/.well-known/hived-keys.json
+      - -hive=acceptance
+      - -audience=tool:accept/whoami

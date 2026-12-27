@@ -11,7 +11,8 @@
 //   - The client declares no capabilities, so a server has no reason to ask
 //     for sampling, elicitation or roots, and does not use the Tasks extension.
 //   - No OAuth handler is set. The SDK sends a request again after it has
-//     authorized a 401 or 403 answer, and only then.
+//     authorized a 401 or 403 answer, and only then. A Tool's credential is
+//     a plain header the Broker chose, set on each request.
 //   - Stream reconnects are off (MaxRetries is negative), so a broken stream
 //     ends the call as an unknown outcome instead of resuming it.
 //   - Redirects are not followed, because a 307 would resend the request body
@@ -67,14 +68,29 @@ func New(version string) *Client {
 	}
 }
 
-func (c *Client) connect(ctx context.Context, endpoint string) (*mcp.ClientSession, error) {
+// WrapTransport puts wrap around the Client's transport, such as SPIFFE's
+// mTLS for some endpoints (internal/spiffe). Call it before the first call.
+func (c *Client) WrapTransport(wrap func(http.RoundTripper) http.RoundTripper) *Client {
+	c.http.Transport = wrap(c.http.Transport)
+	return c
+}
+
+func (c *Client) connect(ctx context.Context, t broker.Target) (*mcp.ClientSession, error) {
 	client := mcp.NewClient(&mcp.Implementation{Name: c.name, Version: c.version}, &mcp.ClientOptions{
 		Capabilities:   &mcp.ClientCapabilities{},
 		MultiRoundTrip: &mcp.MultiRoundTripOptions{Disabled: true},
 	})
+	httpClient := c.http
+	if !t.Credential.IsZero() {
+		// A copy for this operation only. Redirects stay off, so the header
+		// never reaches another server.
+		withCred := *c.http
+		withCred.Transport = &credentialTransport{next: c.http.Transport, cred: t.Credential}
+		httpClient = &withCred
+	}
 	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{
-		Endpoint:             endpoint,
-		HTTPClient:           c.http,
+		Endpoint:             t.Endpoint,
+		HTTPClient:           httpClient,
 		MaxRetries:           -1,
 		DisableStandaloneSSE: true,
 	}, nil)
@@ -85,8 +101,8 @@ func (c *Client) connect(ctx context.Context, endpoint string) (*mcp.ClientSessi
 }
 
 // ListTools implements broker.ToolServer.
-func (c *Client) ListTools(ctx context.Context, endpoint string) ([]broker.ServerTool, error) {
-	session, err := c.connect(ctx, endpoint)
+func (c *Client) ListTools(ctx context.Context, t broker.Target) ([]broker.ServerTool, error) {
+	session, err := c.connect(ctx, t)
 	if err != nil {
 		return nil, fmt.Errorf("mcpclient: connect: %w", err)
 	}
@@ -112,8 +128,8 @@ func (c *Client) ListTools(ctx context.Context, endpoint string) ([]broker.Serve
 }
 
 // CallTool implements broker.ToolServer.
-func (c *Client) CallTool(ctx context.Context, endpoint, name string, arguments map[string]any) (broker.CallResult, error) {
-	session, err := c.connect(ctx, endpoint)
+func (c *Client) CallTool(ctx context.Context, t broker.Target, name string, arguments map[string]any) (broker.CallResult, error) {
+	session, err := c.connect(ctx, t)
 	if err != nil {
 		// Connect sends discover or initialize, never the call.
 		return broker.CallResult{}, fmt.Errorf("%w: %w", broker.ErrNotSent, err)
@@ -157,6 +173,20 @@ func (c *Client) CallTool(ctx context.Context, endpoint, name string, arguments 
 		content["structuredContent"] = sc
 	}
 	return broker.CallResult{Content: content, IsError: res.IsError}, nil
+}
+
+// credentialTransport sets a Target's credential on every request of one
+// operation, replacing any value the SDK set.
+type credentialTransport struct {
+	next http.RoundTripper
+	cred broker.Credential
+}
+
+func (t *credentialTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	// A RoundTripper must not change the request it was given.
+	r := req.Clone(req.Context())
+	r.Header.Set(t.cred.Header, t.cred.Value)
+	return t.next.RoundTrip(r)
 }
 
 // asValue turns any JSON-marshalable value into plain JSON types.

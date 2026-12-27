@@ -5,7 +5,10 @@ package identity
 
 import (
 	"context"
+	"errors"
+	"net/url"
 	"time"
+	"unicode"
 )
 
 // Kind says what sort of caller a Principal is. The zero value is not a
@@ -26,10 +29,61 @@ const (
 	KindInsecureDev Kind = "insecure-dev"
 )
 
+// Person is a human, identified by the issuer and subject of their OIDC
+// identity, as everywhere in the stack. The zero value is nobody.
+type Person struct {
+	Issuer  string
+	Subject string
+}
+
+// IsZero reports whether p is nobody.
+func (p Person) IsZero() bool { return p == Person{} }
+
+// maxSubjectLen is OIDC's limit on sub.
+const maxSubjectLen = 255
+
+// Validate checks that p is nobody, or a whole person: an https issuer URL
+// (http only on a loopback host, for development) and a subject of at most
+// 255 printable characters.
+func (p Person) Validate() error {
+	if p.IsZero() {
+		return nil
+	}
+	if p.Subject == "" || len(p.Subject) > maxSubjectLen {
+		return errors.New("identity: a person's subject must be 1 to 255 characters")
+	}
+	for _, r := range p.Subject {
+		if !unicode.IsPrint(r) {
+			return errors.New("identity: a person's subject must be printable")
+		}
+	}
+	u, err := url.Parse(p.Issuer)
+	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return errors.New("identity: a person's issuer must be an absolute URL without query or fragment")
+	}
+	switch {
+	case u.Scheme == "https":
+	case u.Scheme == "http" && isLoopback(u.Hostname()):
+	default:
+		return errors.New("identity: a person's issuer must use https")
+	}
+	return nil
+}
+
+func isLoopback(host string) bool {
+	return host == "localhost" || host == "127.0.0.1" || host == "::1"
+}
+
 // Principal is the caller identity attached to a request context.
 type Principal struct {
 	Kind    Kind
 	Subject string
+	// Person is the signed-in person making the request. It is set only from
+	// a verified OIDC identity, never from a token the Keeper signed for an
+	// operator, and is zero for automation and Cells.
+	Person Person
+	// OnBehalfOf is the person a Run acts for, from a bootstrap or Run token.
+	OnBehalfOf Person
 	// Colony confines the caller to one Colony. It is empty only for a
 	// hive-wide operator and for insecure dev auth.
 	Colony string

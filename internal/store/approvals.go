@@ -42,8 +42,19 @@ type Approval struct {
 	RequestedAt time.Time
 	Deadline    time.Time
 	DecidedBy   string
-	DecidedAt   time.Time
-	Reason      string
+	// DecidedByIss is the OIDC issuer of a person who decided, with
+	// DecidedBy their subject. It is empty for an operator token or the
+	// Keeper.
+	DecidedByIss string
+	DecidedAt    time.Time
+	Reason       string
+}
+
+// Decider is who decides an Approval: a person by (Issuer, Subject), or an
+// operator token's subject or the Keeper with no Issuer.
+type Decider struct {
+	Subject string
+	Issuer  string
 }
 
 // ApprovalQuery selects Approvals of one Colony, oldest first.
@@ -71,7 +82,7 @@ type ApprovalStore interface {
 	// DecideApproval moves a pending Approval to state. It returns ErrNotFound
 	// if there is no such Approval and ErrConflict, with the Approval as it
 	// is, if it is no longer pending.
-	DecideApproval(ctx context.Context, colony, name string, state ApprovalState, by, reason string, at time.Time) (Approval, error)
+	DecideApproval(ctx context.Context, colony, name string, state ApprovalState, by Decider, reason string, at time.Time) (Approval, error)
 	// OpenApprovals counts a Run's pending Approvals.
 	OpenApprovals(ctx context.Context, runUID string) (int, error)
 	// PendingApprovals returns a Run's pending Approvals.
@@ -137,7 +148,7 @@ func (m *MemoryStore) RequestApproval(_ context.Context, c ToolCall, a Approval)
 	m.toolCalls[k] = c
 	a.RunUID, a.Step, a.CallID, a.Run, a.Attempt, a.Tool = c.RunUID, c.Step, c.CallID, c.Run, c.Attempt, c.Tool
 	a.State, a.RequestedAt = ApprovalPending, now
-	a.DecidedBy, a.DecidedAt, a.Reason = "", time.Time{}, ""
+	a.DecidedBy, a.DecidedByIss, a.DecidedAt, a.Reason = "", "", time.Time{}, ""
 	a.Arguments = append([]byte(nil), a.Arguments...)
 	m.approvals[a.Colony+"/"+a.Name] = a
 	return c, true, nil
@@ -195,7 +206,7 @@ func (m *MemoryStore) ListApprovals(_ context.Context, q ApprovalQuery) ([]Appro
 	return all, "", nil
 }
 
-func (m *MemoryStore) DecideApproval(_ context.Context, colony, name string, state ApprovalState, by, reason string, at time.Time) (Approval, error) {
+func (m *MemoryStore) DecideApproval(_ context.Context, colony, name string, state ApprovalState, by Decider, reason string, at time.Time) (Approval, error) {
 	if err := checkDecision(state); err != nil {
 		return Approval{}, err
 	}
@@ -208,7 +219,7 @@ func (m *MemoryStore) DecideApproval(_ context.Context, colony, name string, sta
 	if a.State != ApprovalPending {
 		return a, ErrConflict
 	}
-	a.State, a.DecidedBy, a.Reason, a.DecidedAt = state, by, reason, at.UTC()
+	a.State, a.DecidedBy, a.DecidedByIss, a.Reason, a.DecidedAt = state, by.Subject, by.Issuer, reason, at.UTC()
 	m.approvals[colony+"/"+name] = a
 	return a, nil
 }
@@ -247,14 +258,14 @@ func (m *MemoryStore) StartApprovedCall(_ context.Context, runUID string, step i
 // --- PostgresStore ---
 
 const approvalColumns = `colony, name, run, run_uid, attempt, step, call_id, tool, risk_class, policy,
-	arguments, state, requested_at, deadline, decided_by, decided_at, reason`
+	arguments, state, requested_at, deadline, decided_by, decided_by_iss, decided_at, reason`
 
 func scanApproval(row pgx.Row) (Approval, error) {
 	var a Approval
 	var decided *time.Time
 	err := row.Scan(&a.Colony, &a.Name, &a.Run, &a.RunUID, &a.Attempt, &a.Step, &a.CallID, &a.Tool,
 		&a.RiskClass, &a.Policy, &a.Arguments, &a.State, &a.RequestedAt, &a.Deadline, &a.DecidedBy,
-		&decided, &a.Reason)
+		&a.DecidedByIss, &decided, &a.Reason)
 	if decided != nil {
 		a.DecidedAt = *decided
 	}
@@ -354,14 +365,14 @@ func (s *PostgresStore) ListApprovals(ctx context.Context, q ApprovalQuery) ([]A
 	return out, "", nil
 }
 
-func (s *PostgresStore) DecideApproval(ctx context.Context, colony, name string, state ApprovalState, by, reason string, at time.Time) (Approval, error) {
+func (s *PostgresStore) DecideApproval(ctx context.Context, colony, name string, state ApprovalState, by Decider, reason string, at time.Time) (Approval, error) {
 	if err := checkDecision(state); err != nil {
 		return Approval{}, err
 	}
 	a, err := scanApproval(s.pool.QueryRow(ctx, `
-		UPDATE approvals SET state = $3, decided_by = $4, reason = $5, decided_at = $6
+		UPDATE approvals SET state = $3, decided_by = $4, decided_by_iss = $7, reason = $5, decided_at = $6
 		WHERE colony = $1 AND name = $2 AND state = 'pending'
-		RETURNING `+approvalColumns, colony, name, string(state), by, reason, at))
+		RETURNING `+approvalColumns, colony, name, string(state), by.Subject, reason, at, by.Issuer))
 	if errors.Is(err, pgx.ErrNoRows) {
 		cur, gerr := s.GetApproval(ctx, colony, name)
 		if gerr != nil {

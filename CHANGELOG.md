@@ -11,6 +11,36 @@ between minor versions.
 
 ### Added
 
+- A central PDP, as an option (#76): the Tool Broker's and the Model
+  Gateway's decisions go through one seam shaped as an OpenID AuthZEN request
+  (subject, action, resource, context). By default it decides with Policies
+  alone, as before. With `HIVED_PDP_URL` set, whatever the Policies allow
+  (`tool.list` in one batch, `tool.call`, `model.call`) is asked of the PDP,
+  which can deny it or hold a call for an Approval (`approval_required`) but
+  never allow what a Policy denies. No answer within `HIVED_PDP_TIMEOUT`
+  denies. `HIVED_PDP_CACHE_TTL`, `HIVED_PDP_TOKEN_FILE` and `HIVED_PDP_NAME`
+  configure it; its denials are `PolicyDenied` Events with
+  `policy: pdp:<name>`.
+- SPIFFE workload identity, as an option (#75): with
+  `HIVED_SPIFFE_TRUST_DOMAIN` set, the Keeper takes its X.509-SVID
+  (`spiffe://<trust-domain>/hived/<hive>/keeper`, or `HIVED_SPIFFE_ID`) from
+  the Workload API (`HIVED_SPIFFE_SOCKET`), follows its rotations, and its
+  Tool Broker, Model Gateway and vibeD Executor call the endpoints in
+  `HIVED_SPIFFE_PEERS_FILE` over mTLS, admitting only the SPIFFE IDs listed
+  for each. The Keeper's token keys are also served as a SPIFFE bundle at
+  `/.well-known/hived-keys.spiffe.json`. Cells never get an SVID. Without
+  the trust domain nothing changes.
+- Operator sign-in with OIDC (#74): with `HIVED_OIDC_ISSUER` and
+  `HIVED_OIDC_CLIENT_ID` set, the Keeper also accepts OIDC ID or access
+  tokens from that one issuer, verified against its published keys, `iss`,
+  `aud` (`HIVED_OIDC_AUDIENCE`) and lifetime. The Colony comes from the
+  `hived_colonies` claim (`HIVED_OIDC_COLONIES_CLAIM`): one Colony, or `*`.
+  `hived login` signs in with the device flow and keeps the token per Keeper,
+  renewing it; `hived logout` forgets it. The Keeper publishes the sign-in
+  details at `/.well-known/hived-login.json`. A person's decision on an
+  Approval records their issuer in the new `Approval.decidedByIss` and in
+  `ApprovalDecided` as `decided_by_iss` (migration 00007). Operator tokens
+  are unchanged, and without `HIVED_OIDC_ISSUER` nothing changes.
 - The vibeD Executor (M2): `HIVED_EXECUTOR=vibed`, with `HIVED_VIBED_URL`,
   `HIVED_VIBED_TOKEN_FILE` and `HIVED_VIBED_STOP_GRACE`, runs each Cell as a
   vibeD job (ADR-0003). The bootstrap token goes to vibeD as a job secret,
@@ -39,6 +69,30 @@ between minor versions.
   change, are still accepted by the Keeper until they expire. The new
   Authentication page publishes the token contract the rest of the stack
   verifies against.
+- On whose behalf (#63): a Run that acts for a person carries `onBehalfOf`
+  (the OIDC `sub`) and `onBehalfOfIss` (the issuer URL) in every bootstrap
+  and Run token. The Keeper sets `Run.status.onBehalfOf` once, when the Run
+  is created, from the signed-in person who creates it or from the new
+  `Agent.spec.onBehalfOf` binding, which only a hive-wide operator may set.
+  A child Run inherits it. `RunScheduled` Events name the person. Runs of
+  unbound Agents carry no claim, as before.
+- Run-confined mindD tokens (#66): each Run's mindD token carries mindD's
+  `key_prefixes` claim, confining it to its own keys (`run/<uid>/`) and its
+  own transcript session (`run/<uid>`). With a mindD that enforces the claim,
+  the first release after mindD v0.3.0, a Run can no longer read or
+  overwrite another Run's checkpoint or transcript in the same Colony.
+  mindD v0.3.0, which `deploy/compose` still pins, ignores the claim, so
+  nothing changes there. `scripts/test-mind.sh` takes `HIVED_MIND_IMAGE` to
+  test against another mindD.
+- Tool credentials (#72): a Tool's new `spec.credential` makes the Tool Broker
+  attach a credential to every request to its server: `runToken` (a Run token
+  for the Tool's own audience `tool:<colony>/<tool>`, or for `routed`,
+  `vibed`, `steward` or `mindd`) or `secret` (a named secret). The new
+  `HIVED_TOOL_CREDENTIALS_FILE` holds the secrets and says which servers, and
+  Colonies, may get each service audience and secret. The Cell never sees a
+  credential, and none is in Events, call records or logs. Tools without a
+  credential get none, as before. The example MCP server gains a `whoami`
+  tool that verifies Run tokens with the Keeper's key set.
 - `make test-vibed` runs the Executor contract against a real vibeD on Kind,
   and checks a Cell's token and network. The `vibeD` CI workflow runs it, on
   the vibeD commit `third_party/vibed/` pins, when the Executor, its vendored

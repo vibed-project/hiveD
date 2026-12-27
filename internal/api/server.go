@@ -27,6 +27,36 @@ type options struct {
 	broker    v1alpha1connect.ToolBrokerServiceHandler
 	logs      LogSource
 	approvals store.ApprovalStore
+	login     *LoginInfo
+	wellKnown map[string]http.HandlerFunc
+}
+
+// WithWellKnown serves h at path, without authentication. Only public
+// documents belong there.
+func WithWellKnown(path string, h http.HandlerFunc) Option {
+	return func(o *options) {
+		if o.wellKnown == nil {
+			o.wellKnown = map[string]http.HandlerFunc{}
+		}
+		o.wellKnown[path] = h
+	}
+}
+
+// LoginInfo is how `hived login` signs in to this Keeper, published at
+// LoginPath. Nothing in it is secret.
+type LoginInfo struct {
+	Issuer   string   `json:"issuer"`
+	ClientID string   `json:"client_id"`
+	Audience string   `json:"audience"`
+	Scopes   []string `json:"scopes"`
+}
+
+// LoginPath serves LoginInfo without authentication, when OIDC is on.
+const LoginPath = "/.well-known/hived-login.json"
+
+// WithLogin publishes how to sign in with OIDC.
+func WithLogin(l LoginInfo) Option {
+	return func(o *options) { o.login = &l }
 }
 
 // WithApprovals serves ApprovalService from the given store. Only operators
@@ -119,6 +149,15 @@ func NewHandler(rs store.ResourceStore, es store.EventStore, verifier identity.V
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
 	})
+
+	for path, h := range o.wellKnown {
+		mux.HandleFunc("GET "+path, h)
+	}
+	if o.login != nil {
+		mux.HandleFunc("GET "+LoginPath, func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusOK, o.login)
+		})
+	}
 
 	// Only public halves are served, so verifiers can follow a key rotation.
 	if p, ok := verifier.(keyPublisher); ok {

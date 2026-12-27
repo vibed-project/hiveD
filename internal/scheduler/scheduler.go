@@ -416,7 +416,7 @@ func (s *Scheduler) schedule(ctx context.Context, r *runs.Run) error {
 	if err := runs.Save(ctx, s.resources, r); err != nil {
 		return err
 	}
-	s.emit(ctx, events.RunScheduled(ref(r), name, s.executorName, 1))
+	s.emit(ctx, events.RunScheduled(ref(r), name, s.executorName, 1, r.OnBehalfOf()))
 	s.emitDeniedTools(ctx, r, av)
 	return s.provision(ctx, r)
 }
@@ -715,7 +715,8 @@ func (s *Scheduler) provision(ctx context.Context, r *runs.Run) error {
 		Colony: r.Resource.Colony, Run: r.Resource.Name, Attempt: attempt,
 		Agent: r.Spec.GetAgentRef(), AgentVersion: r.Status.AgentVersionRef,
 		Session: r.Spec.GetSessionRef(), ParentRun: r.Spec.GetParentRunRef(),
-		TTL: min(s.cfg.BootstrapTimeout+time.Minute, identity.MaxBootstrapTTL),
+		OnBehalfOf: r.OnBehalfOf(),
+		TTL:        min(s.cfg.BootstrapTimeout+time.Minute, identity.MaxBootstrapTTL),
 	})
 	if err != nil {
 		return fmt.Errorf("scheduler: bootstrap token: %w", err)

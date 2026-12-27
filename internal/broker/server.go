@@ -23,13 +23,19 @@ type CallResult struct {
 	IsError bool
 }
 
+// Target is a tool server and the credential every request to it carries.
+type Target struct {
+	Endpoint   string
+	Credential Credential
+}
+
 // ToolServer reaches MCP servers. The Broker owns every decision about
 // whether a call may be sent and whether it may be sent again; an
 // implementation must never send a call twice, retry it, or follow a redirect
 // that would resend it.
 type ToolServer interface {
 	// ListTools returns the tools a server offers.
-	ListTools(ctx context.Context, endpoint string) ([]ServerTool, error)
+	ListTools(ctx context.Context, t Target) ([]ServerTool, error)
 	// CallTool calls one tool and returns what the server answered. Its
 	// errors tell the Broker how far the call got:
 	//
@@ -38,7 +44,10 @@ type ToolServer interface {
 	//     of the connection is not one: it says nothing about whether the call
 	//     ran.
 	//   - Any other error: the call may have been sent, and may have run.
-	CallTool(ctx context.Context, endpoint, name string, arguments map[string]any) (CallResult, error)
+	//
+	// A Target's credential is set on every HTTP request of the operation and
+	// must not be logged or put into an error.
+	CallTool(ctx context.Context, t Target, name string, arguments map[string]any) (CallResult, error)
 }
 
 // ErrNotSent is wrapped by errors for calls that were certainly never sent,

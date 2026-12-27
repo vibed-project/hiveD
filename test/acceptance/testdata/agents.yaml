@@ -143,3 +143,69 @@ spec:
   limits:
     maxSteps: 6
     timeout: 300s
+---
+# whoami: one Tool that sends a Run token for its own audience, and the same
+# server through hello-tools, which sends none (#72).
+apiVersion: hived/v1alpha1
+kind: Tool
+metadata:
+  name: whoami
+  colony: accept
+spec:
+  type: TOOL_TYPE_MCP
+  endpoint: http://hello-tools:9000/mcp
+  riskClass: read
+  credential:
+    runToken: {}
+---
+apiVersion: hived/v1alpha1
+kind: Agent
+metadata:
+  name: whoami
+  colony: accept
+spec: {}
+---
+apiVersion: hived/v1alpha1
+kind: AgentVersion
+metadata:
+  name: whoami-v1
+  colony: accept
+spec:
+  agent: whoami
+  version: v1
+  instructions: Ask the tool server who you are.
+  model:
+    provider: fake
+    name: whoami
+  tools:
+    - name: whoami
+      config:
+        tools: whoami
+  limits:
+    timeout: 60s
+---
+apiVersion: hived/v1alpha1
+kind: Agent
+metadata:
+  name: anonymous
+  colony: accept
+spec: {}
+---
+apiVersion: hived/v1alpha1
+kind: AgentVersion
+metadata:
+  name: anonymous-v1
+  colony: accept
+spec:
+  agent: anonymous
+  version: v1
+  instructions: Ask the tool server who you are, without a credential.
+  model:
+    provider: fake
+    name: anonymous
+  tools:
+    - name: hello-tools
+      config:
+        tools: whoami
+  limits:
+    timeout: 60s

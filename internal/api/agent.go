@@ -4,12 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
+	"github.com/vibed-project/hiveD/internal/identity"
 	"github.com/vibed-project/hiveD/internal/policy"
+	"github.com/vibed-project/hiveD/internal/runs"
 	"github.com/vibed-project/hiveD/internal/store"
 )
 
@@ -62,7 +65,11 @@ func (h *AgentHandler) Apply(ctx context.Context, req *connect.Request[v1alpha1.
 	if err := scopeColonyResource(ctx, h.store, &r); err != nil {
 		return nil, err
 	}
-	saved, err := h.store.Apply(ctx, r, req.Msg.IfResourceVersion)
+	ifVersion, err := h.checkBinding(ctx, r, obj.GetSpec().GetOnBehalfOf(), req.Msg.IfResourceVersion)
+	if err != nil {
+		return nil, err
+	}
+	saved, err := h.store.Apply(ctx, r, ifVersion)
 	if err != nil {
 		return nil, mapStoreErr(err)
 	}
@@ -71,6 +78,46 @@ func (h *AgentHandler) Apply(ctx context.Context, req *connect.Request[v1alpha1.
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(out), nil
+}
+
+// checkBinding validates spec.on_behalf_of and refuses to set or change it for
+// a caller that may not. A binding decides on whose behalf the Agent's Runs
+// act, which StewarD and others act on, so only a hive-wide operator may
+// choose one, or a signed-in person may bind an Agent to themselves. A
+// Colony operator may re-apply an Agent with its binding unchanged. The
+// write is then made conditional on the version checked, so a binding cannot
+// change between the check and the write.
+func (h *AgentHandler) checkBinding(ctx context.Context, r store.Resource, want *v1alpha1.Person, ifVersion *int64) (*int64, error) {
+	next := runs.PersonFrom(want)
+	if err := next.Validate(); err != nil {
+		return nil, invalidArgument("api: spec.on_behalf_of: " + strings.TrimPrefix(err.Error(), "identity: "))
+	}
+	p, _ := identity.PrincipalFromContext(ctx)
+	if p.Kind == identity.KindInsecureDev || (p.Kind == identity.KindOperator && p.Colony == "") {
+		return ifVersion, nil
+	}
+	var version int64 // 0: the Agent must not exist yet
+	var current identity.Person
+	switch stored, err := h.store.Get(ctx, "Agent", r.Colony, r.Name); {
+	case err == nil:
+		version = stored.ResourceVersion
+		a, err := resourceToAgent(stored)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+		current = runs.PersonFrom(a.GetSpec().GetOnBehalfOf())
+	case !errors.Is(err, store.ErrNotFound):
+		return nil, mapStoreErr(err)
+	}
+	// Removing a binding only narrows, so any operator of the Colony may.
+	if next != current && !next.IsZero() && next != p.Person {
+		return nil, permissionDenied("api: only a hive-wide operator may bind an Agent to a person (spec.on_behalf_of), " +
+			"or a signed-in person to themselves")
+	}
+	if ifVersion != nil && *ifVersion != version {
+		return nil, mapStoreErr(fmt.Errorf("%w: Agent/%s/%s", store.ErrConflict, r.Colony, r.Name))
+	}
+	return &version, nil
 }
 
 func (h *AgentHandler) Get(ctx context.Context, req *connect.Request[v1alpha1.GetAgentRequest]) (*connect.Response[v1alpha1.Agent], error) {

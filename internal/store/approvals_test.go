@@ -88,18 +88,29 @@ func runApprovalStoreConformance(t *testing.T, s approvalBacking) {
 		colony, run := "c-"+newUID()[:8], newUID()
 		_, a := request(t, colony, run, 1, "call_1")
 		at := time.Now().Truncate(time.Millisecond)
-		got, err := s.DecideApproval(ctx, colony, a.Name, ApprovalApproved, "alice", "looks fine", at)
+		got, err := s.DecideApproval(ctx, colony, a.Name, ApprovalApproved, Decider{Subject: "alice"}, "looks fine", at)
 		if err != nil || got.State != ApprovalApproved || got.DecidedBy != "alice" || got.Reason != "looks fine" || !got.DecidedAt.Equal(at) {
 			t.Fatalf("decide: %+v, %v", got, err)
 		}
-		cur, err := s.DecideApproval(ctx, colony, a.Name, ApprovalDenied, "bob", "", at)
+		cur, err := s.DecideApproval(ctx, colony, a.Name, ApprovalDenied, Decider{Subject: "bob"}, "", at)
 		if !errors.Is(err, ErrConflict) || cur.State != ApprovalApproved || cur.DecidedBy != "alice" {
 			t.Fatalf("second decision: %+v, %v; want ErrConflict and the first decision", cur, err)
 		}
-		if _, err := s.DecideApproval(ctx, colony, "ap-missing", ApprovalDenied, "bob", "", at); !errors.Is(err, ErrNotFound) {
+		if got, _ := s.GetApproval(ctx, colony, a.Name); got.DecidedByIss != "" {
+			t.Fatalf("an operator token's decision has issuer %q", got.DecidedByIss)
+		}
+		_, b := request(t, colony, run, 1, "call_2")
+		ada := Decider{Subject: "ada", Issuer: "https://id.example.com"}
+		if got, err := s.DecideApproval(ctx, colony, b.Name, ApprovalDenied, ada, "", at); err != nil || got.DecidedBy != "ada" || got.DecidedByIss != ada.Issuer {
+			t.Fatalf("a person's decision: %+v, %v", got, err)
+		}
+		if got, err := s.GetApproval(ctx, colony, b.Name); err != nil || got.DecidedByIss != ada.Issuer {
+			t.Fatalf("a person's decision read back: %+v, %v", got, err)
+		}
+		if _, err := s.DecideApproval(ctx, colony, "ap-missing", ApprovalDenied, Decider{Subject: "bob"}, "", at); !errors.Is(err, ErrNotFound) {
 			t.Fatalf("missing: %v", err)
 		}
-		if _, err := s.DecideApproval(ctx, colony, a.Name, ApprovalPending, "bob", "", at); !errors.Is(err, ErrInvalidApproval) {
+		if _, err := s.DecideApproval(ctx, colony, a.Name, ApprovalPending, Decider{Subject: "bob"}, "", at); !errors.Is(err, ErrInvalidApproval) {
 			t.Fatalf("decide pending: %v", err)
 		}
 		if n, _ := s.OpenApprovals(ctx, run); n != 0 {
@@ -149,7 +160,7 @@ func runApprovalStoreConformance(t *testing.T, s approvalBacking) {
 			}
 			names = append(names, a.Name)
 		}
-		if _, err := s.DecideApproval(ctx, colony, names[2], ApprovalDenied, "alice", "", time.Now()); err != nil {
+		if _, err := s.DecideApproval(ctx, colony, names[2], ApprovalDenied, Decider{Subject: "alice"}, "", time.Now()); err != nil {
 			t.Fatal(err)
 		}
 		list := func(q ApprovalQuery) []string {
@@ -195,7 +206,7 @@ func runApprovalStoreConformance(t *testing.T, s approvalBacking) {
 		colony, run := "c-"+newUID()[:8], newUID()
 		_, decided := request(t, colony, run, 1, "call_1")
 		_, waiting := request(t, colony, run, 2, "call_2")
-		if _, err := s.DecideApproval(ctx, colony, decided.Name, ApprovalDenied, "alice", "", time.Now()); err != nil {
+		if _, err := s.DecideApproval(ctx, colony, decided.Name, ApprovalDenied, Decider{Subject: "alice"}, "", time.Now()); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.FinishToolCall(ctx, run, 1, "call_1", ToolCallCompleted, []byte(`{}`), true); err != nil {

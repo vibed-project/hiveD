@@ -85,6 +85,10 @@ type claims struct {
 	Session      string `json:"session,omitempty"`
 	ParentRun    string `json:"parentRun,omitempty"`
 	Attempt      int32  `json:"attempt,omitempty"`
+	// OnBehalfOf and OnBehalfOfIss are the OIDC sub and iss of the person a
+	// Run acts for. Both or neither; absent means nobody.
+	OnBehalfOf    string `json:"onBehalfOf,omitempty"`
+	OnBehalfOfIss string `json:"onBehalfOfIss,omitempty"`
 }
 
 // validate checks that the claims are coherent for their kind. Issuing and
@@ -101,14 +105,24 @@ func (c claims) validate() error {
 		if c.Run != "" || c.Attempt != 0 {
 			return errors.New("identity: an operator token cannot name a run")
 		}
+		if c.OnBehalfOf != "" || c.OnBehalfOfIss != "" {
+			return errors.New("identity: an operator token cannot act on behalf of a person")
+		}
 	case KindBootstrap, KindRun:
 		if c.AllColonies || c.Colony == "" || c.Run == "" || c.Attempt < 1 {
 			return fmt.Errorf("identity: a %s token needs a colony, a run and an attempt of at least 1", c.Use)
+		}
+		if err := c.onBehalfOf().Validate(); err != nil {
+			return err
 		}
 	default:
 		return fmt.Errorf("identity: unknown token use %q", c.Use)
 	}
 	return nil
+}
+
+func (c claims) onBehalfOf() Person {
+	return Person{Issuer: c.OnBehalfOfIss, Subject: c.OnBehalfOf}
 }
 
 // Issuer signs the Keeper's own tokens.
@@ -149,13 +163,16 @@ type RunGrant struct {
 	AgentVersion string
 	Session      string
 	ParentRun    string
-	TTL          time.Duration
+	// OnBehalfOf is the person the Run acts for, from the Run's status.
+	OnBehalfOf Person
+	TTL        time.Duration
 }
 
 func (g RunGrant) claims(use Kind) claims {
 	return claims{
 		Use: use, Colony: g.Colony, Run: g.Run, Attempt: g.Attempt,
 		Agent: g.Agent, AgentVersion: g.AgentVersion, Session: g.Session, ParentRun: g.ParentRun,
+		OnBehalfOf: g.OnBehalfOf.Subject, OnBehalfOfIss: g.OnBehalfOf.Issuer,
 	}
 }
 
@@ -344,7 +361,10 @@ func (v *TokenVerifier) Verify(_ context.Context, token string) (Principal, erro
 			return Principal{}, err
 		}
 	}
-	return Principal{Kind: c.Use, Subject: subject, Colony: c.Colony, Run: c.Run, Attempt: c.Attempt, ExpiresAt: expires}, nil
+	return Principal{
+		Kind: c.Use, Subject: subject, Colony: c.Colony, Run: c.Run, Attempt: c.Attempt,
+		OnBehalfOf: c.onBehalfOf(), ExpiresAt: expires,
+	}, nil
 }
 
 // checkAudience refuses a token for another service. The Keeper alone also

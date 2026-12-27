@@ -112,7 +112,15 @@ spec lives on `AgentVersion`.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `description` | string | That is the whole spec. Everything else is on the version. |
+| `description` | string | |
+| `onBehalfOf` | Person | On `main`, not yet released. Binds the Agent to one person: a Run of it that no signed-in person creates [acts for them](./authentication.md#on-whose-behalf). Only a hive-wide operator may set or change it, or a signed-in person to themselves; any operator of the Colony may remove it or re-apply it unchanged. `PermissionDenied` otherwise. |
+
+Everything else is on the version.
+
+`Person` is a human as identified across the stack by their OIDC identity:
+`issuer` (the `iss` URL, `https`, or `http` on a loopback host) and
+`subject` (the `sub`, 1 to 255 printable characters, never an email address).
+Both are required, exactly as the identity provider issues them.
 
 `status`:
 
@@ -249,6 +257,7 @@ configured, and always in v0.1.0, a Run stays `PENDING`. See
 | `lastHeartbeatAt` | timestamp | |
 | `agentVersionRef` | string | Resource name of the AgentVersion every attempt executes (since v0.2.0). |
 | `bootstrappedAttempt` | int32 | Latest attempt whose Drone bootstrapped (since v0.2.0). |
+| `onBehalfOf` | Person | On `main`, not yet released. The person the Run acts for, set once by the Keeper when the Run is created: the signed-in person who created it, else the Agent's `spec.onBehalfOf`, else unset (nobody). A child Run gets its parent's. Never taken from the request, and never changed afterwards. Every token of every attempt carries it. |
 | `policy` | EffectivePolicy | Since v0.4.0. A copy of every [Policy](#policy) that governs the Run, made when it was first scheduled: each entry has the Policy's `name`, `generation`, `spec` and `source` (`colony`, `agent-version` or `parent`). |
 
 `RunPhase`:
@@ -288,6 +297,7 @@ stored and not served.
 | `builtin` | string | Names the broker-internal implementation, for `TOOL_TYPE_BUILTIN`. |
 | `agentRef` | string | Agent to spawn, for `TOOL_TYPE_AGENT`. For that type it must name an existing Agent in the same Colony (since v0.2.0). |
 | `riskClass` | string | `read`, `write`, `destructive` or `external-money`, matched by [Policy](#policy) rules. Since v0.4.0, any other value is refused with `InvalidArgument`, and a Tool without one counts as `destructive`. |
+| `credential` | ToolCredential | On `main`, not yet released. What the Tool Broker attaches to every request to the server, for `TOOL_TYPE_MCP` only: `runToken` or `secret`. See [Tool credentials](#tool-credentials). Unset, the Broker sends none, as before. |
 
 `ToolType`:
 
@@ -299,6 +309,57 @@ stored and not served.
 | `TOOL_TYPE_AGENT` | Calling the tool spawns a child Run of `spec.agentRef`. |
 
 `status`: `conditions`, `observedGeneration`.
+
+### Tool credentials
+
+On `main`, not yet released. A Tool's server can know which Run is calling,
+and for whom, without trusting its network. The Broker attaches the
+credential to every request of a listing or a call, and the Cell never sees
+it: not in its environment, its manifest, the tool list, the Run's Events,
+the call records or the Keeper's log.
+
+| `credential` | Sends |
+|---|---|
+| `runToken: {}` | `Authorization: Bearer <Run token>`, minted for each request for the Tool's own audience, `tool:<colony>/<tool>`, and valid for 5 minutes. It names the Run, its attempt, its Agent and version, and [on whose behalf](./authentication.md#on-whose-behalf) it runs. Any server that verifies Keeper tokens can check it with the Keeper's [key set](./authentication.md#keys); it is useless at every other service. |
+| `runToken: {audience: steward}` | The same, for one of the services of the token contract: `routed`, `vibed`, `steward` or `mindd`. The Keeper's tool credentials file must allow that audience for the Tool's endpoint, so that a Colony's operators cannot have a token for mindD or StewarD sent to a server of their choosing. |
+| `secret: <name>` | A secret from the Keeper's tool credentials file, for servers that do not verify Keeper tokens. The Tool only names it; the value, the header it goes in and the servers and Colonies that may get it are the Keeper's configuration. |
+
+A credential the Keeper's configuration does not allow for the Tool's
+endpoint fails the listing or the call with `FailedPrecondition`, before
+anything is sent or recorded, and the Keeper's log says why.
+
+The tool credentials file, named by `HIVED_TOOL_CREDENTIALS_FILE`, is YAML
+or JSON and holds no secret values itself:
+
+```yaml
+audiences:
+  - audience: steward                 # routed, vibed, steward or mindd
+    endpoints: ["http://steward:7474/mcp"]
+secrets:
+  - name: search-key                  # what a Tool's credential.secret names
+    file: /run/secrets/search.key     # one line: the value
+    endpoints: ["https://search.example.com/mcp"]
+    colonies: [acme]                  # optional; every Colony when absent
+    header: X-Api-Key                 # optional; Authorization by default
+    scheme: ""                        # optional; Bearer for Authorization, none otherwise
+```
+
+Endpoints match as in `HIVED_TOOL_ENDPOINTS`. The Keeper reads the file and
+every secret at startup and refuses to start if one is invalid, so a change
+needs a restart. Credentials travel over the URL the Tool names: use `https`
+for any server beyond one host.
+
+```yaml
+apiVersion: hived/v1alpha1
+kind: Tool
+metadata: { name: profile, colony: acme }
+spec:
+  type: TOOL_TYPE_MCP
+  endpoint: http://steward:7474/mcp
+  riskClass: read
+  credential:
+    runToken: { audience: steward }
+```
 
 ### Child Runs
 
@@ -568,15 +629,15 @@ Keeper-emitted, written by the Scheduler and the Tool Broker:
 
 | Type | When |
 |---|---|
-| `RunScheduled` | PENDING to SCHEDULING; AgentVersion resolved, policy passed |
+| `RunScheduled` | PENDING to SCHEDULING; AgentVersion resolved, policy passed. Names the person the Run acts for, if any (`on_behalf_of`, `on_behalf_of_iss`, on `main`) |
 | `CellProvisioned` | Executor returned a Cell handle |
 | `CellLost` | Cell exited or vanished without `Finish`, or heartbeats stopped |
 | `RunTimedOut` | `limits.timeout` elapsed |
 | `RunCancelled` | `spec.cancel` honoured |
 | `ToolCalled` | A Tool Broker call returned, was repeated or was denied. The Broker writes it, not the Drone. |
 | `ApprovalRequested` | Since v0.4.0. A Policy holds a tool call for a person. The payload names the `approval`, `tool`, `risk_class`, `policy` and `deadline`. |
-| `ApprovalDecided` | Since v0.4.0. An Approval was decided: `decision` is `approved`, `denied` or `expired`, with `decided_by` and `reason`. |
-| `PolicyDenied` | Since v0.4.0. A Policy refused a tool, a model or a limit, or (on `main`) an egress host. The payload names `what` (`tool`, `model`, `limit` or `egress`), the `subject` (a tool by the name the model calls it, such as `files__write`; a model as `provider/name`; a host), the `policy` (empty when no Policy allows egress) and its `reason`. Written by the Scheduler, the Tool Broker and the Model Gateway. |
+| `ApprovalDecided` | Since v0.4.0. An Approval was decided: `decision` is `approved`, `denied` or `expired`, with `decided_by` and `reason`. On `main`, a signed-in person also adds `decided_by_iss`, their issuer. |
+| `PolicyDenied` | Since v0.4.0. A Policy refused a tool, a model or a limit, or (on `main`) an egress host. The payload names `what` (`tool`, `model`, `limit` or `egress`), the `subject` (a tool by the name the model calls it, such as `files__write`; a model as `provider/name`; a host), the `policy` (empty when no Policy allows egress) and its `reason`. Written by the Scheduler, the Tool Broker and the Model Gateway. On `main`, a denial by a [central PDP](./authentication.md#a-central-pdp) names it as `policy: pdp:<name>`. |
 
 Drone-emitted, authenticated with the Run token:
 
@@ -611,11 +672,12 @@ first) and `Decide`. All three take operator tokens only, within their Colony.
 | `colony`, `run`, `attempt`, `step`, `callId` | The held call. |
 | `tool` | The name the model called, as in `ToolCalled`. |
 | `riskClass` | The Tool's risk class as the Policy saw it: `destructive` for one without. |
-| `policy` | The Policy whose rule holds the call. |
+| `policy` | The Policy whose rule holds the call, or `pdp:<name>` when a [central PDP](./authentication.md#a-central-pdp) asked for the Approval (on `main`). |
 | `arguments` | What will be sent if it is approved, exactly. |
 | `state` | `APPROVAL_STATE_PENDING`, `_APPROVED`, `_DENIED` or `_EXPIRED`. Only a pending one changes, once. |
 | `requestedAt`, `deadline` | When it was held, and when it expires undecided. |
-| `decidedBy`, `decidedAt`, `reason` | Who decided (the operator token's subject, or `hived-keeper` for an expiry), when and why. |
+| `decidedBy`, `decidedAt`, `reason` | Who decided (the operator token's subject, a signed-in person's OIDC subject, or `hived-keeper` for an expiry), when and why. |
+| `decidedByIss` | On `main`. The OIDC issuer of a signed-in person who decided; empty for an operator token or an expiry. |
 
 `Decide` takes `APPROVAL_STATE_APPROVED` or `APPROVAL_STATE_DENIED`, and a
 `reason` of at most 1024 bytes. It answers `FailedPrecondition` for an

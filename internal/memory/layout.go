@@ -27,9 +27,9 @@ var namespaceName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$`)
 // Layout says where Runs keep their memory in mindD.
 //
 // The Colony is mindD's tenant. That separates Colonies only if mindD runs
-// with tenant_isolation: true. Runs of one Colony share both namespaces and
-// can read and write each other's memory: the per-Run key prefix keeps their
-// data apart but is not an access boundary (ADR-0004).
+// with tenant_isolation: true. Runs of one Colony share both namespaces; each
+// Run's token confines it to its own keys and its own transcript session with
+// mindD's key_prefixes claim, which mindD enforces after v0.3.0 (ADR-0004).
 type Layout struct {
 	// Endpoint is how a Cell reaches mindD.
 	Endpoint          string
@@ -57,14 +57,24 @@ func NewLayout(endpoint, kvNamespace, episodicNamespace string) (Layout, error) 
 	return l, nil
 }
 
-// Grant is what a Run's capability token allows.
-func (l Layout) Grant(colony, agent string, ttl time.Duration) identity.MemoryGrant {
+// Grant is what a Run's capability token allows: its own keys, under
+// Config's KeyPrefix, and its own transcript session, Config's SessionId.
+// Episodic events are confined by session id, which is "run/<uid>" without
+// the trailing slash; UIDs have a fixed length, so no other Run's session
+// starts with it.
+func (l Layout) Grant(colony, agent, runUID string, ttl time.Duration) identity.MemoryGrant {
+	kv, episodic := "kv/"+l.KVNamespace, "episodic/"+l.EpisodicNamespace
+	cfg := l.Config(runUID)
 	return identity.MemoryGrant{
 		Tenant:     colony,
 		Agent:      agent,
-		Namespaces: []string{"kv/" + l.KVNamespace, "episodic/" + l.EpisodicNamespace},
+		Namespaces: []string{kv, episodic},
 		Ops:        slices.Clone(runOps),
-		TTL:        ttl,
+		KeyPrefixes: map[string][]string{
+			kv:       {cfg.KeyPrefix},
+			episodic: {cfg.SessionId},
+		},
+		TTL: ttl,
 	}
 }
 

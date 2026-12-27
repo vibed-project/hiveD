@@ -28,6 +28,44 @@ type Config struct {
 	TrustedKeysFile string
 	// InsecureDevAuth accepts every request without a token. Off by default.
 	InsecureDevAuth bool
+	// OIDCIssuer turns on operator sign-in with OIDC tokens from this issuer
+	// (hiveD#74). Empty, the default, accepts only the Keeper's own tokens.
+	OIDCIssuer string
+	// OIDCAudience must be in an OIDC token's aud. Default OIDCClientID.
+	OIDCAudience string
+	// OIDCClientID is the public client `hived login` signs in as. The
+	// Keeper only publishes it.
+	OIDCClientID string
+	// OIDCColoniesClaim names the claim that grants a Colony, or "*".
+	OIDCColoniesClaim string
+	// OIDCScopes are what `hived login` asks for, published with the client.
+	OIDCScopes []string
+
+	// SPIFFETrustDomain turns on SPIFFE workload identity (hiveD#75). Empty,
+	// the default, keeps the Keeper's clients as they are.
+	SPIFFETrustDomain string
+	// SPIFFESocket is the Workload API address; empty means
+	// SPIFFE_ENDPOINT_SOCKET.
+	SPIFFESocket string
+	// SPIFFEID is the SVID's expected ID; empty means
+	// spiffe://<trust-domain>/hived/<hive>/keeper.
+	SPIFFEID string
+	// SPIFFEPeersFile lists the endpoints called over mTLS and the SPIFFE IDs
+	// each may have.
+	SPIFFEPeersFile string
+
+	// PDPURL turns on a central PDP (hiveD#76), asked over the AuthZEN API
+	// about each tool and model decision a Policy allows. Empty, the
+	// default, decides with Policies alone and makes no network call.
+	PDPURL string
+	// PDPName names the PDP in Events, as pdp:<name>. Default: its host.
+	PDPName string
+	// PDPTokenFile holds a bearer token for the PDP, if it needs one.
+	PDPTokenFile string
+	// PDPTimeout bounds one PDP request; no answer in time denies.
+	PDPTimeout time.Duration
+	// PDPCacheTTL keeps a PDP decision this long. Zero keeps none.
+	PDPCacheTTL time.Duration
 
 	// Executor names the backend that runs Cells. Empty, the default, means
 	// the Keeper schedules nothing. The others are "local-docker" and "vibed".
@@ -91,6 +129,10 @@ type Config struct {
 	// such as http://tools:9000/mcp. A Tool whose endpoint is not inside one
 	// of them is never contacted. Empty allows none.
 	ToolEndpoints []string
+	// ToolCredentialsFile says which credentials Tools may ask the Broker to
+	// attach, and to which servers (HIVED_TOOL_CREDENTIALS_FILE). Empty
+	// allows only Run tokens for a Tool's own audience.
+	ToolCredentialsFile string
 	// ToolCallTimeout bounds one tool call. Zero takes the Broker's default.
 	ToolCallTimeout time.Duration
 	// ToolCallRetention is how long call records, which hold tool arguments
@@ -122,6 +164,22 @@ func FromEnv() (Config, error) {
 		SigningKeyFile:  os.Getenv("HIVED_SIGNING_KEY_FILE"),
 		TrustedKeysFile: os.Getenv("HIVED_TRUSTED_KEYS_FILE"),
 
+		OIDCIssuer:        os.Getenv("HIVED_OIDC_ISSUER"),
+		OIDCClientID:      os.Getenv("HIVED_OIDC_CLIENT_ID"),
+		OIDCAudience:      os.Getenv("HIVED_OIDC_AUDIENCE"),
+		OIDCColoniesClaim: getenv("HIVED_OIDC_COLONIES_CLAIM", "hived_colonies"),
+		OIDCScopes:        splitList(getenv("HIVED_OIDC_SCOPES", "openid,profile,offline_access")),
+
+		SPIFFETrustDomain: os.Getenv("HIVED_SPIFFE_TRUST_DOMAIN"),
+		SPIFFESocket:      os.Getenv("HIVED_SPIFFE_SOCKET"),
+		SPIFFEID:          os.Getenv("HIVED_SPIFFE_ID"),
+		SPIFFEPeersFile:   os.Getenv("HIVED_SPIFFE_PEERS_FILE"),
+
+		PDPURL:       os.Getenv("HIVED_PDP_URL"),
+		PDPName:      os.Getenv("HIVED_PDP_NAME"),
+		PDPTokenFile: os.Getenv("HIVED_PDP_TOKEN_FILE"),
+		PDPTimeout:   2 * time.Second,
+
 		Executor:        os.Getenv("HIVED_EXECUTOR"),
 		EngineSocket:    getenv("HIVED_ENGINE_SOCKET", "/var/run/docker.sock"),
 		KeeperContainer: os.Getenv("HIVED_KEEPER_CONTAINER"),
@@ -142,6 +200,7 @@ func FromEnv() (Config, error) {
 		ModelAPIKeyFile:     os.Getenv("HIVED_MODEL_API_KEY_FILE"),
 		ModelMaxTokensField: os.Getenv("HIVED_MODEL_MAX_TOKENS_FIELD"),
 		ModelFakeScript:     os.Getenv("HIVED_MODEL_FAKE_SCRIPT"),
+		ToolCredentialsFile: os.Getenv("HIVED_TOOL_CREDENTIALS_FILE"),
 	}
 	for _, e := range strings.Split(os.Getenv("HIVED_TOOL_ENDPOINTS"), ",") {
 		if e = strings.TrimSpace(e); e != "" {
@@ -151,6 +210,7 @@ func FromEnv() (Config, error) {
 	for name, dst := range map[string]*time.Duration{
 		"HIVED_TOOL_CALL_TIMEOUT":   &c.ToolCallTimeout,
 		"HIVED_TOOL_CALL_RETENTION": &c.ToolCallRetention,
+		"HIVED_PDP_TIMEOUT":         &c.PDPTimeout,
 	} {
 		if v := os.Getenv(name); v != "" {
 			d, err := time.ParseDuration(v)
@@ -195,6 +255,25 @@ func FromEnv() (Config, error) {
 		}
 		c.InsecureDevAuth = b
 	}
+	if c.OIDCAudience == "" {
+		c.OIDCAudience = c.OIDCClientID
+	}
+	if c.OIDCIssuer != "" && c.OIDCAudience == "" {
+		return Config{}, fmt.Errorf("config: HIVED_OIDC_ISSUER needs HIVED_OIDC_CLIENT_ID or HIVED_OIDC_AUDIENCE")
+	}
+	if v := os.Getenv("HIVED_PDP_CACHE_TTL"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d < 0 {
+			return Config{}, fmt.Errorf("config: HIVED_PDP_CACHE_TTL must be a duration such as 30s, or 0")
+		}
+		c.PDPCacheTTL = d
+	}
+	if c.PDPURL == "" && (c.PDPName != "" || c.PDPTokenFile != "" || os.Getenv("HIVED_PDP_CACHE_TTL") != "") {
+		return Config{}, fmt.Errorf("config: HIVED_PDP_NAME, HIVED_PDP_TOKEN_FILE and HIVED_PDP_CACHE_TTL need HIVED_PDP_URL")
+	}
+	if c.SPIFFETrustDomain == "" && (c.SPIFFESocket != "" || c.SPIFFEID != "" || c.SPIFFEPeersFile != "") {
+		return Config{}, fmt.Errorf("config: HIVED_SPIFFE_SOCKET, HIVED_SPIFFE_ID and HIVED_SPIFFE_PEERS_FILE need HIVED_SPIFFE_TRUST_DOMAIN")
+	}
 	if v := os.Getenv("HIVED_AUTO_MIGRATE"); v != "" {
 		b, err := strconv.ParseBool(v)
 		if err != nil {
@@ -210,4 +289,15 @@ func getenv(key, def string) string {
 		return v
 	}
 	return def
+}
+
+// splitList splits a comma-separated list, dropping blanks.
+func splitList(s string) []string {
+	var out []string
+	for _, e := range strings.Split(s, ",") {
+		if e = strings.TrimSpace(e); e != "" {
+			out = append(out, e)
+		}
+	}
+	return out
 }

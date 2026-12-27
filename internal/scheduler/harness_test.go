@@ -163,9 +163,11 @@ type harness struct {
 	store  *flakyStore
 	exec   *flakyExecutor
 	issuer *identity.Issuer
-	server *httptest.Server
-	sched  *scheduler.Scheduler
-	drones *api.DroneHandler
+	// verifier checks the tokens issuer signs.
+	verifier *identity.TokenVerifier
+	server   *httptest.Server
+	sched    *scheduler.Scheduler
+	drones   *api.DroneHandler
 	// retention is the Scheduler's CellRetention from the next restart on.
 	retention time.Duration
 	// operator is an operator token for acme.
@@ -180,11 +182,12 @@ func newHarness(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 	h := &harness{
-		t:      t,
-		clock:  &clock{now: time.Now()},
-		store:  &flakyStore{MemoryStore: store.NewMemoryStore()},
-		exec:   &flakyExecutor{Executor: fake.New()},
-		issuer: identity.NewIssuer(hive, key),
+		t:        t,
+		clock:    &clock{now: time.Now()},
+		store:    &flakyStore{MemoryStore: store.NewMemoryStore()},
+		exec:     &flakyExecutor{Executor: fake.New()},
+		issuer:   identity.NewIssuer(hive, key),
+		verifier: verifier,
 	}
 	h.drones = api.NewDroneHandler(h.store, h.issuer, h.clock.Now)
 	h.server = httptest.NewServer(api.NewHandler(h.store, h.store, verifier, quiet(), nil,

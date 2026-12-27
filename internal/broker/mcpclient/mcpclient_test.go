@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -26,6 +27,17 @@ type fakeServer struct {
 	requests atomic.Int32
 	other    atomic.Int32 // requests to /other
 	srv      *httptest.Server
+
+	mu sync.Mutex
+	// auth is the Authorization header of every request, and apiKey its
+	// X-Api-Key.
+	auth, apiKey []string
+}
+
+func (f *fakeServer) headers() (auth, apiKey []string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.auth...), append([]string(nil), f.apiKey...)
 }
 
 type rpcRequest struct {
@@ -59,6 +71,10 @@ func replyError(w http.ResponseWriter, id json.RawMessage, code int, msg string)
 
 func (f *fakeServer) serve(w http.ResponseWriter, r *http.Request) {
 	f.requests.Add(1)
+	f.mu.Lock()
+	f.auth = append(f.auth, r.Header.Get("Authorization"))
+	f.apiKey = append(f.apiKey, r.Header.Get("X-Api-Key"))
+	f.mu.Unlock()
 	if r.Method == http.MethodDelete {
 		w.WriteHeader(http.StatusOK)
 		return
@@ -136,11 +152,11 @@ func eras(t *testing.T, run func(t *testing.T, legacy bool)) {
 func TestListToolsAndCall(t *testing.T) {
 	eras(t, func(t *testing.T, legacy bool) {
 		f := newFakeServer(t, legacy, answer)
-		tools, err := newClient().ListTools(ctx(t), f.url())
+		tools, err := newClient().ListTools(ctx(t), broker.Target{Endpoint: f.url()})
 		if err != nil || len(tools) != 1 || tools[0].Name != "echo" || tools[0].InputSchema["type"] != "object" {
 			t.Fatalf("ListTools = %+v, %v", tools, err)
 		}
-		res, err := newClient().CallTool(ctx(t), f.url(), "echo", map[string]any{"text": "hi"})
+		res, err := newClient().CallTool(ctx(t), broker.Target{Endpoint: f.url()}, "echo", map[string]any{"text": "hi"})
 		if err != nil || res.IsError {
 			t.Fatalf("CallTool = %+v, %v", res, err)
 		}
@@ -159,7 +175,7 @@ func TestListToolsAndCall(t *testing.T) {
 func TestCallToolBrokenStreamIsSentOnce(t *testing.T) {
 	eras(t, func(t *testing.T, legacy bool) {
 		f := newFakeServer(t, legacy, cut)
-		_, err := newClient().CallTool(ctx(t), f.url(), "echo", map[string]any{"text": "hi"})
+		_, err := newClient().CallTool(ctx(t), broker.Target{Endpoint: f.url()}, "echo", map[string]any{"text": "hi"})
 		if err == nil {
 			t.Fatal("a call whose connection was cut returned no error")
 		}
@@ -208,7 +224,7 @@ func TestCallToolServerErrorIsSentOnce(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			eras(t, func(t *testing.T, legacy bool) {
 				f := newFakeServer(t, legacy, onCall)
-				_, err := newClient().CallTool(ctx(t), f.url(), "echo", nil)
+				_, err := newClient().CallTool(ctx(t), broker.Target{Endpoint: f.url()}, "echo", nil)
 				if err == nil {
 					t.Fatal("no error")
 				}
@@ -229,7 +245,7 @@ func TestCallToolDoesNotFollowRedirects(t *testing.T) {
 	f.onCall = func(w http.ResponseWriter, r *http.Request, _ json.RawMessage) {
 		http.Redirect(w, r, f.srv.URL+"/other", http.StatusTemporaryRedirect)
 	}
-	if _, err := newClient().CallTool(ctx(t), f.url(), "echo", nil); err == nil {
+	if _, err := newClient().CallTool(ctx(t), broker.Target{Endpoint: f.url()}, "echo", nil); err == nil {
 		t.Fatal("no error")
 	}
 	if f.calls.Load() != 1 || f.other.Load() != 0 {
@@ -246,7 +262,7 @@ func TestCallToolTimeoutIsSentOnce(t *testing.T) {
 		t.Cleanup(func() { close(release) })
 		c, cancel := context.WithTimeout(context.Background(), 700*time.Millisecond)
 		defer cancel()
-		_, err := newClient().CallTool(c, f.url(), "echo", nil)
+		_, err := newClient().CallTool(c, broker.Target{Endpoint: f.url()}, "echo", nil)
 		if err == nil || errors.Is(err, broker.ErrNotSent) {
 			t.Fatalf("err = %v, want a failure that is not ErrNotSent", err)
 		}
@@ -262,7 +278,7 @@ func TestCallToolRPCErrorIsARejection(t *testing.T) {
 		f := newFakeServer(t, legacy, func(w http.ResponseWriter, _ *http.Request, id json.RawMessage) {
 			replyError(w, id, -32602, "unknown tool")
 		})
-		_, err := newClient().CallTool(ctx(t), f.url(), "nope", nil)
+		_, err := newClient().CallTool(ctx(t), broker.Target{Endpoint: f.url()}, "nope", nil)
 		var rejected *broker.RejectedError
 		if !errors.As(err, &rejected) || rejected.Code != -32602 {
 			t.Fatalf("err = %v, want a RejectedError with code -32602", err)
@@ -277,7 +293,7 @@ func TestCallToolUnreachableServerIsNotSent(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	url := srv.URL + "/mcp"
 	srv.Close() // nothing listens there now
-	_, err := newClient().CallTool(ctx(t), url, "echo", nil)
+	_, err := newClient().CallTool(ctx(t), broker.Target{Endpoint: url}, "echo", nil)
 	if !errors.Is(err, broker.ErrNotSent) {
 		t.Fatalf("err = %v, want ErrNotSent", err)
 	}
@@ -292,7 +308,7 @@ func TestCallToolInputRequiredIsNotRepeated(t *testing.T) {
 			"requestState":  "state-1",
 		})
 	})
-	res, err := newClient().CallTool(ctx(t), f.url(), "echo", nil)
+	res, err := newClient().CallTool(ctx(t), broker.Target{Endpoint: f.url()}, "echo", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +334,7 @@ func TestClientDeclaresNoCapabilities(t *testing.T) {
 		}
 		inner.ServeHTTP(w, r)
 	})
-	if _, err := newClient().ListTools(ctx(t), f.url()); err != nil {
+	if _, err := newClient().ListTools(ctx(t), broker.Target{Endpoint: f.url()}); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := initParams.Load().(string)
@@ -341,4 +357,52 @@ func (r *sliceReader) Read(p []byte) (int, error) {
 	n := copy(p, r.b)
 	r.b = r.b[n:]
 	return n, nil
+}
+
+// TestEveryRequestCarriesTheCredential: the header is on every request of a
+// list and a call (discovery, initialize, the call, the session's end), and
+// on none without one.
+func TestEveryRequestCarriesTheCredential(t *testing.T) {
+	eras(t, func(t *testing.T, legacy bool) {
+		f := newFakeServer(t, legacy, answer)
+		target := broker.Target{Endpoint: f.url(), Credential: broker.Credential{Header: "Authorization", Value: "Bearer v4.public.x"}}
+		if _, err := newClient().ListTools(ctx(t), target); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := newClient().CallTool(ctx(t), target, "echo", nil); err != nil {
+			t.Fatal(err)
+		}
+		auth, _ := f.headers()
+		if len(auth) < 2 {
+			t.Fatalf("only %d requests", len(auth))
+		}
+		for i, a := range auth {
+			if a != "Bearer v4.public.x" {
+				t.Fatalf("request %d had Authorization %q", i, a)
+			}
+		}
+
+		g := newFakeServer(t, legacy, answer)
+		key := broker.Target{Endpoint: g.url(), Credential: broker.Credential{Header: "X-Api-Key", Value: "k1"}}
+		if _, err := newClient().CallTool(ctx(t), key, "echo", nil); err != nil {
+			t.Fatal(err)
+		}
+		auth, apiKey := g.headers()
+		for i := range apiKey {
+			if apiKey[i] != "k1" || auth[i] != "" {
+				t.Fatalf("request %d had X-Api-Key %q and Authorization %q", i, apiKey[i], auth[i])
+			}
+		}
+
+		none := newFakeServer(t, legacy, answer)
+		if _, err := newClient().CallTool(ctx(t), broker.Target{Endpoint: none.url()}, "echo", nil); err != nil {
+			t.Fatal(err)
+		}
+		auth, apiKey = none.headers()
+		for i := range auth {
+			if auth[i] != "" || apiKey[i] != "" {
+				t.Fatalf("request %d without a credential had %q %q", i, auth[i], apiKey[i])
+			}
+		}
+	})
 }

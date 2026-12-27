@@ -72,6 +72,29 @@ func runServe() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// Before the Executor connects, so vibeD is reached with the SVID too.
+	svid, err := startSPIFFE(ctx, cfg, logger)
+	if err != nil {
+		return err
+	}
+	if svid != nil {
+		defer func() { _ = svid.Close() }()
+		if plan != nil {
+			plan.useSPIFFE(svid)
+		}
+	}
+	az, err := newAuthorizer(cfg, svid, logger)
+	if err != nil {
+		return err
+	}
+	if az != nil {
+		if plan == nil {
+			logger.Warn("HIVED_PDP_URL is set, but this Keeper runs no Cells, so nothing asks the PDP")
+		} else {
+			plan.authorizer = az
+		}
+	}
+
 	var cells executor.Executor
 	if plan != nil {
 		if cells, err = plan.connect(ctx, logger); err != nil {
@@ -106,6 +129,9 @@ func runServe() error {
 		options []api.Option
 	)
 	options = append(options, api.WithApprovals(resourceStore))
+	if svid != nil {
+		options = append(options, spiffeBundle(verifier, time.Now()))
+	}
 	if plan != nil {
 		sched, err = scheduler.New(ctx, scheduler.Config{
 			KeeperURL: cfg.CellKeeperURL, DefaultImage: cfg.DroneImage, ModelProviders: plan.providers(),
@@ -126,6 +152,11 @@ func runServe() error {
 		}
 	}
 
+	if cfg.OIDCIssuer != "" {
+		options = append(options, api.WithLogin(api.LoginInfo{
+			Issuer: cfg.OIDCIssuer, ClientID: cfg.OIDCClientID, Audience: cfg.OIDCAudience, Scopes: cfg.OIDCScopes,
+		}))
+	}
 	handler := api.NewHandler(resourceStore, resourceStore, verifier, logger, ready, options...)
 
 	// connect-go serves gRPC, which needs HTTP/2. Enabling unencrypted HTTP/2

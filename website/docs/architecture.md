@@ -402,11 +402,13 @@ system in three directories.
 - **mindD** holds durable memory: `kv` for working state and checkpoints,
   `episodic` for the transcript and tool-call log, `semantic` for retrieval,
   `artifact` for large outputs, `lease` for coordination between sibling Runs.
-  ADR-0004 records the mapping and one honest gap: mindD scopes capability
-  tokens by a flat tenant string plus admin-predeclared namespace globs, not
-  by a per-run path, so under the interim mapping a leaked Run token can reach
-  sibling Runs' memory within the same colony. The `run/<runID>/` key prefix
-  is a naming convention, not a security boundary, until that changes.
+  ADR-0004 records the mapping. mindD scopes tokens by tenant (the Colony)
+  and predeclared namespaces; on `main`, the Keeper also confines each Run's
+  token to its own `run/<uid>/` keys and transcript session with mindD's
+  `key_prefixes` claim. A mindD that enforces it, the first release after
+  v0.3.0, keeps sibling Runs out of each other's memory. Against mindD v0.3.0
+  the prefix is only a naming convention, and a leaked Run token can reach
+  sibling Runs' memory within the same Colony.
 
 Two more projects of the stack fit around hiveD without code in this
 repository:

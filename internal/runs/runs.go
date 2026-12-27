@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
+	"github.com/vibed-project/hiveD/internal/identity"
 	"github.com/vibed-project/hiveD/internal/store"
 )
 
@@ -59,12 +60,12 @@ func Decode(r store.Resource) (*Run, error) {
 
 // New returns the resource of a Run that has not been scheduled: phase
 // PENDING, attempt 0, as RunService.Apply creates one.
-func New(colony, name string, spec *v1alpha1.RunSpec, labels map[string]string) (store.Resource, error) {
+func New(colony, name string, spec *v1alpha1.RunSpec, labels map[string]string, onBehalfOf identity.Person) (store.Resource, error) {
 	specJSON, err := protojson.Marshal(spec)
 	if err != nil {
 		return store.Resource{}, fmt.Errorf("runs: encode spec: %w", err)
 	}
-	status, err := protojson.Marshal(&v1alpha1.RunStatus{Phase: v1alpha1.RunPhase_RUN_PHASE_PENDING})
+	status, err := protojson.Marshal(&v1alpha1.RunStatus{Phase: v1alpha1.RunPhase_RUN_PHASE_PENDING, OnBehalfOf: PersonProto(onBehalfOf)})
 	if err != nil {
 		return store.Resource{}, fmt.Errorf("runs: encode status: %w", err)
 	}
@@ -72,6 +73,24 @@ func New(colony, name string, spec *v1alpha1.RunSpec, labels map[string]string) 
 		Kind: Kind, APIVersion: store.DefaultAPIVersion, Colony: colony, Name: name,
 		Labels: labels, Spec: specJSON, Status: status,
 	}, nil
+}
+
+// OnBehalfOf is the person the Run acts for, or nobody.
+func (r *Run) OnBehalfOf() identity.Person {
+	return PersonFrom(r.Status.GetOnBehalfOf())
+}
+
+// PersonFrom converts a stored Person; nil is nobody.
+func PersonFrom(p *v1alpha1.Person) identity.Person {
+	return identity.Person{Issuer: p.GetIssuer(), Subject: p.GetSubject()}
+}
+
+// PersonProto converts a Person for storage; nobody is nil.
+func PersonProto(p identity.Person) *v1alpha1.Person {
+	if p.IsZero() {
+		return nil
+	}
+	return &v1alpha1.Person{Issuer: p.Issuer, Subject: p.Subject}
 }
 
 // Get loads one Run.

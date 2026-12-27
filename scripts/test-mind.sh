@@ -2,9 +2,10 @@
 #
 # test-mind.sh: run hiveD's tests against a real mindD.
 #
-# Starts Postgres and the mindD image pinned in the compose file, with the
-# compose file's mindD configuration and a throwaway signing key, runs the
-# tests tagged "mind", and removes everything again.
+# Starts Postgres and the mindD image pinned in the compose file, or
+# HIVED_MIND_IMAGE, with the compose file's mindD configuration and a
+# throwaway signing key, runs the tests tagged "mind", and removes everything
+# again.
 #
 # Defaults suit a machine with no host Go toolchain: the engine of
 # HIVED_CONTAINER_ENGINE (podman when installed, otherwise docker), and Go in a
@@ -28,7 +29,8 @@ port="${HIVED_MIND_PORT:-57777}"
 
 # "|| true": with pipefail, a grep that matches nothing would otherwise end the
 # script here, before it could say why.
-image="$(grep -E '^[[:space:]]+image: ghcr\.io/vibed-project/mindd' deploy/compose/docker-compose.yaml | awk '{print $2}' || true)"
+# HIVED_MIND_IMAGE runs another mindD, such as one built from mindD's main.
+image="${HIVED_MIND_IMAGE:-$(grep -E '^[[:space:]]+image: ghcr\.io/vibed-project/mindd' deploy/compose/docker-compose.yaml | awk '{print $2}' || true)}"
 if [ -z "${image}" ]; then
 	echo "no mindD image found in the compose file" >&2
 	exit 1
@@ -90,6 +92,18 @@ fi
 	"${image}" >/dev/null
 
 # go test runs in the package directory, so the key path is made relative to it.
+# mindD enforces key_prefixes after v0.3.0. Tell the tests so for any image
+# but a release up to v0.3.0; HIVED_MIND_KEY_PREFIXES (1 or empty) overrides.
+if [ -n "${HIVED_MIND_KEY_PREFIXES+set}" ]; then
+	key_prefixes="${HIVED_MIND_KEY_PREFIXES}"
+else
+	case "${image}" in
+	*/mindd:v0.1.* | */mindd:v0.2.* | */mindd:v0.3.0*) key_prefixes= ;;
+	*) key_prefixes=1 ;;
+	esac
+fi
+
 run_go env HIVED_REQUIRE_MIND=1 "HIVED_TEST_MIND_ENDPOINT=http://${host}:${port}" \
+	"HIVED_TEST_MIND_KEY_PREFIXES=${key_prefixes}" \
 	"HIVED_TEST_MIND_KEY_FILE=../../${work}/mind.key" \
 	go test -tags=mind -count=1 -v ./internal/memory/

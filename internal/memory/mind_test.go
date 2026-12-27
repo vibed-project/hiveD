@@ -53,7 +53,7 @@ func realMind(t *testing.T) *mind {
 	c := m.as(t, "ready")
 	deadline := time.Now().Add(60 * time.Second)
 	for {
-		_, err := c.KV.Get(context.Background(), connect.NewRequest(&kvv1.GetRequest{Namespace: layout.KVNamespace, Key: "ready"}))
+		_, err := c.KV.Get(context.Background(), connect.NewRequest(&kvv1.GetRequest{Namespace: layout.KVNamespace, Key: m.runKey("ready")}))
 		if err == nil {
 			return m
 		}
@@ -83,9 +83,23 @@ func (m *mind) client(t *testing.T, token string) *memory.Client {
 }
 
 // as returns a client holding what a Run of colony would be given.
+// as is a Run of the test, whose run UID is the nonce, in colony.
 func (m *mind) as(t *testing.T, colony string) *memory.Client {
 	t.Helper()
-	return m.client(t, m.token(t, m.layout.Grant(colony, "bot", time.Minute)))
+	return m.asRun(t, colony, m.nonce)
+}
+
+func (m *mind) asRun(t *testing.T, colony, uid string) *memory.Client {
+	t.Helper()
+	return m.client(t, m.token(t, m.layout.Grant(colony, "bot", uid, time.Minute)))
+}
+
+// key is a key of the test's Run, and session one of its transcript
+// sessions: both inside what the Run's token is confined to.
+func (m *mind) runKey(name string) string { return m.layout.Config(m.nonce).KeyPrefix + name }
+
+func (m *mind) session(suffix string) string {
+	return m.layout.Config(m.nonce).SessionId + suffix
 }
 
 func (m *mind) put(c *memory.Client, key, value string, version *uint64) (uint64, error) {
@@ -146,7 +160,7 @@ func (m *mind) mustRead(t *testing.T, c *memory.Client, session string, after ui
 func TestMindStateAndTranscript(t *testing.T) {
 	m := realMind(t)
 	c := m.as(t, "acme")
-	key := m.nonce + "/state"
+	key := m.runKey("state")
 
 	v1, err := m.put(c, key, "one", nil)
 	if err != nil {
@@ -165,14 +179,14 @@ func TestMindStateAndTranscript(t *testing.T) {
 		t.Fatalf("get = %q", got)
 	}
 
-	session, other := m.nonce+"/a", m.nonce+"/b"
-	first := m.append(t, c, session, session+"/1", "hello")
-	repeat := m.append(t, c, session, session+"/1", "hello again")
+	session, other := m.session(""), m.session("/b")
+	first := m.append(t, c, session, m.runKey("a/1"), "hello")
+	repeat := m.append(t, c, session, m.runKey("a/1"), "hello again")
 	if repeat.Id != first.Id || repeat.Cursor != first.Cursor || string(repeat.Payload) != "hello" {
 		t.Fatalf("a repeated append wrote again: %v then %v", first, repeat)
 	}
-	m.append(t, c, other, other+"/1", "elsewhere")
-	m.append(t, c, session, session+"/2", "world")
+	m.append(t, c, other, m.runKey("b/1"), "elsewhere")
+	m.append(t, c, session, m.runKey("a/2"), "world")
 	if got := m.mustRead(t, c, session, 0); got != "hello,world" {
 		t.Fatalf("session = %q", got)
 	}
@@ -184,7 +198,7 @@ func TestMindStateAndTranscript(t *testing.T) {
 func TestMindSeparatesColonies(t *testing.T) {
 	m := realMind(t)
 	acme, globex := m.as(t, "acme"), m.as(t, "globex")
-	key, session, dedup := m.nonce+"/state", m.nonce+"/s", m.nonce+"/d"
+	key, session, dedup := m.runKey("state"), m.session(""), m.runKey("d")
 
 	if _, err := m.put(acme, key, "acme secret", nil); err != nil {
 		t.Fatal(err)
@@ -212,18 +226,79 @@ func TestMindSeparatesColonies(t *testing.T) {
 	}
 }
 
-// This documents the accepted gap of ADR-0004: a Run's key prefix is not a
-// boundary. If this starts failing, mindD can confine a token to a Run, and
-// the layout should use that.
-func TestMindDoesNotSeparateRunsOfAColony(t *testing.T) {
+// TestMindSeparatesRunsOfAColony is #66's acceptance: a Run's token cannot
+// read, overwrite or list another Run's checkpoint, or read or write its
+// transcript, in the same Colony. It needs a mindD that enforces key_prefixes
+// (after v0.3.0); scripts/test-mind.sh says so with
+// HIVED_TEST_MIND_KEY_PREFIXES when it runs one. Against v0.3.0 the test is
+// skipped: hiveD's side, the claim, is checked by TestLayout.
+func TestMindSeparatesRunsOfAColony(t *testing.T) {
 	m := realMind(t)
-	one, two := m.as(t, "acme"), m.as(t, "acme")
-	cfg := m.layout.Config(m.nonce)
-	if _, err := m.put(one, cfg.KeyPrefix+"state", "of run one", nil); err != nil {
+	if os.Getenv("HIVED_TEST_MIND_KEY_PREFIXES") == "" {
+		t.Skip("this mindD does not enforce key_prefixes (mindD v0.3.0); set HIVED_MIND_IMAGE to a newer one")
+	}
+	ctx := context.Background()
+	other := m.nonce + "-other"
+	mine, theirs := m.as(t, "acme"), m.asRun(t, "acme", other)
+	cfg, theirCfg := m.layout.Config(m.nonce), m.layout.Config(other)
+
+	if _, err := m.put(mine, cfg.KeyPrefix+"checkpoint", "mine", nil); err != nil {
 		t.Fatal(err)
 	}
-	if got, found := m.get(t, two, cfg.KeyPrefix+"state"); !found || got != "of run one" {
-		t.Fatalf("a sibling Run was refused (%q, %v): update ADR-0004", got, found)
+	m.append(t, mine, cfg.SessionId, cfg.KeyPrefix+"1/0", "my transcript")
+
+	denied := func(name string, err error) {
+		t.Helper()
+		if connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Errorf("%s: err = %v, want PermissionDenied", name, err)
+		}
+	}
+	_, err := theirs.KV.Get(ctx, connect.NewRequest(&kvv1.GetRequest{Namespace: m.layout.KVNamespace, Key: cfg.KeyPrefix + "checkpoint"}))
+	denied("get another Run's checkpoint", err)
+	_, err = m.put(theirs, cfg.KeyPrefix+"checkpoint", "overwritten", nil)
+	denied("overwrite another Run's checkpoint", err)
+	_, err = m.read(theirs, cfg.SessionId, 0)
+	denied("read another Run's transcript", err)
+	_, err = theirs.Episodic.Append(ctx, connect.NewRequest(&episodicv1.AppendRequest{
+		Namespace: m.layout.EpisodicNamespace, Type: "message", Payload: []byte("x"),
+		SessionId: cfg.SessionId, DedupKey: theirCfg.KeyPrefix + "1/0",
+	}))
+	denied("append to another Run's transcript", err)
+	// A dedup key another Run's event holds is refused, so it neither
+	// returns that event nor reveals more than that it is taken.
+	_, err = theirs.Episodic.Append(ctx, connect.NewRequest(&episodicv1.AppendRequest{
+		Namespace: m.layout.EpisodicNamespace, Type: "message", Payload: []byte("x"),
+		SessionId: theirCfg.SessionId, DedupKey: cfg.KeyPrefix + "1/0",
+	}))
+	denied("reuse another Run's dedup key", err)
+	m.append(t, theirs, theirCfg.SessionId, theirCfg.KeyPrefix+"1/0", "their transcript")
+	// Listing every session returns only the Run's own.
+	if all := m.mustRead(t, theirs, "", 0); strings.Contains(all, "my transcript") {
+		t.Fatalf("another Run listed the transcript: %q", all)
+	}
+
+	// Scan, which a Run's token does not grant, is clipped to the prefix for
+	// a token that may scan.
+	g := m.layout.Grant("acme", "bot", other, time.Minute)
+	g.Ops = append(g.Ops, "kv.scan")
+	scanner := m.client(t, m.token(t, g))
+	scan, err := scanner.KV.Scan(ctx, connect.NewRequest(&kvv1.ScanRequest{Namespace: m.layout.KVNamespace}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = scan.Close() }()
+	for scan.Receive() {
+		if k := scan.Msg().GetKey(); !strings.HasPrefix(k, theirCfg.KeyPrefix) {
+			t.Errorf("scan returned %q, outside %q", k, theirCfg.KeyPrefix)
+		}
+	}
+	if err := scan.Err(); err != nil {
+		t.Fatal(err)
+	}
+
+	// The Run's own memory is untouched.
+	if v, found := m.get(t, mine, cfg.KeyPrefix+"checkpoint"); !found || v != "mine" {
+		t.Fatalf("own checkpoint = %q %v", v, found)
 	}
 }
 
@@ -239,7 +314,7 @@ func TestMindRunTokenCannotDoMore(t *testing.T) {
 			t.Errorf("%s: err = %v, want PermissionDenied", name, err)
 		}
 	}
-	_, err := c.KV.Delete(ctx, connect.NewRequest(&kvv1.DeleteRequest{Namespace: ns, Key: "k"}))
+	_, err := c.KV.Delete(ctx, connect.NewRequest(&kvv1.DeleteRequest{Namespace: ns, Key: m.runKey("k")}))
 	denied("kv delete", err)
 	scan, err := c.KV.Scan(ctx, connect.NewRequest(&kvv1.ScanRequest{Namespace: ns}))
 	if err == nil {
@@ -269,8 +344,8 @@ func TestMindRunTokenCannotDoMore(t *testing.T) {
 	if lerr != nil {
 		t.Fatal(lerr)
 	}
-	outsider := m.client(t, m.token(t, elsewhere.Grant("acme", "bot", time.Minute)))
-	_, err = outsider.KV.Get(ctx, connect.NewRequest(&kvv1.GetRequest{Namespace: ns, Key: "k"}))
+	outsider := m.client(t, m.token(t, elsewhere.Grant("acme", "bot", m.nonce, time.Minute)))
+	_, err = outsider.KV.Get(ctx, connect.NewRequest(&kvv1.GetRequest{Namespace: ns, Key: m.runKey("k")}))
 	denied("another namespace, kv", err)
 	_, err = m.read(outsider, "", 0)
 	denied("another namespace, episodic", err)
@@ -278,7 +353,7 @@ func TestMindRunTokenCannotDoMore(t *testing.T) {
 
 func TestMindRefusesOtherTokens(t *testing.T) {
 	m := realMind(t)
-	grant := m.layout.Grant("acme", "bot", time.Minute)
+	grant := m.layout.Grant("acme", "bot", m.nonce, time.Minute)
 
 	otherKey, err := identity.NewMemoryIssuer(identity.GenerateSigningKey()).Issue(grant)
 	if err != nil {
@@ -300,7 +375,7 @@ func TestMindRefusesOtherTokens(t *testing.T) {
 		"a Keeper token": runToken, "expired": expired,
 	} {
 		c := m.client(t, token)
-		_, err := c.KV.Get(context.Background(), connect.NewRequest(&kvv1.GetRequest{Namespace: m.layout.KVNamespace, Key: "k"}))
+		_, err := c.KV.Get(context.Background(), connect.NewRequest(&kvv1.GetRequest{Namespace: m.layout.KVNamespace, Key: m.runKey("k")}))
 		if connect.CodeOf(err) != connect.CodeUnauthenticated {
 			t.Errorf("%s: unary err = %v, want Unauthenticated", name, err)
 		}

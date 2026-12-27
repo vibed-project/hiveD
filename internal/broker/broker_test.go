@@ -28,6 +28,8 @@ type server struct {
 	mu    sync.Mutex
 	calls []string // "<tool>:<json arguments>"
 	lists int
+	// creds are the credentials of every list and call, in order.
+	creds []broker.Credential
 	tools []broker.ServerTool
 	// call answers a call. The default answers "ok".
 	call func(ctx context.Context, tool string, args map[string]any) (broker.CallResult, error)
@@ -43,9 +45,11 @@ func newServer() *server {
 	}}
 }
 
-func (s *server) ListTools(_ context.Context, ep string) ([]broker.ServerTool, error) {
+func (s *server) ListTools(_ context.Context, target broker.Target) ([]broker.ServerTool, error) {
+	ep := target.Endpoint
 	s.mu.Lock()
 	s.lists++
+	s.creds = append(s.creds, target.Credential)
 	list := s.list
 	tools := s.tools
 	s.mu.Unlock()
@@ -58,10 +62,12 @@ func (s *server) ListTools(_ context.Context, ep string) ([]broker.ServerTool, e
 	return tools, nil
 }
 
-func (s *server) CallTool(ctx context.Context, ep, tool string, args map[string]any) (broker.CallResult, error) {
+func (s *server) CallTool(ctx context.Context, target broker.Target, tool string, args map[string]any) (broker.CallResult, error) {
+	ep := target.Endpoint
 	b, _ := json.Marshal(args)
 	s.mu.Lock()
 	s.calls = append(s.calls, tool+":"+string(b))
+	s.creds = append(s.creds, target.Credential)
 	call := s.call
 	s.mu.Unlock()
 	if ep != endpoint {
@@ -73,6 +79,12 @@ func (s *server) CallTool(ctx context.Context, ep, tool string, args map[string]
 	return broker.CallResult{Content: map[string]any{"content": []any{map[string]any{"type": "text", "text": "ok"}}}}, nil
 }
 
+func (s *server) credentials() []broker.Credential {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]broker.Credential(nil), s.creds...)
+}
+
 func (s *server) seen() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -82,6 +94,12 @@ func (s *server) seen() []string {
 type syncBuffer struct {
 	mu sync.Mutex
 	b  bytes.Buffer
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
 }
 
 func (s *syncBuffer) Write(p []byte) (int, error) {
@@ -96,6 +114,8 @@ type harness struct {
 	server *server
 	broker *broker.Broker
 	run    store.Resource
+	// log is what the Broker logged.
+	log *syncBuffer
 }
 
 func newHarness(t *testing.T, mutate ...func(*broker.Config)) *harness {
@@ -109,7 +129,8 @@ func newHarness(t *testing.T, mutate ...func(*broker.Config)) *harness {
 	for _, m := range mutate {
 		m(&cfg)
 	}
-	h.broker = broker.New(cfg, h.store, h.store, h.store, h.server, slog.New(slog.NewTextHandler(&syncBuffer{}, nil)))
+	h.log = &syncBuffer{}
+	h.broker = broker.New(cfg, h.store, h.store, h.store, h.server, slog.New(slog.NewTextHandler(h.log, nil)))
 
 	h.apply("Tool", "files", fmt.Sprintf(`{"type":"TOOL_TYPE_MCP","endpoint":%q}`, endpoint), "")
 	h.apply("Tool", "spawn", `{"type":"TOOL_TYPE_BUILTIN","builtin":"spawn_run"}`, "")

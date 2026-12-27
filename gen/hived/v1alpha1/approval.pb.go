@@ -113,11 +113,15 @@ type Approval struct {
 	RequestedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=requested_at,json=requestedAt,proto3" json:"requested_at,omitempty"`
 	// Deadline is when a pending Approval expires.
 	Deadline *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=deadline,proto3" json:"deadline,omitempty"`
-	// DecidedBy is the subject of the operator credential that decided, or
-	// "hived-keeper" for an Approval that expired.
-	DecidedBy     string                 `protobuf:"bytes,14,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
-	DecidedAt     *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=decided_at,json=decidedAt,proto3" json:"decided_at,omitempty"`
-	Reason        string                 `protobuf:"bytes,16,opt,name=reason,proto3" json:"reason,omitempty"`
+	// DecidedBy is the OIDC subject of the person who decided, the subject of
+	// the operator token that did, or "hived-keeper" for an Approval that
+	// expired.
+	DecidedBy string                 `protobuf:"bytes,14,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
+	DecidedAt *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=decided_at,json=decidedAt,proto3" json:"decided_at,omitempty"`
+	Reason    string                 `protobuf:"bytes,16,opt,name=reason,proto3" json:"reason,omitempty"`
+	// DecidedByIss is the OIDC issuer of a person who decided, with decided_by
+	// their subject. Empty for an operator token and for the Keeper.
+	DecidedByIss  string `protobuf:"bytes,17,opt,name=decided_by_iss,json=decidedByIss,proto3" json:"decided_by_iss,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -264,11 +268,18 @@ func (x *Approval) GetReason() string {
 	return ""
 }
 
+func (x *Approval) GetDecidedByIss() string {
+	if x != nil {
+		return x.DecidedByIss
+	}
+	return ""
+}
+
 var File_hived_v1alpha1_approval_proto protoreflect.FileDescriptor
 
 const file_hived_v1alpha1_approval_proto_rawDesc = "" +
 	"\n" +
-	"\x1dhived/v1alpha1/approval.proto\x12\x0ehived.v1alpha1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xaf\x04\n" +
+	"\x1dhived/v1alpha1/approval.proto\x12\x0ehived.v1alpha1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd5\x04\n" +
 	"\bApproval\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06colony\x18\x02 \x01(\tR\x06colony\x12\x10\n" +
@@ -289,7 +300,8 @@ const file_hived_v1alpha1_approval_proto_rawDesc = "" +
 	"decided_by\x18\x0e \x01(\tR\tdecidedBy\x129\n" +
 	"\n" +
 	"decided_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tdecidedAt\x12\x16\n" +
-	"\x06reason\x18\x10 \x01(\tR\x06reason*\x9f\x01\n" +
+	"\x06reason\x18\x10 \x01(\tR\x06reason\x12$\n" +
+	"\x0edecided_by_iss\x18\x11 \x01(\tR\fdecidedByIss*\x9f\x01\n" +
 	"\rApprovalState\x12\x1e\n" +
 	"\x1aAPPROVAL_STATE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16APPROVAL_STATE_PENDING\x10\x01\x12\x1b\n" +
