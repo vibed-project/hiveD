@@ -104,10 +104,10 @@ type Config struct {
 
 // Executor implements executor.Executor.
 type Executor struct {
-	cfg       Config
-	api       *vibedapi.ClientWithResponses
-	raw       *vibedapi.Client
-	vm        bool
+	cfg Config
+	api *vibedapi.ClientWithResponses
+	raw *vibedapi.Client
+	vm  bool
 }
 
 var _ executor.Executor = (*Executor)(nil)
