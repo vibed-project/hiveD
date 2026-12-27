@@ -205,6 +205,12 @@ the signed-in person who creates it or from `Agent.spec.onBehalfOf`, and
 fixed when the Run is created. See
 [On whose behalf](./authentication.md#on-whose-behalf).
 
+On `main`, not yet released: **Run-confined mindD tokens.** Each Run's mindD
+token is confined to its own keys and transcript session with mindD's
+`key_prefixes` claim, which makes Runs of one Colony unable to read each
+other's memory. It needs the first mindD release after v0.3.0; v0.3.0 ignores
+the claim.
+
 ## Explicitly out of scope until a later milestone
 
 These are not "coming soon". They are deliberately deferred, and a change that

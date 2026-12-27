@@ -150,9 +150,16 @@ switches and drop the old one after.
 The Keeper also signs a Run's mindD capability token, with a separate key
 and `iss: mindd`, because mindD requires that value. The Keeper never
 accepts one as its own. Its claims are mindD's: `tenant` (the Colony),
-`namespaces` and `ops` as exact lists, and `sub` (the Agent). Planned
-([#66](https://github.com/vibed-project/hiveD/issues/66)): `key_prefixes`
-confining the Run to `run/<uid>/`.
+`namespaces` and `ops` as exact lists, `sub` (the Agent), and, on `main`
+and not yet released ([#66](https://github.com/vibed-project/hiveD/issues/66)),
+`key_prefixes` in mindD's object form:
+
+```json
+{"kv/hived-state": ["run/<uid>/"], "episodic/hived-transcripts": ["run/<uid>"]}
+```
+
+It confines the Run to its own keys and its own transcript session. mindD
+enforces it after v0.3.0; v0.3.0 and older ignore it.
 
 ## People and automation at the Keeper
 

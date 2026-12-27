@@ -169,10 +169,15 @@ reading and writing keys and to appending to and reading event history. It is
 signed with a key separate from the Keeper's own and lasts at most one hour
 unless refreshed.
 
-- **Runs of one Colony are not isolated from each other.** A Run's token can
-  read and write any key and any history in the Colony. The `run/<uid>/` prefix
-  only organizes data. Put Runs that do not trust each other in different
-  Colonies.
+- **Runs of one Colony are isolated from each other only by a mindD that
+  enforces `key_prefixes`, the first release after mindD v0.3.0.** On `main`,
+  not yet released, the Keeper confines each Run's token to its own keys
+  (`run/<uid>/`) and its own transcript session (`run/<uid>`), so a Run
+  cannot read or overwrite another Run's checkpoint or transcript. mindD
+  v0.3.0, which `deploy/compose` still pins, ignores the claim: there a Run's
+  token can read and write any key and any history in the Colony, and the
+  prefix only organizes data. With such a mindD, put Runs that do not trust
+  each other in different Colonies.
 - **Colonies are separated only if mindD runs with `tenant_isolation: true`.**
   hiveD cannot check this. The configuration in `deploy/compose` sets it.
 - A mind token cannot be revoked, and mindD does not know that an attempt was

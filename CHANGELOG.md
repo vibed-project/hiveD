@@ -46,6 +46,14 @@ between minor versions.
   `Agent.spec.onBehalfOf` binding, which only a hive-wide operator may set.
   A child Run inherits it. `RunScheduled` Events name the person. Runs of
   unbound Agents carry no claim, as before.
+- Run-confined mindD tokens (#66): each Run's mindD token carries mindD's
+  `key_prefixes` claim, confining it to its own keys (`run/<uid>/`) and its
+  own transcript session (`run/<uid>`). With a mindD that enforces the claim,
+  the first release after mindD v0.3.0, a Run can no longer read or
+  overwrite another Run's checkpoint or transcript in the same Colony.
+  mindD v0.3.0, which `deploy/compose` still pins, ignores the claim, so
+  nothing changes there. `scripts/test-mind.sh` takes `HIVED_MIND_IMAGE` to
+  test against another mindD.
 - `make test-vibed` runs the Executor contract against a real vibeD on Kind,
   and checks a Cell's token and network. The `vibeD` CI workflow runs it, on
   the vibeD commit `third_party/vibed/` pins, when the Executor, its vendored
