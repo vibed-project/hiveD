@@ -783,6 +783,26 @@ func TestDefaultImage(t *testing.T) {
 	}
 }
 
+func TestLaneHint(t *testing.T) {
+	for _, tc := range []struct{ name, agent, run, want string }{
+		{"none", "", "", ""},
+		{"agent version", "general", "", "general"},
+		{"run", "", "fast", "fast"},
+		{"run over agent version", "general", "fast", "fast"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.apply("AgentVersion", "acme", "bot-v1", version(func(s *v1alpha1.AgentVersionSpec) { s.Runtime.Executor = tc.agent }))
+			h.newRun("r1", func(s *v1alpha1.RunSpec) { s.ExecutorHint = tc.run })
+			h.tick()
+			spec, err := h.exec.Spec(h.oneCell(1))
+			if err != nil || spec.Lane != tc.want {
+				t.Fatalf("lane = %q, err %v, want %q", spec.Lane, err, tc.want)
+			}
+		})
+	}
+}
+
 func TestHeartbeatRefreshesTheRunToken(t *testing.T) {
 	h, d := started(t)
 	d.mustBootstrap()

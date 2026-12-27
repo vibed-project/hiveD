@@ -77,6 +77,10 @@ jobs:
       - run: buf format --diff --exit-code
       - run: buf generate
       - run: git diff --exit-code gen/
+      # The vibeD client, generated from third_party/vibed (make vibed-client).
+      # Keep the version in sync with the Makefile's OAPI_CODEGEN.
+      - run: go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0 -config internal/executor/vibed/vibedapi/oapi-codegen.yaml third_party/vibed/api/openapi.yaml
+      - run: git diff --exit-code internal/executor/vibed/vibedapi/
 
   lint:
     runs-on: ubuntu-latest

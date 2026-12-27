@@ -19,6 +19,7 @@ import (
 	"github.com/vibed-project/hiveD/internal/config"
 	"github.com/vibed-project/hiveD/internal/executor"
 	"github.com/vibed-project/hiveD/internal/executor/localdocker"
+	"github.com/vibed-project/hiveD/internal/executor/vibed"
 	"github.com/vibed-project/hiveD/internal/gateway"
 	"github.com/vibed-project/hiveD/internal/identity"
 	"github.com/vibed-project/hiveD/internal/memory"
@@ -26,11 +27,18 @@ import (
 	"github.com/vibed-project/hiveD/internal/version"
 )
 
-const executorLocalDocker = "local-docker"
+const (
+	executorLocalDocker = "local-docker"
+	executorVibed       = vibed.Name
+)
 
 // schedulingPlan is a validated request to run Cells.
 type schedulingPlan struct {
+	executor string
+	// engine configures local-docker, vibed the vibeD Executor: only the
+	// one named by executor is set.
 	engine localdocker.Config
+	vibed  vibed.Config
 	issuer *identity.Issuer
 	// memory is nil when no mindD is configured.
 	memory *memoryPlan
@@ -175,11 +183,17 @@ func mindConfigured(cfg config.Config) bool {
 
 // planMemory returns nil when no HIVED_MIND_* variable is set, and refuses a
 // partial or unsafe setup. keeperKeys are the keys the Keeper itself trusts.
+// The peer is set for local-docker only.
 func planMemory(cfg config.Config, keeperKeys []identity.PublicKey) (*memoryPlan, *localdocker.Peer, error) {
 	if !mindConfigured(cfg) {
 		return nil, nil, nil
 	}
-	if cfg.MindEndpoint == "" || cfg.MindSigningKeyFile == "" || cfg.MindContainer == "" {
+	switch {
+	case cfg.Executor == executorVibed && cfg.MindContainer != "":
+		return nil, nil, errors.New("HIVED_MIND_CONTAINER is for local-docker: with vibed, HIVED_MIND_ENDPOINT names mindD's Service")
+	case cfg.Executor == executorVibed && (cfg.MindEndpoint == "" || cfg.MindSigningKeyFile == ""):
+		return nil, nil, errors.New("memory needs both HIVED_MIND_ENDPOINT and HIVED_MIND_SIGNING_KEY_FILE")
+	case cfg.Executor != executorVibed && (cfg.MindEndpoint == "" || cfg.MindSigningKeyFile == "" || cfg.MindContainer == ""):
 		return nil, nil, errors.New("memory needs all of HIVED_MIND_ENDPOINT, HIVED_MIND_SIGNING_KEY_FILE and HIVED_MIND_CONTAINER")
 	}
 	layout, err := memory.NewLayout(cfg.MindEndpoint, cfg.MindKVNamespace, cfg.MindEpisodicNamespace)
@@ -201,8 +215,11 @@ func planMemory(cfg config.Config, keeperKeys []identity.PublicKey) (*memoryPlan
 			return nil, nil, errors.New("HIVED_MIND_SIGNING_KEY_FILE must be a different key from every key the Keeper trusts")
 		}
 	}
-	return &memoryPlan{layout: layout, issuer: identity.NewMemoryIssuer(key)},
-		&localdocker.Peer{Container: cfg.MindContainer, Alias: u.Hostname()}, nil
+	plan := &memoryPlan{layout: layout, issuer: identity.NewMemoryIssuer(key)}
+	if cfg.Executor == executorVibed {
+		return plan, nil, nil
+	}
+	return plan, &localdocker.Peer{Container: cfg.MindContainer, Alias: u.Hostname()}, nil
 }
 
 // planScheduling returns nil when no Executor is configured. Otherwise it
@@ -222,8 +239,15 @@ func planScheduling(cfg config.Config) (*schedulingPlan, error) {
 		}
 		return nil, nil
 	case executorLocalDocker:
+		if cfg.VibedURL != "" || cfg.VibedTokenFile != "" || cfg.VibedStopGrace != 0 {
+			return nil, errors.New("HIVED_VIBED_* has no effect with HIVED_EXECUTOR=local-docker")
+		}
+	case executorVibed:
+		if cfg.KeeperContainer != "" || cfg.EngineAllowHostAccess {
+			return nil, errors.New("HIVED_KEEPER_CONTAINER and HIVED_ENGINE_ALLOW_HOST_ACCESS are for local-docker, not vibed")
+		}
 	default:
-		return nil, fmt.Errorf("HIVED_EXECUTOR: unknown executor %q (only %q)", cfg.Executor, executorLocalDocker)
+		return nil, fmt.Errorf("HIVED_EXECUTOR: unknown executor %q (%q or %q)", cfg.Executor, executorLocalDocker, executorVibed)
 	}
 	// A Cell can reach the Keeper's API. With dev auth, any code in it could
 	// use every RPC.
@@ -234,13 +258,17 @@ func planScheduling(cfg config.Config) (*schedulingPlan, error) {
 	if cfg.SigningKeyFile == "" {
 		return nil, errors.New("HIVED_EXECUTOR needs HIVED_SIGNING_KEY_FILE to issue Cell tokens")
 	}
-	if cfg.KeeperContainer == "" {
+	if cfg.Executor == executorLocalDocker && cfg.KeeperContainer == "" {
 		return nil, errors.New("HIVED_EXECUTOR needs HIVED_KEEPER_CONTAINER, the name of the Keeper's own container")
 	}
 	u, err := url.Parse(cfg.CellKeeperURL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" ||
 		u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
-		return nil, errors.New("HIVED_EXECUTOR needs HIVED_CELL_KEEPER_URL, such as http://keeper:8080")
+		example := "http://keeper:8080"
+		if cfg.Executor == executorVibed {
+			example = "http://hived-keeper.hived:8080"
+		}
+		return nil, fmt.Errorf("HIVED_EXECUTOR needs HIVED_CELL_KEEPER_URL, such as %s", example)
 	}
 	key, err := identity.LoadSigningKey(cfg.SigningKeyFile)
 	if err != nil {
@@ -258,12 +286,10 @@ func planScheduling(cfg config.Config) (*schedulingPlan, error) {
 	if err != nil {
 		return nil, err
 	}
-	peers := []localdocker.Peer{{Container: cfg.KeeperContainer, Alias: u.Hostname()}}
-	if mindPeer != nil {
-		if mindPeer.Alias == u.Hostname() {
+	if mem != nil {
+		if mu, _ := memory.ParseEndpoint(cfg.MindEndpoint); mu != nil && mu.Hostname() == u.Hostname() {
 			return nil, errors.New("HIVED_MIND_ENDPOINT and HIVED_CELL_KEEPER_URL must use different host names")
 		}
-		peers = append(peers, *mindPeer)
 	}
 	models, err := planModels(cfg)
 	if err != nil {
@@ -273,18 +299,63 @@ func planScheduling(cfg config.Config) (*schedulingPlan, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &schedulingPlan{
-		models:  models,
-		tools:   tools,
-		cellURL: strings.TrimSuffix(cfg.CellKeeperURL, "/"),
-		engine: localdocker.Config{
-			Socket:          cfg.EngineSocket,
-			HiveName:        cfg.HiveName,
-			Peers:           peers,
-			AllowHostAccess: cfg.EngineAllowHostAccess,
-		},
-		issuer: identity.NewIssuer(cfg.HiveName, key),
-		memory: mem,
+	plan := &schedulingPlan{
+		executor: cfg.Executor,
+		models:   models,
+		tools:    tools,
+		cellURL:  strings.TrimSuffix(cfg.CellKeeperURL, "/"),
+		issuer:   identity.NewIssuer(cfg.HiveName, key),
+		memory:   mem,
+	}
+	if cfg.Executor == executorVibed {
+		if plan.vibed, err = planVibed(cfg); err != nil {
+			return nil, err
+		}
+		return plan, nil
+	}
+	peers := []localdocker.Peer{{Container: cfg.KeeperContainer, Alias: u.Hostname()}}
+	if mindPeer != nil {
+		peers = append(peers, *mindPeer)
+	}
+	plan.engine = localdocker.Config{
+		Socket:          cfg.EngineSocket,
+		HiveName:        cfg.HiveName,
+		Peers:           peers,
+		AllowHostAccess: cfg.EngineAllowHostAccess,
+	}
+	return plan, nil
+}
+
+// planVibed configures the vibeD Executor. A Cell reaches the Keeper and
+// mindD as in-cluster Services, so their URLs must name Services.
+func planVibed(cfg config.Config) (vibed.Config, error) {
+	var none vibed.Config
+	if cfg.VibedURL == "" || cfg.VibedTokenFile == "" {
+		return none, errors.New("HIVED_EXECUTOR=vibed needs HIVED_VIBED_URL and HIVED_VIBED_TOKEN_FILE")
+	}
+	b, err := os.ReadFile(cfg.VibedTokenFile) //nolint:gosec // path is the operator's own configuration
+	if err != nil {
+		return none, fmt.Errorf("HIVED_VIBED_TOKEN_FILE: %w", err)
+	}
+	token := strings.TrimSpace(string(b))
+	if token == "" {
+		return none, errors.New("HIVED_VIBED_TOKEN_FILE is empty")
+	}
+	keeper, err := vibed.ServiceFromURL(cfg.CellKeeperURL)
+	if err != nil {
+		return none, fmt.Errorf("HIVED_CELL_KEEPER_URL: %w", err)
+	}
+	services := []string{keeper}
+	if cfg.MindEndpoint != "" {
+		mind, err := vibed.ServiceFromURL(cfg.MindEndpoint)
+		if err != nil {
+			return none, fmt.Errorf("HIVED_MIND_ENDPOINT: %w", err)
+		}
+		services = append(services, mind)
+	}
+	return vibed.Config{
+		URL: cfg.VibedURL, Token: token, HiveName: cfg.HiveName,
+		Services: services, StopGrace: cfg.VibedStopGrace,
 	}, nil
 }
 
@@ -303,6 +374,17 @@ func (p *schedulingPlan) droneService(s store.ResourceStore, logger *slog.Logger
 
 // connect reaches the engine and reports what it can enforce.
 func (p *schedulingPlan) connect(ctx context.Context, logger *slog.Logger) (executor.Executor, error) {
+	if p.executor == executorVibed {
+		exec, err := vibed.New(ctx, p.vibed)
+		if err != nil {
+			return nil, err
+		}
+		logger.Info("running Cells as vibeD jobs", "vibed", p.vibed.URL, "services", p.vibed.Services, "microvm", exec.VMIsolation())
+		if !exec.VMIsolation() {
+			logger.Warn("vibeD runs jobs without a microVM: a Cell shares the node's kernel")
+		}
+		return exec, nil
+	}
 	exec, err := localdocker.New(ctx, p.engine)
 	if err != nil {
 		return nil, err

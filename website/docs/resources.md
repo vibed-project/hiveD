@@ -224,7 +224,7 @@ configured, and always in v0.1.0, a Run stays `PENDING`. See
 | `input` | struct | Arbitrary JSON object passed to the Run. |
 | `sessionRef` | string | Session grouping. Session is not a resource yet. |
 | `parentRunRef` | string | Set when a Run was spawned by another Run. Since v0.3.0 the Tool Broker sets it on child Runs, together with the label `hived.io/parent-run`. |
-| `executorHint` | string | Maps to an Executor lane per ADR-0003. Consumed by nothing today. |
+| `executorHint` | string | The Executor lane the Run asks for, over its AgentVersion's `spec.runtime.executor` (ADR-0003). The vibeD Executor (on `main`) runs `general` or no hint and fails the Run for `fast` or any other lane; `local-docker` ignores it. |
 | `cancel` | bool | Desired state, Kubernetes style: setting it asks the Scheduler to stop the Run and move it to `RUN_PHASE_CANCELLED`. It has no effect on a terminal Run. Once set it cannot be cleared (since v0.2.0). |
 
 `status`:
