@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"encoding/pem"
 	"io"
 	"log/slog"
 	"net/http"
@@ -14,6 +16,7 @@ import (
 	"github.com/vibed-project/hiveD/internal/config"
 	"github.com/vibed-project/hiveD/internal/gateway"
 	"github.com/vibed-project/hiveD/internal/identity"
+	"github.com/vibed-project/hiveD/internal/memory"
 	"github.com/vibed-project/hiveD/internal/spiffe"
 	"github.com/vibed-project/hiveD/internal/spiffe/spiffetest"
 	"github.com/vibed-project/hiveD/internal/store"
@@ -110,4 +113,50 @@ func TestTheBundleIsServed(t *testing.T) {
 	if res := get(t); res.StatusCode != http.StatusNotFound {
 		t.Fatalf("bundle without SPIFFE: %s", res.Status)
 	}
+}
+
+// TestCellsGetTheKeepersBundleForMindD: with HIVED_MIND_SERVER_ID and no
+// CA file, Cells check mindD's SVID against the Keeper's own bundle.
+func TestCellsGetTheKeepersBundleForMindD(t *testing.T) {
+	ca := spiffetest.NewCA(t, "example.org")
+	w := spiffetest.StartWorkloadAPI(t, ca.SVID(t, "/hived/h/keeper"), ca.Bundle())
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	id, err := startSPIFFE(ctx, config.Config{HiveName: "h", SPIFFETrustDomain: "example.org", SPIFFESocket: w.Addr}, discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = id.Close() })
+	p := &schedulingPlan{memory: &memoryPlan{layout: memory.Layout{Endpoint: "https://mind:7778", ServerID: "spiffe://example.org/mindd"}}}
+	p.useSPIFFE(id)
+	if p.memory.layout.CA == nil {
+		t.Fatal("no CA for Cells")
+	}
+	got, err := p.memory.layout.CA()
+	if err != nil {
+		t.Fatal(err)
+	}
+	block, _ := pem.Decode([]byte(got))
+	if block == nil || !bytes.Equal(block.Bytes, ca.Bundle().X509Authorities()[0].Raw) {
+		t.Fatalf("CA = %q", got)
+	}
+	// A CA file the operator set wins, and without a server ID nothing is set.
+	set := func() (string, error) { return "file", nil }
+	q := &schedulingPlan{memory: &memoryPlan{layout: memory.Layout{ServerID: "spiffe://example.org/mindd", CA: set}}}
+	q.useSPIFFE(id)
+	if pem, _ := q.memory.layout.CA(); pem != "file" {
+		t.Fatalf("CA = %q", pem)
+	}
+	r := &schedulingPlan{memory: &memoryPlan{layout: memory.Layout{Endpoint: "http://mind:7777"}}}
+	r.useSPIFFE(id)
+	if r.memory.layout.CA != nil {
+		t.Fatal("a CA without a server ID")
+	}
+}
+
+// testCAPEM is a PEM CA certificate for config tests.
+func testCAPEM(t *testing.T) string {
+	t.Helper()
+	ca := spiffetest.NewCA(t, "example.org")
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.Bundle().X509Authorities()[0].Raw}))
 }

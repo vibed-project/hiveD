@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"connectrpc.com/connect"
@@ -208,6 +209,13 @@ func (h *DroneHandler) Bootstrap(ctx context.Context, req *connect.Request[v1alp
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	var mindCA string
+	if h.memory != nil && h.memory.layout.CA != nil {
+		if mindCA, err = h.memory.layout.CA(); err != nil {
+			slog.Error("drone bootstrap: read mindD's CA", "colony", r.Resource.Colony, "run", r.Resource.Name, "error", err)
+			return nil, connect.NewError(connect.CodeUnavailable, errors.New("drone: mindD's CA is not available; try again"))
+		}
+	}
 
 	r, err = runs.Update(ctx, h.store, m.GetColony(), m.GetRun(), func(r *runs.Run) error {
 		if err := checkBootstrap(r, attempt); err != nil {
@@ -235,6 +243,7 @@ func (h *DroneHandler) Bootstrap(ctx context.Context, req *connect.Request[v1alp
 	}
 	if h.memory != nil {
 		manifest.Memory = h.memory.layout.Config(r.Resource.UID)
+		manifest.Memory.CaPem = mindCA
 	}
 	return connect.NewResponse(&v1alpha1.BootstrapResponse{
 		Manifest:      manifest,

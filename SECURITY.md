@@ -313,6 +313,10 @@ Keeper, from a copy made when a Run is first scheduled.
 - **Who can change them.** Operator tokens for the Colony, or for all
   Colonies. A Run token cannot read or write a Policy, nor read or decide an
   Approval, so no Run can approve its own call or another Run's.
+- **mindD with SPIFFE** (on `main`): Cells, which hold no SVID, use mindD's
+  token-only port and check its SVID against a trust bundle and mindD's
+  SPIFFE ID. The bundle a Cell gets is public certificates only. Keep Cells
+  off mindD's mTLS port with a NetworkPolicy.
 - **Model calls through routeD** (on `main`): with `HIVED_MODEL_AUTH=routed`
   the Keeper holds no provider key. Each model call carries a Run token for
   `routed` alone, so routeD can refuse callers that are not Runs of a

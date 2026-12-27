@@ -322,8 +322,16 @@ type MemoryConfig struct {
 	// it: mindD scopes both to the namespace, which a Colony's Runs share. Per
 	// ADR-0004 this organizes data and is not an auth boundary until mindD#64
 	// lands.
-	KeyPrefix     string `protobuf:"bytes,4,opt,name=key_prefix,json=keyPrefix,proto3" json:"key_prefix,omitempty"`
-	SessionId     string `protobuf:"bytes,5,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	KeyPrefix string `protobuf:"bytes,4,opt,name=key_prefix,json=keyPrefix,proto3" json:"key_prefix,omitempty"`
+	SessionId string `protobuf:"bytes,5,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// CaPem, when set, holds the PEM certificates the Drone trusts for an
+	// https endpoint instead of the system roots: public trust anchors, such
+	// as mindD's SPIFFE trust bundle. Never a key.
+	CaPem string `protobuf:"bytes,6,opt,name=ca_pem,json=caPem,proto3" json:"ca_pem,omitempty"`
+	// ServerId, when set, is the SPIFFE ID mindD's certificate must carry. The
+	// Drone then checks that ID, verified against CaPem, instead of the host
+	// name, because an X.509-SVID names no host. It needs CaPem.
+	ServerId      string `protobuf:"bytes,7,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -389,6 +397,20 @@ func (x *MemoryConfig) GetKeyPrefix() string {
 func (x *MemoryConfig) GetSessionId() string {
 	if x != nil {
 		return x.SessionId
+	}
+	return ""
+}
+
+func (x *MemoryConfig) GetCaPem() string {
+	if x != nil {
+		return x.CaPem
+	}
+	return ""
+}
+
+func (x *MemoryConfig) GetServerId() string {
+	if x != nil {
+		return x.ServerId
 	}
 	return ""
 }
@@ -797,7 +819,7 @@ const file_hived_v1alpha1_drone_proto_rawDesc = "" +
 	"\x11model_gateway_url\x18\x03 \x01(\tR\x0fmodelGatewayUrl\x12&\n" +
 	"\x0ftool_broker_url\x18\x04 \x01(\tR\rtoolBrokerUrl\x124\n" +
 	"\x06memory\x18\x05 \x01(\v2\x1c.hived.v1alpha1.MemoryConfigR\x06memory\x124\n" +
-	"\x05tools\x18\x06 \x03(\v2\x1e.hived.v1alpha1.ToolDescriptorR\x05tools\"\xba\x01\n" +
+	"\x05tools\x18\x06 \x03(\v2\x1e.hived.v1alpha1.ToolDescriptorR\x05tools\"\xee\x01\n" +
 	"\fMemoryConfig\x12\x1a\n" +
 	"\bendpoint\x18\x01 \x01(\tR\bendpoint\x12!\n" +
 	"\fkv_namespace\x18\x02 \x01(\tR\vkvNamespace\x12-\n" +
@@ -805,7 +827,9 @@ const file_hived_v1alpha1_drone_proto_rawDesc = "" +
 	"\n" +
 	"key_prefix\x18\x04 \x01(\tR\tkeyPrefix\x12\x1d\n" +
 	"\n" +
-	"session_id\x18\x05 \x01(\tR\tsessionId\"\xa2\x01\n" +
+	"session_id\x18\x05 \x01(\tR\tsessionId\x12\x15\n" +
+	"\x06ca_pem\x18\x06 \x01(\tR\x05caPem\x12\x1b\n" +
+	"\tserver_id\x18\a \x01(\tR\bserverId\"\xa2\x01\n" +
 	"\x0eToolDescriptor\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12:\n" +

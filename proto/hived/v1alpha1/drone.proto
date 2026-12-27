@@ -84,6 +84,14 @@ message MemoryConfig {
   // lands.
   string key_prefix = 4;
   string session_id = 5;
+  // CaPem, when set, holds the PEM certificates the Drone trusts for an
+  // https endpoint instead of the system roots: public trust anchors, such
+  // as mindD's SPIFFE trust bundle. Never a key.
+  string ca_pem = 6;
+  // ServerId, when set, is the SPIFFE ID mindD's certificate must carry. The
+  // Drone then checks that ID, verified against CaPem, instead of the host
+  // name, because an X.509-SVID names no host. It needs CaPem.
+  string server_id = 7;
 }
 
 message ToolDescriptor {
