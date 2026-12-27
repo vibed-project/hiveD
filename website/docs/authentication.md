@@ -1,0 +1,160 @@
+---
+sidebar_position: 4.5
+title: Authentication and the token contract
+---
+
+# Authentication and the token contract
+
+hiveD's Keeper is the only issuer of agent credentials in the stack. This
+page is the **token contract** that routeD, vibeD, mindD and StewarD verify
+against, and the reference for how people and automation authenticate to
+the Keeper. It follows the stack-wide decision in vibeD's
+[ADR-0003, identity and authorization across the stack](https://github.com/vibed-project/vibeD/pull/249),
+and hiveD's own
+[ADR-0002](https://github.com/vibed-project/hiveD/blob/main/docs/adr/ADR-0002-identity-and-capability-tokens.md).
+
+Each part says whether it is in a release, on `main`, or planned, with the
+hiveD issue that builds it. A verifier should accept what is marked planned
+as soon as it can, because the Keeper will start sending it without another
+change to this contract.
+
+## Keeper tokens
+
+| Property | Value |
+|---|---|
+| Format | PASETO `v4.public`, Ed25519 |
+| Footer | JSON `{"kid": "<key id>"}`, covered by the signature |
+| `iss` | `hived-keeper` |
+| `sub` | the operator for an operator token; the Run's id for a bootstrap or Run token |
+| `iat`, `nbf`, `exp` | RFC 3339 times. Verifiers allow 60 seconds of clock skew |
+| `jti` | random, unique per token |
+| `use` | `operator`, `bootstrap` or `run` |
+| `aud` | the one service the token is for, see [Audiences](#audiences) |
+
+Custom claims, camelCase, present when the `use` needs them:
+
+| Claim | In | Meaning |
+|---|---|---|
+| `hive` | every token | the hive (Keeper installation) that issued it |
+| `colony` | every bootstrap and Run token; operator tokens for one Colony | the Colony |
+| `allColonies` | hive-wide operator tokens | `true`; never together with `colony` |
+| `agent`, `agentVersion` | bootstrap and Run tokens | the Agent and version the Run executes |
+| `run` | bootstrap and Run tokens | the Run's id (also `sub`) |
+| `attempt` | bootstrap and Run tokens | the attempt, from 1; a new Cell for the same Run is a new attempt |
+| `session`, `parentRun` | when set | the Run's session, and the Run that spawned it |
+| `onBehalfOf` | planned, [#63](https://github.com/vibed-project/hiveD/issues/63) | the OIDC `sub` of the person the Run acts for |
+| `onBehalfOfIss` | planned, [#63](https://github.com/vibed-project/hiveD/issues/63) | that person's OIDC issuer URL, exactly as in their token's `iss` |
+
+Lifetimes: operator tokens at most 7 days (8 hours by default), bootstrap
+tokens at most 15 minutes, Run tokens at most 24 hours. The Keeper issues Run
+tokens for one hour and refreshes them on `Heartbeat`.
+
+### Audiences
+
+On `main`, not yet released
+([#73](https://github.com/vibed-project/hiveD/issues/73)). Every token the
+Keeper issues carries `aud`, one value, naming the one service that may
+accept it. The Keeper mints one token per service, so a token a tool server
+receives is useless against mindD, StewarD or the Keeper itself.
+
+| `aud` | Service |
+|---|---|
+| `hived` | the Keeper's own APIs: every operator and bootstrap token, and the Run token the Drone holds |
+| `routed` | routeD |
+| `vibed` | vibeD |
+| `steward` | StewarD |
+| `mindd` | mindD |
+| `tool:<colony>/<tool>` | one Tool, such as `tool:acme/search` |
+
+`<colony>` and `<tool>` are hiveD resource names: lowercase letters, digits,
+`-` and `.`, starting and ending with a letter or digit. Other values are
+not issued and must be refused.
+
+A Cell only ever holds tokens for `hived`. Tokens for other services are
+minted by the Keeper when it calls them on a Run's behalf, and never reach
+the Cell.
+
+### What a verifier checks
+
+A service that accepts Run tokens checks, in this order, and refuses the
+request on the first failure:
+
+1. The value starts with `v4.public.` and is at most 8 KiB.
+2. The footer's `kid` names a key it trusts for this hive. An unknown `kid`
+   is a refusal, not a reason to fetch keys on the request path.
+3. The signature, with that key.
+4. `iss` is `hived-keeper`, `hive` is the configured hive and `use` is
+   `run`.
+5. `exp` is in the future and `nbf` is not after now, with 60 seconds of
+   skew.
+6. `aud` is exactly the service's own audience. A token without `aud` is
+   refused.
+7. `colony`, `run` and `attempt` are present, and `attempt` is at least 1.
+
+The Keeper itself also accepts a token without `aud`, so that operator
+tokens issued before the claim keep working until they expire. No other
+service needs to.
+
+### On whose behalf
+
+Planned ([#63](https://github.com/vibed-project/hiveD/issues/63)). People
+are identified everywhere in the stack by the pair `(iss, sub)` from the
+deployment's OIDC issuer. A Run that acts for a person carries
+`onBehalfOf` (the `sub`) and `onBehalfOfIss` (the `iss`) in every token of
+every attempt. Absent means no person: the Run was started by automation.
+The Keeper sets both from a verified identity when the Run is created, never
+from a field of a request.
+
+## Keys
+
+The Keeper serves the public keys it trusts, without authentication, at
+`/.well-known/hived-keys.json`:
+
+```json
+{"keys": [{"kid": "k-3f2a9c1d8e7b6a50", "public_key_hex": "a1b2..."}]}
+```
+
+The signing key comes first. A `kid` is `k-` followed by the first 8 bytes
+of the SHA-256 of the raw 32-byte public key, in hex. Verifiers either fetch
+this document (outside the request path, and keep the last good copy) or
+are configured with the keys by `kid`, as StewarD is.
+
+Rotation: start the Keeper with the new signing key and list the previous
+public key in `HIVED_TRUSTED_KEYS_FILE` for at least the longest token
+lifetime, 7 days, so that every token the old key signed has expired before
+it goes. Verifiers configured by hand add the new key before the Keeper
+switches and drop the old one after.
+
+## mindD tokens
+
+The Keeper also signs a Run's mindD capability token, with a separate key
+and `iss: mindd`, because mindD requires that value. The Keeper never
+accepts one as its own. Its claims are mindD's: `tenant` (the Colony),
+`namespaces` and `ops` as exact lists, and `sub` (the Agent). Planned
+([#66](https://github.com/vibed-project/hiveD/issues/66)): `key_prefixes`
+confining the Run to `run/<uid>/`.
+
+## People and automation at the Keeper
+
+Operator tokens are signed with the Keeper's own key by
+`hived-keeper token issue`, so whoever can read that key can issue any token.
+See [Authentication in the quickstart](./quickstart.md#authentication) for
+issuing and using them. Planned
+([#74](https://github.com/vibed-project/hiveD/issues/74)): operators sign in
+through one configured OIDC issuer, and signed operator tokens stay for
+automation.
+
+## Options for platforms that have them
+
+Both are off by default, and the stack runs without them.
+
+- **SPIFFE**, planned ([#75](https://github.com/vibed-project/hiveD/issues/75)).
+  IDs have the form `spiffe://<trust-domain>/<project>/<instance or component>`.
+  The Keeper, its Tool Broker and its Model Gateway present
+  `spiffe://<trust-domain>/hived/<hive>/keeper`. Cells never get an SVID: the
+  agent's code could read it.
+- **A central PDP**, planned ([#76](https://github.com/vibed-project/hiveD/issues/76)).
+  Access decisions are asked through the
+  [OpenID AuthZEN Authorization API](https://openid.net/specs/authorization-api-1_0.html)
+  (evaluation and batch evaluation). A PDP can only narrow what a token and
+  local state allow, and no answer is a denial.

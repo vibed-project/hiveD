@@ -34,11 +34,21 @@ build in M1.
   `iss: hived-keeper`. mindD capability tokens carry `iss: mindd`, because
   mindD requires that value, and are signed with a separate key. The Keeper
   therefore never accepts a mindD token as its own.
-- **Keeper token claims**: the standard `iss`, `sub`, `iat`, `nbf`, `exp` and
-  `jti`; `use` (`operator`, `bootstrap` or `run`); `hive`; and, as the kind
+- **Keeper token claims**: the standard `iss`, `sub`, `aud`, `iat`, `nbf`,
+  `exp` and `jti`; `use` (`operator`, `bootstrap` or `run`); `hive`; and, as the kind
   requires, `colony`, `allColonies`, `agent`, `agentVersion`, `run`,
   `session`, `parentRun` and `attempt`. A verifier refuses a token whose
   claims are incoherent for its `use`, or whose `hive` is not its own.
+- **One audience per token.** `aud` names the one service a token is for:
+  `hived` (the Keeper's own APIs), `routed`, `vibed`, `steward`, `mindd`, or
+  `tool:<colony>/<tool>`. The Keeper mints a separate Run token for each
+  service it calls for a Run, and every verifier refuses a token for another
+  audience, so a token a tool server receives cannot be replayed against
+  mindD, StewarD or the Keeper. Every token a Cell holds is for `hived`. The
+  Keeper alone accepts a token without `aud`, which only a Keeper from before
+  the claim issued, until the longest such token has expired. The contract
+  other services implement is the website's Authentication page; it follows
+  the stack-wide vibeD ADR-0003.
 - **Operator tokens** manage resources and cannot act as a Drone. Each is
   confined to one Colony unless issued explicitly for all of them. The
   default lifetime is 8 hours and the longest is 7 days, which verification

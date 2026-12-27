@@ -31,6 +31,14 @@ between minor versions.
   is not granted fails at scheduling with a `PolicyDenied` Event (`what:
   egress`). The vibeD Executor sends granted hosts as the job's
   `allowed_hosts`; `local-docker` and the fake Executor refuse them.
+- Token audiences (#73): every token the Keeper issues carries `aud`, the one
+  service it is for: `hived` for the Keeper's own APIs, `routed`, `vibed`,
+  `steward`, `mindd`, or `tool:<colony>/<tool>`. The Keeper refuses a token
+  for another audience, so a token minted for one tool is refused by every
+  other tool and by the Keeper. Tokens without `aud`, issued before this
+  change, are still accepted by the Keeper until they expire. The new
+  Authentication page publishes the token contract the rest of the stack
+  verifies against.
 - `make test-vibed` runs the Executor contract against a real vibeD on Kind,
   and checks a Cell's token and network. The `vibeD` CI workflow runs it, on
   the vibeD commit `third_party/vibed/` pins, when the Executor, its vendored

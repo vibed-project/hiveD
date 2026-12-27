@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
+	"strings"
 	"time"
 
 	"aidanwoods.dev/go-paseto"
@@ -32,6 +34,44 @@ const (
 	// before a longest-lived operator token is refused.
 	clockSkew = time.Minute
 )
+
+// Audiences: the aud claim names the one service a token is for (the token
+// contract on the website's Authentication page). A token for one service is
+// refused by every other, so a token captured by a tool server is useless
+// against mindD, StewarD or the Keeper.
+const (
+	// AudienceKeeper is the Keeper's own APIs: every operator, bootstrap and
+	// Run token the Drone holds.
+	AudienceKeeper  = "hived"
+	AudienceRouteD  = "routed"
+	AudienceVibeD   = "vibed"
+	AudienceStewarD = "steward"
+	AudienceMindD   = "mindd"
+	// toolAudiencePrefix starts the audience of one Tool: tool:<colony>/<tool>.
+	toolAudiencePrefix = "tool:"
+)
+
+var dnsName = regexp.MustCompile(`^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$`)
+
+// ToolAudience is the audience of the Tool named tool in colony.
+func ToolAudience(colony, tool string) string {
+	return toolAudiencePrefix + colony + "/" + tool
+}
+
+// ValidAudience reports whether aud is an audience of the token contract:
+// one of the services, or tool:<colony>/<tool> with both names DNS-1123.
+func ValidAudience(aud string) bool {
+	switch aud {
+	case AudienceKeeper, AudienceRouteD, AudienceVibeD, AudienceStewarD, AudienceMindD:
+		return true
+	}
+	rest, ok := strings.CutPrefix(aud, toolAudiencePrefix)
+	if !ok {
+		return false
+	}
+	colony, tool, ok := strings.Cut(rest, "/")
+	return ok && len(colony) <= 253 && len(tool) <= 253 && dnsName.MatchString(colony) && dnsName.MatchString(tool)
+}
 
 // claims are hiveD's custom PASETO claims.
 type claims struct {
@@ -97,7 +137,7 @@ func (i *Issuer) Operator(g OperatorGrant) (string, error) {
 	if g.TTL > MaxOperatorTTL {
 		return "", fmt.Errorf("identity: operator ttl %s exceeds %s", g.TTL, MaxOperatorTTL)
 	}
-	return i.sign(g.Subject, g.TTL, claims{Use: KindOperator, Colony: g.Colony, AllColonies: g.AllColonies})
+	return i.sign(g.Subject, g.TTL, AudienceKeeper, claims{Use: KindOperator, Colony: g.Colony, AllColonies: g.AllColonies})
 }
 
 // RunGrant identifies one attempt of one Run.
@@ -125,21 +165,32 @@ func (i *Issuer) Bootstrap(g RunGrant) (string, error) {
 	if g.TTL > MaxBootstrapTTL {
 		return "", fmt.Errorf("identity: bootstrap ttl %s exceeds %s", g.TTL, MaxBootstrapTTL)
 	}
-	return i.sign(g.Run, g.TTL, g.claims(KindBootstrap))
+	return i.sign(g.Run, g.TTL, AudienceKeeper, g.claims(KindBootstrap))
 }
 
-// Run issues a Run's identity token.
+// Run issues a Run's identity token for the Keeper's own APIs, the one the
+// Drone holds.
 func (i *Issuer) Run(g RunGrant) (string, error) {
+	return i.RunFor(g, AudienceKeeper)
+}
+
+// RunFor issues a Run token for one service, such as a Tool's audience. The
+// Keeper mints these for the services it calls on a Run's behalf; a Cell
+// never holds one for another service.
+func (i *Issuer) RunFor(g RunGrant, audience string) (string, error) {
 	if g.TTL > MaxRunTTL {
 		return "", fmt.Errorf("identity: run ttl %s exceeds %s", g.TTL, MaxRunTTL)
 	}
-	return i.sign(g.Run, g.TTL, g.claims(KindRun))
+	return i.sign(g.Run, g.TTL, audience, g.claims(KindRun))
 }
 
-func (i *Issuer) sign(subject string, ttl time.Duration, c claims) (string, error) {
+func (i *Issuer) sign(subject string, ttl time.Duration, audience string, c claims) (string, error) {
 	c.Hive = i.hive
 	if err := c.validate(); err != nil {
 		return "", err
+	}
+	if !ValidAudience(audience) {
+		return "", fmt.Errorf("identity: audience %q is not one of the token contract's", audience)
 	}
 	if subject == "" {
 		return "", errors.New("identity: subject is required")
@@ -161,6 +212,7 @@ func (i *Issuer) sign(subject string, ttl time.Duration, c claims) (string, erro
 	}
 	now := i.now().UTC()
 	tok.SetIssuer(KeeperIssuer)
+	tok.SetAudience(audience)
 	tok.SetSubject(subject)
 	tok.SetIssuedAt(now)
 	tok.SetNotBefore(now)
@@ -187,23 +239,36 @@ type tokenFooter struct {
 	KeyID string `json:"kid"`
 }
 
-// TokenVerifier verifies the Keeper's tokens against a set of trusted keys.
+// TokenVerifier verifies the Keeper's tokens against a set of trusted keys,
+// for one audience.
 type TokenVerifier struct {
-	hive string
-	keys map[string]PublicKey
-	list []PublicKey
+	hive     string
+	audience string
+	keys     map[string]PublicKey
+	list     []PublicKey
 }
 
-// NewTokenVerifier trusts the given keys. During rotation it holds both the
-// new key and the previous one until the old tokens have expired.
+// NewTokenVerifier trusts the given keys, for the Keeper's own audience.
+// During rotation it holds both the new key and the previous one until the
+// old tokens have expired.
 func NewTokenVerifier(hive string, keys ...PublicKey) (*TokenVerifier, error) {
+	return NewAudienceVerifier(hive, AudienceKeeper, keys...)
+}
+
+// NewAudienceVerifier trusts the given keys for tokens whose aud is audience.
+// It is how a service other than the Keeper checks a Run token, and what the
+// token contract asks of every verifier.
+func NewAudienceVerifier(hive, audience string, keys ...PublicKey) (*TokenVerifier, error) {
 	if hive == "" {
 		return nil, errors.New("identity: hive is required")
+	}
+	if !ValidAudience(audience) {
+		return nil, fmt.Errorf("identity: audience %q is not one of the token contract's", audience)
 	}
 	if len(keys) == 0 {
 		return nil, errors.New("identity: at least one trusted key is required")
 	}
-	v := &TokenVerifier{hive: hive, keys: make(map[string]PublicKey, len(keys))}
+	v := &TokenVerifier{hive: hive, audience: audience, keys: make(map[string]PublicKey, len(keys))}
 	for _, k := range keys {
 		if _, dup := v.keys[k.ID]; dup {
 			continue
@@ -263,6 +328,9 @@ func (v *TokenVerifier) Verify(_ context.Context, token string) (Principal, erro
 	if c.Hive != v.hive {
 		return Principal{}, errors.New("identity: token was issued for another hive")
 	}
+	if err := v.checkAudience(tok); err != nil {
+		return Principal{}, err
+	}
 	subject, err := tok.GetSubject()
 	if err != nil || subject == "" {
 		return Principal{}, errors.New("identity: token has no subject")
@@ -277,6 +345,23 @@ func (v *TokenVerifier) Verify(_ context.Context, token string) (Principal, erro
 		}
 	}
 	return Principal{Kind: c.Use, Subject: subject, Colony: c.Colony, Run: c.Run, Attempt: c.Attempt, ExpiresAt: expires}, nil
+}
+
+// checkAudience refuses a token for another service. The Keeper alone also
+// accepts a token without aud: Keepers before the audience claim issued them,
+// and the longest such token, an operator token, expires within
+// MaxOperatorTTL of the upgrade. Every other verifier requires aud.
+func (v *TokenVerifier) checkAudience(tok *paseto.Token) error {
+	aud, err := tok.GetAudience()
+	switch {
+	case err != nil && v.audience == AudienceKeeper:
+		return nil
+	case err != nil:
+		return fmt.Errorf("identity: token has no audience, want %q", v.audience)
+	case aud != v.audience:
+		return fmt.Errorf("identity: token is for audience %q, not %q", aud, v.audience)
+	}
+	return nil
 }
 
 var _ Verifier = (*TokenVerifier)(nil)

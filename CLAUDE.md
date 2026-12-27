@@ -39,7 +39,11 @@ lands as its own PR and leaves `main` green and demoable.
 **In scope:** the vibeD Executor and lane hints (ADR-0003); egress granted by
 Policy and enforced by the vibeD Executor (ADR-0009 "Update: egress"); the
 Policy engine and approval flow (`hived approve`, `Tool.spec.risk_class` enforced, and the
-policy and approval Events ADR-0005 reserves for M2). Decisions stay in the
+policy and approval Events ADR-0005 reserves for M2); hiveD's part of the
+stack-wide identity design (vibeD ADR-0003): token audiences, `onBehalfOf`,
+Run-confined mindD tokens, per-Tool credentials, operator sign-in with OIDC,
+and, off by default, SPIFFE and a central PDP (issues #63, #66, #72 to #76;
+the token contract is `website/docs/authentication.md`). Decisions stay in the
 Keeper: the Drone still makes none.
 
 **Out of scope — do not build these until told the milestone has moved:**

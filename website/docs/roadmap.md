@@ -191,6 +191,14 @@ scheduling with a `PolicyDenied` Event; granted hosts reach the vibeD
 Executor, which sends them to vibeD's egress proxy. `local-docker` cannot
 enforce them, so such a Run fails there. See [Egress](./resources.md#egress).
 
+On `main`, not yet released: **token audiences.** Every token the Keeper
+issues names the one service it is for in `aud`, and the Keeper refuses a
+token for another. This is the first part of the stack-wide identity design
+(vibeD ADR-0003); `onBehalfOf`, Run-confined mindD tokens, per-Tool
+credentials and operator sign-in with OIDC follow, with SPIFFE and a central
+PDP as options. The token contract other services
+verify against is on [Authentication](./authentication.md).
+
 ## Explicitly out of scope until a later milestone
 
 These are not "coming soon". They are deliberately deferred, and a change that
