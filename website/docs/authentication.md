@@ -108,10 +108,8 @@ Run. It is never a placeholder.
 The Keeper decides once, when the Run is created, and stores the result in
 `Run.status.onBehalfOf`:
 
-1. A person signed in with OIDC who creates the Run: that person.
-   (Operator sign-in with OIDC is planned in
-   [#74](https://github.com/vibed-project/hiveD/issues/74); until then this
-   case does not occur.)
+1. A person [signed in with OIDC](#people-and-automation-at-the-keeper)
+   who creates the Run: that person.
 2. Otherwise the Agent's binding, `Agent.spec.onBehalfOf`, which only a
    hive-wide operator, or the person themselves once signed in, may set.
 3. Otherwise nobody: a Run started by an operator token or by automation
@@ -121,9 +119,12 @@ A child Run started with `spawn_run` gets its parent's value, and nothing
 the agent sends can replace or drop it. No request field sets it.
 
 A verifier that keys access by person compares both claims with the
-`(iss, sub)` it knows. A verifier that compares only `onBehalfOf` with a
-`sub` from the same issuer, as StewarD does today, keeps working: the claim
-holds exactly the issuer's `sub`.
+`(iss, sub)` it knows. StewarD does, after its v0.2.0
+([StewarD #37](https://github.com/vibed-project/StewarD/pull/37)): a hiveD
+Agent can be bound by several people, and a token picks the binding of the
+person it names. A token that names nobody gets the Agent's binding only
+while it has exactly one, so give Runs of an Agent several people use a
+person, by OIDC sign-in or `Agent.spec.onBehalfOf`.
 
 ### Run tokens at tool servers
 
