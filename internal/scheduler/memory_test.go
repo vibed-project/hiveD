@@ -76,3 +76,29 @@ func TestWithoutMemoryTheDroneGetsNone(t *testing.T) {
 		t.Fatalf("memory token = %q", resp.MemoryToken)
 	}
 }
+
+// TestDroneGetsMindDsCA: a Cell gets the CA and SPIFFE ID it checks mindD
+// with, and a CA that cannot be read does not cost the attempt its one
+// bootstrap.
+func TestDroneGetsMindDsCA(t *testing.T) {
+	h, d := started(t)
+	layout, err := memory.NewLayout("https://mind:7778", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ca := "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----\n"
+	readErr := errBoom
+	layout.ServerID = "spiffe://example.org/mindd"
+	layout.CA = func() (string, error) { return ca, readErr }
+	h.drones.WithMemory(&fakeMemoryIssuer{}, layout)
+
+	if _, err := d.bootstrap(); err == nil {
+		t.Fatal("bootstrap succeeded without mindD's CA")
+	}
+	h.expect("r1", scheduling, 1)
+	readErr = nil
+	m := d.mustBootstrap().Manifest.Memory
+	if m.GetCaPem() != ca || m.GetServerId() != "spiffe://example.org/mindd" {
+		t.Fatalf("memory = %v", m)
+	}
+}

@@ -311,6 +311,35 @@ agent's code could read them. Its environment is only what the Scheduler
 sets, and Cells keep their Run tokens. The Keeper's components present its
 SVID for them.
 
+### mindD with SPIFFE
+
+On `main`, not yet released. Cells call mindD themselves, with their mindD
+token, and hold no SVID. A mindD with SPIFFE refuses every peer without an
+SVID on its mTLS ports, so it must also open its token-only port
+(`server.spiffe.token_only.grpc_tcp`, mindD after v0.3.0, see mindD's
+SPIFFE page, "Callers without an SVID"). There mindD serves TLS without
+asking for a client certificate, and every call needs a capability token.
+
+Point Cells at that port and tell them how to check mindD's certificate:
+
+```sh
+HIVED_MIND_ENDPOINT=https://mindd.mindd.svc:7778
+HIVED_MIND_SERVER_ID=spiffe://example.org/mindd   # mindD's own SPIFFE ID
+# HIVED_MIND_CA_FILE=/etc/hived/mindd-bundle.pem  # without SPIFFE on the Keeper
+```
+
+mindD presents its X.509-SVID, which names no host, so Cells check its
+SPIFFE ID instead of the host name, and verify the chain against the trust
+bundle. With SPIFFE on the Keeper and no `HIVED_MIND_CA_FILE`, each Cell gets
+the Keeper's current bundle for that trust domain when it starts, so a
+rotated bundle reaches new Cells. The bundle holds public certificates only.
+If mindD serves a certificate for its host name instead
+(`token_only.tls`), leave `HIVED_MIND_SERVER_ID` unset and set
+`HIVED_MIND_CA_FILE` to the CA that signed it, or neither if a public CA did.
+
+Let Cells reach only the token-only port, for example with a NetworkPolicy,
+and leave the mTLS port to the services that hold SVIDs.
+
 **The key set as a SPIFFE bundle.** The Keeper also serves its token keys at
 `/.well-known/hived-keys.spiffe.json`, as a SPIFFE bundle: a JWKS document
 with `spiffe_sequence` and `spiffe_refresh_hint`, each key an Ed25519 `OKP`

@@ -232,6 +232,8 @@ with `vibed`). Without them Drones get no mindD access.
 | `HIVED_MIND_CONTAINER` | none | `local-docker` only: name of the mindD container on the same engine. **Cells can reach every port it listens on.** |
 | `HIVED_MIND_KV_NAMESPACE` | `hived-state` | `kv` namespace declared in mindD's configuration. |
 | `HIVED_MIND_EPISODIC_NAMESPACE` | `hived-transcripts` | `episodic` namespace declared there. |
+| `HIVED_MIND_CA_FILE` | none | On `main`. PEM certificates Cells trust for an `https` `HIVED_MIND_ENDPOINT` instead of the system roots, re-read for every new Cell. Public certificates only. |
+| `HIVED_MIND_SERVER_ID` | none | On `main`. The SPIFFE ID Cells require of mindD's certificate instead of its host name, for mindD's token-only port with SPIFFE. Needs `HIVED_MIND_CA_FILE`, or SPIFFE on the Keeper, whose trust bundle Cells then get. See [mindD with SPIFFE](./authentication.md#mindd-with-spiffe). |
 
 mindD must run with `tenant_isolation: true`, or Colonies can read each
 other's memory. Even then, **Runs of one Colony can read and write each

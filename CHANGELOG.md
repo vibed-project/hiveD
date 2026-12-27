@@ -11,6 +11,12 @@ between minor versions.
 
 ### Added
 
+- Cells can reach a mindD that runs with SPIFFE, on its token-only port:
+  `HIVED_MIND_SERVER_ID` makes the Drone check mindD's SPIFFE ID instead of
+  its host name, against `HIVED_MIND_CA_FILE` or the Keeper's own SPIFFE
+  bundle, which reach the Cell in its Bootstrap manifest. Cells still hold
+  no SVID.
+
 - mindD capability tokens carry `aud: mindd`, the token contract's audience
   for mindD. A mindD that checks the audience (`audience: mindd` on its
   issuer, after mindD v0.3.0) now accepts them; one that does not ignores it.

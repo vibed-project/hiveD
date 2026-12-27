@@ -205,3 +205,15 @@ given a newer image (`HIVED_MIND_IMAGE`).
   relevant to hiveD's threat model (a compromised agent's tool-calling
   code should not be able to read another Run's memory by default), so
   this is worth pursuing via (b) rather than accepting permanently.
+
+## Update: mindD with SPIFFE (vibeD ADR-0003)
+
+A Cell never holds an SVID, so with SPIFFE on mindD it calls mindD's
+token-only port, where the capability token alone decides, as it always
+has. The Keeper tells the Drone, in the Bootstrap manifest's memory config,
+how to check mindD's certificate: the trust anchors (`ca_pem`, from
+`HIVED_MIND_CA_FILE` or the Keeper's own SPIFFE bundle) and, for an
+X.509-SVID, the SPIFFE ID it must carry (`server_id`), checked instead of
+the host name. Both are public. The Drone still makes no decision: it
+verifies the server it was told to trust.
+

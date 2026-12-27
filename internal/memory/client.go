@@ -6,6 +6,8 @@ package memory
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"net/http"
@@ -35,8 +37,19 @@ type Client struct {
 // "http://mind:7777". An http endpoint is spoken to as unencrypted HTTP/2,
 // which sends the token in clear text, so use it only on a private network.
 // It does not connect until the first call.
-func New(endpoint string, token TokenSource) (*Client, error) {
+//
+// trust, if given, says how to check mindD's certificate instead of with the
+// system roots and the host name (see TLS).
+func New(endpoint string, token TokenSource, trust ...TLS) (*Client, error) {
 	u, err := ParseEndpoint(endpoint)
+	if err != nil {
+		return nil, err
+	}
+	var t TLS
+	if len(trust) > 0 {
+		t = trust[0]
+	}
+	tlsConfig, err := t.config(u)
 	if err != nil {
 		return nil, err
 	}
@@ -48,6 +61,9 @@ func New(endpoint string, token TokenSource) (*Client, error) {
 		return nil, errors.New("memory: unexpected default transport")
 	}
 	transport = transport.Clone()
+	if tlsConfig != nil {
+		transport.TLSClientConfig = tlsConfig
+	}
 	protocols := new(http.Protocols)
 	if u.Scheme == "http" {
 		protocols.SetUnencryptedHTTP2(true)
@@ -102,4 +118,64 @@ func (c capability) WrapStreamingClient(next connect.StreamingClientFunc) connec
 
 func (c capability) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
 	return next
+}
+
+// TLS says how a Drone checks mindD's certificate. The zero value uses the
+// system roots and the endpoint's host name, as any https client does.
+type TLS struct {
+	// CAPEM replaces the system roots with these PEM certificates.
+	CAPEM string
+	// ServerID, a SPIFFE ID such as spiffe://example.org/mindd, is checked
+	// against the certificate's URI SAN instead of the host name: an
+	// X.509-SVID names no host. The chain must still verify against CAPEM,
+	// which it requires.
+	ServerID string
+}
+
+func (t TLS) config(u *url.URL) (*tls.Config, error) {
+	if t.CAPEM == "" && t.ServerID == "" {
+		return nil, nil
+	}
+	if u.Scheme != "https" {
+		return nil, errors.New("memory: a CA or a server ID needs an https endpoint")
+	}
+	if t.CAPEM == "" {
+		return nil, errors.New("memory: a server ID needs the CA that signs it")
+	}
+	roots := x509.NewCertPool()
+	if !roots.AppendCertsFromPEM([]byte(t.CAPEM)) {
+		return nil, errors.New("memory: the CA holds no PEM certificate")
+	}
+	cfg := &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots}
+	if t.ServerID == "" {
+		return cfg, nil
+	}
+	want, err := url.Parse(t.ServerID)
+	if err != nil || want.Scheme != "spiffe" || want.Host == "" {
+		return nil, fmt.Errorf("memory: server ID %q is not a SPIFFE ID", t.ServerID)
+	}
+	// The chain and the ID are checked below; Go's own check would want a
+	// host name the SVID does not have. VerifyConnection runs on every
+	// connection, resumed ones too.
+	cfg.InsecureSkipVerify = true //nolint:gosec // verified by VerifyConnection
+	cfg.VerifyConnection = func(cs tls.ConnectionState) error {
+		certs := cs.PeerCertificates
+		if len(certs) == 0 {
+			return errors.New("memory: mindD sent no certificate")
+		}
+		inter := x509.NewCertPool()
+		for _, c := range certs[1:] {
+			inter.AddCert(c)
+		}
+		if _, err := certs[0].Verify(x509.VerifyOptions{
+			Roots: roots, Intermediates: inter, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		}); err != nil {
+			return fmt.Errorf("memory: mindD's certificate: %w", err)
+		}
+		if len(certs[0].URIs) != 1 || certs[0].URIs[0].String() != t.ServerID {
+			return fmt.Errorf("memory: mindD's certificate is not for %s", t.ServerID)
+		}
+		return nil
+	}
+	return cfg, nil
 }

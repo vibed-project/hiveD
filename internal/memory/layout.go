@@ -35,6 +35,13 @@ type Layout struct {
 	Endpoint          string
 	KVNamespace       string
 	EpisodicNamespace string
+	// ServerID is the SPIFFE ID a Drone requires of mindD's certificate
+	// instead of its host name. Empty checks the host name.
+	ServerID string
+	// CA returns the PEM certificates a Drone trusts for mindD instead of
+	// the system roots, read when a Cell starts so a rotated bundle reaches
+	// new Cells. Nil means the system roots.
+	CA func() (string, error)
 }
 
 // NewLayout validates a Layout, filling in the default namespace names.
@@ -88,5 +95,6 @@ func (l Layout) Config(runUID string) *v1alpha1.MemoryConfig {
 		EpisodicNamespace: l.EpisodicNamespace,
 		KeyPrefix:         "run/" + runUID + "/",
 		SessionId:         "run/" + runUID,
+		ServerId:          l.ServerID,
 	}
 }

@@ -243,6 +243,10 @@ On `main`, not yet released: **Run tokens for routeD.** With
 `HIVED_MODEL_AUTH=routed` the Model Gateway authenticates each model call to
 routeD as its Run. See [Run tokens at routeD](./authentication.md#run-tokens-at-routed).
 
+On `main`, not yet released: **Cells and a mindD with SPIFFE.** Cells use
+mindD's token-only port and check its SVID. See
+[mindD with SPIFFE](./authentication.md#mindd-with-spiffe).
+
 ## Explicitly out of scope until a later milestone
 
 These are not "coming soon". They are deliberately deferred, and a change that

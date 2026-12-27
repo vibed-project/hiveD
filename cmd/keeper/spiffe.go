@@ -42,6 +42,12 @@ func startSPIFFE(ctx context.Context, cfg config.Config, logger *slog.Logger) (*
 // mTLS with the Keeper's SVID. Cells are given nothing.
 func (p *schedulingPlan) useSPIFFE(id *spiffe.Identity) {
 	p.spiffe = id
+	if p.memory != nil && p.memory.layout.ServerID != "" && p.memory.layout.CA == nil {
+		// Cells check mindD's SVID against the Keeper's current bundle for
+		// mindD's trust domain, which rotates with the Workload API.
+		serverID := p.memory.layout.ServerID
+		p.memory.layout.CA = func() (string, error) { return id.BundlePEM(serverID) }
+	}
 	if p.models != nil {
 		for _, prov := range p.models.config.Providers {
 			if w, ok := prov.(interface {

@@ -70,7 +70,8 @@ func run() error {
 			}
 		},
 		Memory: func(m *v1alpha1.RunManifest) (drone.Memory, error) {
-			c, err := memory.New(m.GetMemory().GetEndpoint(), tokens.Memory)
+			mc := m.GetMemory()
+			c, err := memory.New(mc.GetEndpoint(), tokens.Memory, memory.TLS{CAPEM: mc.GetCaPem(), ServerID: mc.GetServerId()})
 			if err != nil {
 				return nil, fmt.Errorf("memory: %w", err)
 			}

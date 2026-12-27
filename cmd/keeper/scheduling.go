@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
+	"github.com/spiffe/go-spiffe/v2/spiffeid"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -239,6 +241,9 @@ func planMemory(cfg config.Config, keeperKeys []identity.PublicKey) (*memoryPlan
 	if err != nil {
 		return nil, nil, fmt.Errorf("HIVED_MIND_ENDPOINT: %w", err)
 	}
+	if layout, err = mindTrust(cfg, u.Scheme, layout); err != nil {
+		return nil, nil, err
+	}
 	key, err := identity.LoadSigningKey(cfg.MindSigningKeyFile)
 	if err != nil {
 		return nil, nil, fmt.Errorf("HIVED_MIND_SIGNING_KEY_FILE: %w", err)
@@ -462,4 +467,50 @@ func (k keeperTokens) Create(spec executor.CellSpec) (string, error) {
 
 func (k keeperTokens) Manage() (string, error) {
 	return k.issuer.OperatorFor(identity.OperatorGrant{Subject: "keeper", AllColonies: true, TTL: vibedTokenTTL}, identity.AudienceVibeD)
+}
+
+// mindTrust sets how Cells check mindD's certificate: HIVED_MIND_CA_FILE
+// and HIVED_MIND_SERVER_ID. A server ID without a CA file takes the
+// Keeper's SPIFFE bundle, set once SPIFFE has started (useSPIFFE).
+func mindTrust(cfg config.Config, scheme string, layout memory.Layout) (memory.Layout, error) {
+	if cfg.MindCAFile == "" && cfg.MindServerID == "" {
+		return layout, nil
+	}
+	if scheme != "https" {
+		return layout, errors.New("HIVED_MIND_CA_FILE and HIVED_MIND_SERVER_ID need an https HIVED_MIND_ENDPOINT")
+	}
+	if cfg.MindServerID != "" {
+		if _, err := spiffeid.FromString(cfg.MindServerID); err != nil {
+			return layout, fmt.Errorf("HIVED_MIND_SERVER_ID: %w", err)
+		}
+		if cfg.MindCAFile == "" && cfg.SPIFFETrustDomain == "" {
+			return layout, errors.New("HIVED_MIND_SERVER_ID needs HIVED_MIND_CA_FILE, or SPIFFE (HIVED_SPIFFE_TRUST_DOMAIN) for the Keeper's bundle")
+		}
+		layout.ServerID = cfg.MindServerID
+	}
+	if cfg.MindCAFile != "" {
+		file := cfg.MindCAFile
+		layout.CA = func() (string, error) { return readCA(file) }
+		if _, err := readCA(file); err != nil {
+			return layout, fmt.Errorf("HIVED_MIND_CA_FILE: %w", err)
+		}
+	}
+	return layout, nil
+}
+
+// maxCABytes bounds HIVED_MIND_CA_FILE, which every Bootstrap carries.
+const maxCABytes = 256 << 10
+
+func readCA(file string) (string, error) {
+	b, err := os.ReadFile(file) //nolint:gosec // the operator's own configuration
+	if err != nil {
+		return "", err
+	}
+	if len(b) > maxCABytes {
+		return "", fmt.Errorf("larger than %d bytes", maxCABytes)
+	}
+	if !x509.NewCertPool().AppendCertsFromPEM(b) {
+		return "", errors.New("holds no PEM certificate")
+	}
+	return string(b), nil
 }

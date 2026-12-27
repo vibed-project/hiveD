@@ -216,6 +216,10 @@ func TestPlanMemory(t *testing.T) {
 	if err := os.WriteFile(trusted, []byte(oldPublic.Hex+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	caFile := filepath.Join(dir, "ca.pem")
+	if err := os.WriteFile(caFile, []byte(testCAPEM(t)), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	valid := config.Config{
 		HiveName: "h", SigningKeyFile: keeperKey, TrustedKeysFile: trusted, Executor: "local-docker",
 		KeeperContainer: "keeper-1", CellKeeperURL: "http://keeper:8080",
@@ -244,6 +248,22 @@ func TestPlanMemory(t *testing.T) {
 		{name: "a trusted old key", cfg: change(func(c *config.Config) { c.MindSigningKeyFile = oldKey }), wantErr: "different key"},
 		{name: "same host name", cfg: change(func(c *config.Config) { c.MindEndpoint = "http://keeper:7777" }), wantErr: "different host names"},
 		{name: "without an executor", cfg: change(func(c *config.Config) { c.Executor = "" }), wantErr: "without HIVED_EXECUTOR"},
+		{name: "a CA over plain http", cfg: change(func(c *config.Config) { c.MindCAFile = caFile }), wantErr: "need an https"},
+		{name: "a server ID with no CA and no SPIFFE", cfg: change(func(c *config.Config) {
+			c.MindEndpoint, c.MindServerID = "https://mind:7778", "spiffe://example.org/mindd"
+		}), wantErr: "needs HIVED_MIND_CA_FILE"},
+		{name: "a server ID that is not one", cfg: change(func(c *config.Config) {
+			c.MindEndpoint, c.MindCAFile, c.MindServerID = "https://mind:7778", caFile, "mindd"
+		}), wantErr: "HIVED_MIND_SERVER_ID"},
+		{name: "a CA file that is not PEM", cfg: change(func(c *config.Config) {
+			c.MindEndpoint, c.MindCAFile = "https://mind:7778", trusted
+		}), wantErr: "no PEM"},
+		{name: "a missing CA file", cfg: change(func(c *config.Config) {
+			c.MindEndpoint, c.MindCAFile = "https://mind:7778", caFile+".none"
+		}), wantErr: "HIVED_MIND_CA_FILE"},
+		{name: "a CA and a server ID", cfg: change(func(c *config.Config) {
+			c.MindEndpoint, c.MindCAFile, c.MindServerID = "https://mind:7778", caFile, "spiffe://example.org/mindd"
+		})},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			plan, err := planScheduling(tc.cfg)
@@ -259,6 +279,16 @@ func TestPlanMemory(t *testing.T) {
 			p := plan.engine.Peers
 			if plan.memory == nil || len(p) != 2 || p[1].Container != "mind-1" || p[1].Alias != "mind" {
 				t.Fatalf("memory %v, peers %+v", plan.memory, p)
+			}
+			l := plan.memory.layout
+			if l.ServerID != tc.cfg.MindServerID || (l.CA != nil) != (tc.cfg.MindCAFile != "") {
+				t.Fatalf("layout = %+v", l)
+			}
+			if l.CA != nil {
+				want, _ := os.ReadFile(caFile)
+				if pem, err := l.CA(); err != nil || pem != string(want) {
+					t.Fatalf("CA = %q, %v", pem, err)
+				}
 			}
 		})
 	}

@@ -112,6 +112,13 @@ type Config struct {
 	// mindD's configuration. Empty takes hiveD's defaults.
 	MindKVNamespace       string
 	MindEpisodicNamespace string
+	// MindCAFile holds PEM certificates Cells trust for an https
+	// MindEndpoint instead of the system roots, such as mindD's SPIFFE trust
+	// bundle. It is re-read for every new Cell.
+	MindCAFile string
+	// MindServerID is the SPIFFE ID Cells require of mindD's certificate
+	// instead of its host name, for mindD's token-only port with SPIFFE.
+	MindServerID string
 
 	// ModelBaseURL is an OpenAI-compatible API the Model Gateway calls, such
 	// as https://api.openai.com/v1. AgentVersions select it by ModelProvider.
@@ -202,6 +209,8 @@ func FromEnv() (Config, error) {
 		MindSigningKeyFile:    os.Getenv("HIVED_MIND_SIGNING_KEY_FILE"),
 		MindContainer:         os.Getenv("HIVED_MIND_CONTAINER"),
 		MindKVNamespace:       os.Getenv("HIVED_MIND_KV_NAMESPACE"),
+		MindCAFile:            os.Getenv("HIVED_MIND_CA_FILE"),
+		MindServerID:          os.Getenv("HIVED_MIND_SERVER_ID"),
 		MindEpisodicNamespace: os.Getenv("HIVED_MIND_EPISODIC_NAMESPACE"),
 
 		ModelBaseURL:        os.Getenv("HIVED_MODEL_BASE_URL"),

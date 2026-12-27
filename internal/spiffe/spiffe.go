@@ -12,6 +12,7 @@ package spiffe
 import (
 	"context"
 	"crypto/tls"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"net/http"
@@ -295,4 +296,26 @@ func (rt roundTripper) CloseIdleConnections() {
 	if c, ok := rt.next.(interface{ CloseIdleConnections() }); ok {
 		c.CloseIdleConnections()
 	}
+}
+
+// BundlePEM is the current X.509 trust bundle, as PEM, for the trust domain
+// of the SPIFFE ID peer: what a Cell needs to check that peer's SVID. It
+// holds public certificates only.
+func (i *Identity) BundlePEM(peer string) (string, error) {
+	id, err := spiffeid.FromString(peer)
+	if err != nil {
+		return "", fmt.Errorf("spiffe: %w", err)
+	}
+	b, err := i.src.GetX509BundleForTrustDomain(id.TrustDomain())
+	if err != nil {
+		return "", fmt.Errorf("spiffe: no bundle for %s: %w", id.TrustDomain(), err)
+	}
+	var out []byte
+	for _, c := range b.X509Authorities() {
+		out = append(out, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: c.Raw})...)
+	}
+	if len(out) == 0 {
+		return "", fmt.Errorf("spiffe: the bundle for %s is empty", id.TrustDomain())
+	}
+	return string(out), nil
 }
