@@ -637,7 +637,7 @@ Keeper-emitted, written by the Scheduler and the Tool Broker:
 | `ToolCalled` | A Tool Broker call returned, was repeated or was denied. The Broker writes it, not the Drone. |
 | `ApprovalRequested` | Since v0.4.0. A Policy holds a tool call for a person. The payload names the `approval`, `tool`, `risk_class`, `policy` and `deadline`. |
 | `ApprovalDecided` | Since v0.4.0. An Approval was decided: `decision` is `approved`, `denied` or `expired`, with `decided_by` and `reason`. On `main`, a signed-in person also adds `decided_by_iss`, their issuer. |
-| `PolicyDenied` | Since v0.4.0. A Policy refused a tool, a model or a limit, or (on `main`) an egress host. The payload names `what` (`tool`, `model`, `limit` or `egress`), the `subject` (a tool by the name the model calls it, such as `files__write`; a model as `provider/name`; a host), the `policy` (empty when no Policy allows egress) and its `reason`. Written by the Scheduler, the Tool Broker and the Model Gateway. |
+| `PolicyDenied` | Since v0.4.0. A Policy refused a tool, a model or a limit, or (on `main`) an egress host. The payload names `what` (`tool`, `model`, `limit` or `egress`), the `subject` (a tool by the name the model calls it, such as `files__write`; a model as `provider/name`; a host), the `policy` (empty when no Policy allows egress) and its `reason`. Written by the Scheduler, the Tool Broker and the Model Gateway. On `main`, a denial by a [central PDP](./authentication.md#a-central-pdp) names it as `policy: pdp:<name>`. |
 
 Drone-emitted, authenticated with the Run token:
 
@@ -672,7 +672,7 @@ first) and `Decide`. All three take operator tokens only, within their Colony.
 | `colony`, `run`, `attempt`, `step`, `callId` | The held call. |
 | `tool` | The name the model called, as in `ToolCalled`. |
 | `riskClass` | The Tool's risk class as the Policy saw it: `destructive` for one without. |
-| `policy` | The Policy whose rule holds the call. |
+| `policy` | The Policy whose rule holds the call, or `pdp:<name>` when a [central PDP](./authentication.md#a-central-pdp) asked for the Approval (on `main`). |
 | `arguments` | What will be sent if it is approved, exactly. |
 | `state` | `APPROVAL_STATE_PENDING`, `_APPROVED`, `_DENIED` or `_EXPIRED`. Only a pending one changes, once. |
 | `requestedAt`, `deadline` | When it was held, and when it expires undecided. |

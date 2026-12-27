@@ -313,6 +313,13 @@ Keeper, from a copy made when a Run is first scheduled.
 - **Who can change them.** Operator tokens for the Colony, or for all
   Colonies. A Run token cannot read or write a Policy, nor read or decide an
   Approval, so no Run can approve its own call or another Run's.
+- **A central PDP** (on `main`, not yet released, off unless `HIVED_PDP_URL`
+  is set) is asked about each tool and model decision the Policies allow. It
+  can only narrow them: it is not asked about anything a Policy denies, and
+  no answer, an error or an unreadable answer is a denial. It sees the Run,
+  the tool or model and on whose behalf the Run runs, never arguments,
+  prompts or tokens. With `HIVED_PDP_CACHE_TTL`, a revocation at the PDP
+  takes up to that long to apply.
 - **What an Approval shows.** It holds the held call's arguments, which are
   tool content, so it is purged with the call record after
   `HIVED_TOOL_CALL_RETENTION`. The `ApprovalRequested` Event does not carry

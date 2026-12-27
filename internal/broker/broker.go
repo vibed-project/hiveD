@@ -27,6 +27,7 @@ import (
 
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
 	"github.com/vibed-project/hiveD/internal/approval"
+	"github.com/vibed-project/hiveD/internal/authz"
 	"github.com/vibed-project/hiveD/internal/events"
 	"github.com/vibed-project/hiveD/internal/identity"
 	"github.com/vibed-project/hiveD/internal/policy"
@@ -92,6 +93,10 @@ type Config struct {
 	MaxChildren int
 	WaitMax     time.Duration
 	WaitPoll    time.Duration
+	// Authorizer decides which tools a Run is offered and may call. Nil
+	// means authz.Local: the Run's effective Policy alone, with no network
+	// call.
+	Authorizer authz.Authorizer
 	// Now may be nil.
 	Now func() time.Time
 }
@@ -146,6 +151,9 @@ func New(cfg Config, resources store.ResourceStore, calls CallStore, es store.Ev
 	}
 	if cfg.WaitPoll <= 0 {
 		cfg.WaitPoll = DefaultWaitPoll
+	}
+	if cfg.Authorizer == nil {
+		cfg.Authorizer = authz.Local{}
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
@@ -250,14 +258,22 @@ var modelName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 //
 // Tools the Run's effective policy denies are left out, and returned in
 // refused by model-facing name, so that a call to one can be reported.
-func (b *Broker) grants(ctx context.Context, r *runs.Run) (gs []granted, refused map[string]*policy.Denial, err error) {
+//
+// az decides: the Broker's Authorizer when the tools are offered, Local when
+// a call only needs the list, so that a PDP is asked about the one tool
+// called rather than every tool.
+func (b *Broker) grants(ctx context.Context, r *runs.Run, az authz.Authorizer) (gs []granted, refused map[string]*policy.Denial, err error) {
 	all, err := b.declared(ctx, r)
 	if err != nil {
 		return nil, nil, err
 	}
-	eff := r.Status.GetPolicy()
-	for _, g := range all {
-		if d := policy.CheckTool(eff, g.policyTool()); d != nil {
+	reqs := make([]authz.Request, len(all))
+	for i, g := range all {
+		reqs[i] = authz.ToolRequest(runSubject(r), authz.ActionToolList, r.Resource.Colony, g.policyTool(), r.Status.GetPolicy())
+	}
+	decisions := az.EvaluateAll(ctx, reqs)
+	for i, g := range all {
+		if d := decisions[i].Denial; d != nil {
 			if refused == nil {
 				refused = map[string]*policy.Denial{}
 			}
@@ -268,6 +284,12 @@ func (b *Broker) grants(ctx context.Context, r *runs.Run) (gs []granted, refused
 	}
 	// spawn_run is useful only with an AGENT Tool the policy still allows.
 	return dropUselessSpawn(gs), refused, nil
+}
+
+// runSubject is the Run as an authorization subject.
+func runSubject(r *runs.Run) authz.Subject {
+	return authz.RunSubject(r.Resource.Colony, r.Resource.Name, r.Spec.GetAgentRef(), r.Status.GetAgentVersionRef(),
+		r.Status.GetAttempt(), r.OnBehalfOf())
 }
 
 // declared is every tool the AgentVersion declares, before any Policy.
@@ -334,7 +356,7 @@ func (b *Broker) ListRunTools(ctx context.Context, req *connect.Request[v1alpha1
 	if err != nil {
 		return nil, err
 	}
-	gs, _, err := b.grants(ctx, r)
+	gs, _, err := b.grants(ctx, r, b.cfg.Authorizer)
 	if err != nil {
 		b.log.Error("tool broker: resolve tools", "colony", p.Colony, "run", p.Run, "error", err)
 		return nil, connect.NewError(connect.CodeInternal, errors.New("broker: internal error"))
@@ -504,7 +526,7 @@ func (b *Broker) CallTool(ctx context.Context, req *connect.Request[v1alpha1.Cal
 		}
 	}
 
-	gs, refused, err := b.grants(ctx, r)
+	gs, refused, err := b.grants(ctx, r, authz.Local{})
 	if err != nil {
 		b.log.Error("tool broker: resolve tools", "colony", p.Colony, "run", p.Run, "error", err)
 		return nil, connect.NewError(connect.CodeInternal, errors.New("broker: internal error"))
@@ -529,6 +551,17 @@ func (b *Broker) CallTool(ctx context.Context, req *connect.Request[v1alpha1.Cal
 	if g == nil {
 		emit(outcomeDenied, true, false)
 		return nil, denied(fmt.Sprintf("this AgentVersion does not declare the tool %q", m.GetName()))
+	}
+	// The decision for this call: the Policy's, narrowed by a PDP when one
+	// is configured. Made before anything is recorded or sent.
+	decision := b.cfg.Authorizer.Evaluate(ctx, authz.ToolRequest(runSubject(r), authz.ActionToolCall, r.Resource.Colony, g.policyTool(), r.Status.GetPolicy()))
+	if d := decision.Denial; d != nil {
+		emit(outcomeDenied, true, false)
+		pd := events.PolicyDenied(ref, p.Attempt, events.DeniedTool, m.GetName(), d.Policy, d.Reason)
+		if _, err := b.events.Append(context.WithoutCancel(ctx), pd); err != nil {
+			b.log.Warn("tool broker: append PolicyDenied", "colony", p.Colony, "run", p.Run, "error", err)
+		}
+		return nil, denied(d.Error())
 	}
 	endpoint := g.tool.GetSpec().GetEndpoint()
 	if g.kind.local() {
@@ -569,7 +602,7 @@ func (b *Broker) CallTool(ctx context.Context, req *connect.Request[v1alpha1.Cal
 		rec     store.ToolCall
 		created bool
 	)
-	if gate := policy.NeedsApproval(r.Status.GetPolicy(), g.policyTool()); gate != nil {
+	if gate := decision.Gate; gate != nil {
 		// Held for a person: recorded, with what would be sent, and not sent.
 		var a store.Approval
 		rec, a, created, err = b.hold(ctx, p, g, call, args, gate)

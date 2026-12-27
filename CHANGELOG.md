@@ -11,6 +11,16 @@ between minor versions.
 
 ### Added
 
+- A central PDP, as an option (#76): the Tool Broker's and the Model
+  Gateway's decisions go through one seam shaped as an OpenID AuthZEN request
+  (subject, action, resource, context). By default it decides with Policies
+  alone, as before. With `HIVED_PDP_URL` set, whatever the Policies allow
+  (`tool.list` in one batch, `tool.call`, `model.call`) is asked of the PDP,
+  which can deny it or hold a call for an Approval (`approval_required`) but
+  never allow what a Policy denies. No answer within `HIVED_PDP_TIMEOUT`
+  denies. `HIVED_PDP_CACHE_TTL`, `HIVED_PDP_TOKEN_FILE` and `HIVED_PDP_NAME`
+  configure it; its denials are `PolicyDenied` Events with
+  `policy: pdp:<name>`.
 - SPIFFE workload identity, as an option (#75): with
   `HIVED_SPIFFE_TRUST_DOMAIN` set, the Keeper takes its X.509-SVID
   (`spiffe://<trust-domain>/hived/<hive>/keeper`, or `HIVED_SPIFFE_ID`) from

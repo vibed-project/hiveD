@@ -131,3 +131,31 @@ func TestOIDCSettings(t *testing.T) {
 		t.Fatal("an issuer without a client or audience was accepted")
 	}
 }
+
+func TestPDPSettings(t *testing.T) {
+	for _, k := range []string{"HIVED_PDP_URL", "HIVED_PDP_NAME", "HIVED_PDP_TOKEN_FILE", "HIVED_PDP_TIMEOUT", "HIVED_PDP_CACHE_TTL"} {
+		t.Setenv(k, "")
+	}
+	c, err := FromEnv()
+	if err != nil || c.PDPURL != "" || c.PDPTimeout != 2*time.Second || c.PDPCacheTTL != 0 {
+		t.Fatalf("defaults = %+v, %v", c, err)
+	}
+	t.Setenv("HIVED_PDP_URL", "https://pdp.example.org")
+	t.Setenv("HIVED_PDP_TIMEOUT", "500ms")
+	t.Setenv("HIVED_PDP_CACHE_TTL", "30s")
+	if c, err = FromEnv(); err != nil || c.PDPTimeout != 500*time.Millisecond || c.PDPCacheTTL != 30*time.Second {
+		t.Fatalf("config = %+v, %v", c, err)
+	}
+	for k, v := range map[string]string{"HIVED_PDP_TIMEOUT": "0", "HIVED_PDP_CACHE_TTL": "-1s"} {
+		t.Run(k, func(t *testing.T) {
+			t.Setenv(k, v)
+			if _, err := FromEnv(); err == nil {
+				t.Fatalf("%s=%s accepted", k, v)
+			}
+		})
+	}
+	t.Setenv("HIVED_PDP_URL", "")
+	if _, err := FromEnv(); err == nil {
+		t.Fatal("PDP settings without HIVED_PDP_URL were accepted")
+	}
+}

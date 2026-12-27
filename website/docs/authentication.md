@@ -222,11 +222,9 @@ Both are off by default, and the stack runs without them.
 - **SPIFFE**, on `main`, not yet released
   ([#75](https://github.com/vibed-project/hiveD/issues/75)). See
   [SPIFFE workload identity](#spiffe-workload-identity) below.
-- **A central PDP**, planned ([#76](https://github.com/vibed-project/hiveD/issues/76)).
-  Access decisions are asked through the
-  [OpenID AuthZEN Authorization API](https://openid.net/specs/authorization-api-1_0.html)
-  (evaluation and batch evaluation). A PDP can only narrow what a token and
-  local state allow, and no answer is a denial.
+- **A central PDP**, on `main`, not yet released
+  ([#76](https://github.com/vibed-project/hiveD/issues/76)). See
+  [A central PDP](#a-central-pdp) below.
 
 ## SPIFFE workload identity
 
@@ -281,4 +279,48 @@ people reach it without an SVID, and no service calls the Keeper as a peer
 yet. For the same reason it accepts no JWT-SVID. Without
 `HIVED_SPIFFE_TRUST_DOMAIN`, the default, the Keeper contacts no Workload
 API, serves no bundle, and calls every endpoint as before.
+
+## A central PDP
+
+On `main`, not yet released, and off unless `HIVED_PDP_URL` is set. hiveD's
+run-time access decisions go through one seam, shaped as an
+[OpenID AuthZEN](https://openid.net/specs/authorization-api-1_0.html)
+request of a subject, an action, a resource and a context. By default the
+seam decides with the Run's [Policies](./resources.md#policy) alone, as
+before, and makes no network call. With `HIVED_PDP_URL` set, whatever the
+Policies allow is then asked of a central PDP:
+
+| Action | Asked when | Resource |
+|---|---|---|
+| `tool.list` | the Tool Broker offers a Run its tools: one batch for all of them | `{"type":"tool","id":"<colony>/<tool>/<server tool>"}`, with `tool`, `server_tool`, `model_name` and `risk_class` |
+| `tool.call` | a Run calls a tool, before anything is recorded or sent | the same |
+| `model.call` | a Run calls its model through the Model Gateway | `{"type":"model","id":"<provider>/<name>"}` |
+
+The subject is the Run: `{"type":"run","id":"<colony>/<run>"}` with
+`colony`, `run`, `agent`, `agent_version`, `attempt` and, when it has one,
+`on_behalf_of` (`iss` and `sub`). One decision goes to
+`POST <HIVED_PDP_URL>/access/v1/evaluation`, several to
+`/access/v1/evaluations`. The PDP answers `{"decision": true}` or
+`{"decision": false}`, optionally with a `context` whose `reason` (a string)
+or `reason_admin` (a map of languages) says why. hiveD adds one field:
+`"approval_required": true` on an allowed `tool.call` holds the call for an
+[Approval](./resources.md#approval-gates), as a Policy's approval rule does.
+
+The PDP **only narrows**:
+
+- It can deny what the Policies allow, or hold it for an Approval.
+- It is not asked about anything a Policy denies, so it cannot allow it.
+- **No answer is a denial.** That covers no answer within `HIVED_PDP_TIMEOUT` (2 s by default), an error status, a redirect, and anything but a JSON decision.
+- A denial is refused like a Policy's. Its `PolicyDenied` Event names the PDP as `policy: pdp:<name>` (`HIVED_PDP_NAME`, by default the URL's host) with its reason. An Approval the PDP asks for has the same name as its `policy`. A Policy's name cannot contain a colon, so the two never mix.
+- The Keeper logs every PDP decision, with its subject, action, resource, decision and reason.
+
+`HIVED_PDP_CACHE_TTL` keeps a decision for that long (none by default), so a
+revocation at the PDP takes effect within that time. `HIVED_PDP_TOKEN_FILE`
+sends a bearer token, never over plain `http` except on loopback. With
+[SPIFFE](#spiffe-workload-identity) on, a PDP listed in the peers file is
+called over mTLS.
+
+The PDP sees no tool arguments, no model prompts and no tokens. Checks made
+when a Run is scheduled or an AgentVersion is applied still use the Policies
+alone.
 

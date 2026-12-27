@@ -30,6 +30,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 
 	v1alpha1 "github.com/vibed-project/hiveD/gen/hived/v1alpha1"
+	"github.com/vibed-project/hiveD/internal/authz"
 	"github.com/vibed-project/hiveD/internal/events"
 	"github.com/vibed-project/hiveD/internal/identity"
 	"github.com/vibed-project/hiveD/internal/policy"
@@ -63,6 +64,9 @@ type Config struct {
 	// Events, if set, receives a PolicyDenied Event for each model call a
 	// Policy refuses.
 	Events store.EventStore
+	// Authorizer decides whether a Run may call its model. Nil means
+	// authz.Local: the Run's effective Policy alone.
+	Authorizer authz.Authorizer
 }
 
 // Gateway serves model calls.
@@ -91,6 +95,9 @@ func New(cfg Config, verifier identity.Verifier, resources store.ResourceStore, 
 	}
 	if cfg.CallTimeout <= 0 {
 		cfg.CallTimeout = DefaultCallTimeout
+	}
+	if cfg.Authorizer == nil {
+		cfg.Authorizer = authz.Local{}
 	}
 	return &Gateway{cfg: cfg, verifier: verifier, resources: resources, usage: usage, log: log, inFlight: map[string]bool{}}, nil
 }
@@ -270,8 +277,11 @@ func (g *Gateway) serve(w http.ResponseWriter, r *http.Request) ([]byte, *apiErr
 		return nil, refuse(http.StatusBadRequest, "invalid_request_error", "invalid_request", err.Error())
 	}
 	// The Scheduler already refused a Run whose model a Policy denies; this
-	// is the check at the point of use (ADR-0009).
-	if d := policy.CheckModel(run.Status.GetPolicy(), model.GetProvider(), model.GetName()); d != nil {
+	// is the check at the point of use (ADR-0009), narrowed by a PDP when
+	// one is configured.
+	subject := authz.RunSubject(run.Resource.Colony, run.Resource.Name, run.Spec.GetAgentRef(), run.Status.GetAgentVersionRef(),
+		p.Attempt, run.OnBehalfOf())
+	if d := g.cfg.Authorizer.Evaluate(r.Context(), authz.ModelRequest(subject, model.GetProvider(), model.GetName(), run.Status.GetPolicy())).Denial; d != nil {
 		if g.cfg.Events != nil {
 			e := events.PolicyDenied(events.Ref{Colony: p.Colony, Run: p.Run}, p.Attempt, events.DeniedModel,
 				model.GetProvider()+"/"+model.GetName(), d.Policy, d.Reason)

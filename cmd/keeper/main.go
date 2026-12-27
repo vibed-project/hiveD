@@ -83,6 +83,17 @@ func runServe() error {
 			plan.useSPIFFE(svid)
 		}
 	}
+	az, err := newAuthorizer(cfg, svid, logger)
+	if err != nil {
+		return err
+	}
+	if az != nil {
+		if plan == nil {
+			logger.Warn("HIVED_PDP_URL is set, but this Keeper runs no Cells, so nothing asks the PDP")
+		} else {
+			plan.authorizer = az
+		}
+	}
 
 	var cells executor.Executor
 	if plan != nil {

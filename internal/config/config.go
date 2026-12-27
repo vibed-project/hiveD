@@ -54,6 +54,19 @@ type Config struct {
 	// each may have.
 	SPIFFEPeersFile string
 
+	// PDPURL turns on a central PDP (hiveD#76), asked over the AuthZEN API
+	// about each tool and model decision a Policy allows. Empty, the
+	// default, decides with Policies alone and makes no network call.
+	PDPURL string
+	// PDPName names the PDP in Events, as pdp:<name>. Default: its host.
+	PDPName string
+	// PDPTokenFile holds a bearer token for the PDP, if it needs one.
+	PDPTokenFile string
+	// PDPTimeout bounds one PDP request; no answer in time denies.
+	PDPTimeout time.Duration
+	// PDPCacheTTL keeps a PDP decision this long. Zero keeps none.
+	PDPCacheTTL time.Duration
+
 	// Executor names the backend that runs Cells. Empty, the default, means
 	// the Keeper schedules nothing. The others are "local-docker" and "vibed".
 	Executor string
@@ -162,6 +175,11 @@ func FromEnv() (Config, error) {
 		SPIFFEID:          os.Getenv("HIVED_SPIFFE_ID"),
 		SPIFFEPeersFile:   os.Getenv("HIVED_SPIFFE_PEERS_FILE"),
 
+		PDPURL:       os.Getenv("HIVED_PDP_URL"),
+		PDPName:      os.Getenv("HIVED_PDP_NAME"),
+		PDPTokenFile: os.Getenv("HIVED_PDP_TOKEN_FILE"),
+		PDPTimeout:   2 * time.Second,
+
 		Executor:        os.Getenv("HIVED_EXECUTOR"),
 		EngineSocket:    getenv("HIVED_ENGINE_SOCKET", "/var/run/docker.sock"),
 		KeeperContainer: os.Getenv("HIVED_KEEPER_CONTAINER"),
@@ -192,6 +210,7 @@ func FromEnv() (Config, error) {
 	for name, dst := range map[string]*time.Duration{
 		"HIVED_TOOL_CALL_TIMEOUT":   &c.ToolCallTimeout,
 		"HIVED_TOOL_CALL_RETENTION": &c.ToolCallRetention,
+		"HIVED_PDP_TIMEOUT":         &c.PDPTimeout,
 	} {
 		if v := os.Getenv(name); v != "" {
 			d, err := time.ParseDuration(v)
@@ -241,6 +260,16 @@ func FromEnv() (Config, error) {
 	}
 	if c.OIDCIssuer != "" && c.OIDCAudience == "" {
 		return Config{}, fmt.Errorf("config: HIVED_OIDC_ISSUER needs HIVED_OIDC_CLIENT_ID or HIVED_OIDC_AUDIENCE")
+	}
+	if v := os.Getenv("HIVED_PDP_CACHE_TTL"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d < 0 {
+			return Config{}, fmt.Errorf("config: HIVED_PDP_CACHE_TTL must be a duration such as 30s, or 0")
+		}
+		c.PDPCacheTTL = d
+	}
+	if c.PDPURL == "" && (c.PDPName != "" || c.PDPTokenFile != "" || os.Getenv("HIVED_PDP_CACHE_TTL") != "") {
+		return Config{}, fmt.Errorf("config: HIVED_PDP_NAME, HIVED_PDP_TOKEN_FILE and HIVED_PDP_CACHE_TTL need HIVED_PDP_URL")
 	}
 	if c.SPIFFETrustDomain == "" && (c.SPIFFESocket != "" || c.SPIFFEID != "" || c.SPIFFEPeersFile != "") {
 		return Config{}, fmt.Errorf("config: HIVED_SPIFFE_SOCKET, HIVED_SPIFFE_ID and HIVED_SPIFFE_PEERS_FILE need HIVED_SPIFFE_TRUST_DOMAIN")

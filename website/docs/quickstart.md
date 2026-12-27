@@ -148,6 +148,11 @@ The Keeper is configured entirely through environment variables.
 | `HIVED_SPIFFE_SOCKET` | `$SPIFFE_ENDPOINT_SOCKET` | On `main`. The Workload API address, such as `unix:///run/spire/agent/public/api.sock` |
 | `HIVED_SPIFFE_ID` | `spiffe://<trust-domain>/hived/<hive>/keeper` | On `main`. The SPIFFE ID the Keeper's SVID must have |
 | `HIVED_SPIFFE_PEERS_FILE` | none | On `main`. YAML or JSON listing the endpoints called over mTLS and the SPIFFE IDs their servers may have |
+| `HIVED_PDP_URL` | none | On `main`. A central PDP's base URL. Tool and model decisions the Policies allow are then asked of it over AuthZEN, and no answer denies. See [A central PDP](./authentication.md#a-central-pdp) |
+| `HIVED_PDP_NAME` | the URL's host | On `main`. How Events name the PDP: `pdp:<name>` |
+| `HIVED_PDP_TOKEN_FILE` | none | On `main`. A bearer token for the PDP |
+| `HIVED_PDP_TIMEOUT` | `2s` | On `main`. How long one PDP request may take before it counts as a denial |
+| `HIVED_PDP_CACHE_TTL` | `0` | On `main`. How long a PDP decision is kept. `0` keeps none |
 
 ### Running Cells
 

@@ -117,3 +117,12 @@ deadline passes or the Run ends (`decided_by` is `hived-keeper`, `decision` is
 `expired`). The held call's arguments are not in either payload; the
 Approval holds them and is purged with the call record. A Run token may not
 append either type.
+
+## Update: decisions by a central PDP (hiveD#76)
+
+With a central PDP configured (ADR-0009, "Update: the decision seam"), a
+`PolicyDenied` or `ApprovalRequested` it causes has `policy` set to
+`pdp:<name>`. A Policy's name is a DNS-1123 name and cannot contain a colon,
+so a reader tells the two apart without a new field. Allowed decisions are
+logged, not appended: `ToolCalled` already records every call that goes
+ahead.

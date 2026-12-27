@@ -259,3 +259,30 @@ Added in M2 with the vibeD Executor, which can enforce it (ADR-0003). On
   `allowed_hosts`, which vibeD's egress proxy enforces over HTTP(S).
   `local-docker` cannot, so a Run granted any fails with `ErrUnsupported`
   rather than running with more or less than it was granted.
+
+## Update: the decision seam and a central PDP (hiveD#76)
+
+Following vibeD ADR-0003 (C.9 to C.11), the run-time decisions (offering a
+tool, calling a tool and its approval rules, calling a model) go through one
+interface, `internal/authz.Authorizer`, whose request has the shape of the
+OpenID AuthZEN Authorization API: a subject (the Run), an action
+(`tool.list`, `tool.call`, `model.call`), a resource (the tool or model) and
+a context. Its default implementation, `Local`, evaluates the Run's stored
+effective policy with the functions above and makes no network call, so a
+hive without a PDP decides exactly as before.
+
+With `HIVED_PDP_URL` set, `Narrowed` asks a central PDP about whatever
+`Local` allows, with the evaluation endpoint for one decision and the batch
+endpoint for a listing. The PDP can deny, or hold a call for an Approval
+with `approval_required` in its answer's context, but it is never asked
+about what a Policy denies, so it cannot widen anything. No answer within
+the timeout, or an answer that is not a JSON decision, is a denial. A
+decision may be cached for a configured time, which bounds how long a
+revocation at the PDP takes. Denials and holds are Events naming
+`pdp:<name>`; every decision is logged.
+
+Not routed to the PDP: the checks made when a Run is scheduled or an
+AgentVersion applied (a PDP sees every use anyway), the numeric limits
+(ceilings do not fit a yes or no), and the labels in mindD tokens, which
+vibeD ADR-0003 leaves as something the Keeper "may" ask a PDP for.
+

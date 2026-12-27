@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/vibed-project/hiveD/internal/api"
+	"github.com/vibed-project/hiveD/internal/authz"
 	"github.com/vibed-project/hiveD/internal/broker"
 	"github.com/vibed-project/hiveD/internal/broker/mcpclient"
 	"github.com/vibed-project/hiveD/internal/config"
@@ -51,6 +52,9 @@ type schedulingPlan struct {
 	tools toolPlan
 	// spiffe is the Keeper's SVID, when SPIFFE is on; nil otherwise.
 	spiffe *spiffe.Identity
+	// authorizer narrows the Broker's and the Gateway's decisions with a
+	// PDP; nil means the Policies alone.
+	authorizer authz.Authorizer
 }
 
 type toolPlan struct {
@@ -92,6 +96,7 @@ func (p *schedulingPlan) toolBroker(rs store.ResourceStore, calls broker.CallSto
 	}
 	return broker.New(broker.Config{
 		Endpoints: p.tools.endpoints, Credentials: p.tools.credentials, Issuer: p.issuer, CallTimeout: p.tools.timeout,
+		Authorizer: p.authorizer,
 	}, rs, calls, es, p.mcpClient(), logger)
 }
 
@@ -190,6 +195,7 @@ func (p *schedulingPlan) modelGateway(verifier identity.Verifier, rs store.Resou
 	}
 	cfg := p.models.config
 	cfg.Events = es
+	cfg.Authorizer = p.authorizer
 	return gateway.New(cfg, verifier, rs, usage, logger)
 }
 

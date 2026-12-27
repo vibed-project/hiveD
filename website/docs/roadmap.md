@@ -230,6 +230,11 @@ servers, model providers and vibeD that the configuration lists over mTLS
 with it. Cells get none. See
 [SPIFFE workload identity](./authentication.md#spiffe-workload-identity).
 
+On `main`, not yet released, as an option: **a central PDP.** Tool and model
+decisions go through one AuthZEN-shaped seam, and a configured PDP can deny
+or hold what the Policies allow, never more; an unreachable PDP denies. See
+[A central PDP](./authentication.md#a-central-pdp).
+
 ## Explicitly out of scope until a later milestone
 
 These are not "coming soon". They are deliberately deferred, and a change that
