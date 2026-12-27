@@ -87,6 +87,11 @@ Limits of the current implementation:
   set, followed by a restart, invalidates every token it signed.
 - Anyone who can read the signing key can issue any token. Protect it like an
   administrator password.
+- Every token names one audience in `aud` (on `main`, not yet released), and
+  the Keeper refuses one for another service. The Keeper still accepts a
+  token without `aud`, issued before the claim, until it expires; other
+  services must refuse it. The contract is on the website's Authentication
+  page.
 - Bootstrap succeeds once per attempt, and the Drone service and Event
   appends refuse an attempt that is no longer the Run's current one. The Event
   check and the write are not one transaction, so an Event sent just as an

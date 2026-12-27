@@ -479,9 +479,16 @@ To rotate without cutting access, also list the old public key in
 `HIVED_TRUSTED_KEYS_FILE` until its tokens expire. The Keeper does not
 terminate TLS, so put TLS in front of it before sending tokens over a network.
 
+Every token the Keeper issues names the one service it is for in `aud`, and
+the Keeper refuses a token meant for another service (on `main`, not yet
+released). [Authentication and the token contract](./authentication.md)
+describes the tokens for services that verify them.
+
 ## Next
 
 - [Resource reference](./resources.md) for every spec field you can put in a
   manifest.
 - [CLI reference](./cli.md) for every command and flag.
+- [Authentication and the token contract](./authentication.md) for what the
+  Keeper's tokens contain and how other services verify them.
 - [Architecture](./architecture.md) for what the Keeper is doing underneath.
