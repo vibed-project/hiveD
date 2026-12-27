@@ -41,3 +41,16 @@ func (e *ProviderError) Error() string {
 // ErrMayBeBilled marks a failed call the provider may still have carried out,
 // such as one that timed out after it was sent.
 var ErrMayBeBilled = errors.New("gateway: the provider may have run the call")
+
+type bearerKey struct{}
+
+// WithBearer returns ctx carrying the bearer token a provider presents for
+// this one call instead of its own key, such as a Run token for routeD.
+func WithBearer(ctx context.Context, token string) context.Context {
+	return context.WithValue(ctx, bearerKey{}, token)
+}
+
+func bearer(ctx context.Context) (string, bool) {
+	t, ok := ctx.Value(bearerKey{}).(string)
+	return t, ok && t != ""
+}

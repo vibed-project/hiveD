@@ -11,6 +11,12 @@ between minor versions.
 
 ### Added
 
+- The Model Gateway can send routeD a Run token instead of a provider key:
+  `HIVED_MODEL_AUTH=routed`. Every model call then carries a token minted for
+  that Run with the audience `routed`, for routeD's run-token mode, and
+  routeD presents the upstream key. The default, `HIVED_MODEL_AUTH=key`, is
+  unchanged.
+
 - The vibeD Executor can present the Keeper's own tokens instead of a vibeD
   API key: `HIVED_VIBED_AUTH=keeper`. It creates each Cell's job with a Run
   token for that Run (audience `vibed`, with `onBehalfOf`), so vibeD owns the
