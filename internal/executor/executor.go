@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/vibed-project/hiveD/internal/identity"
 	"github.com/vibed-project/hiveD/internal/policy"
 )
 
@@ -92,6 +93,12 @@ type CellID struct {
 // CellSpec is what an Executor needs to start a Cell.
 type CellSpec struct {
 	ID CellID
+	// Agent, AgentVersion and OnBehalfOf describe the Run, for an engine
+	// that records them, such as vibeD with Keeper tokens. None is needed to
+	// start a Cell, and none reaches it.
+	Agent        string
+	AgentVersion string
+	OnBehalfOf   identity.Person
 	// Image contains the Drone and the agent bundle.
 	Image string
 	// Command overrides the image's entrypoint and arguments when set.

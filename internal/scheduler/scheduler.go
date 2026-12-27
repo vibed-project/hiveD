@@ -737,6 +737,7 @@ func (s *Scheduler) provision(ctx context.Context, r *runs.Run) error {
 		ID: executor.CellID{
 			Colony: r.Resource.Colony, Run: r.Resource.Name, RunUID: r.Resource.UID, Attempt: attempt,
 		},
+		Agent: r.Spec.GetAgentRef(), AgentVersion: r.Status.AgentVersionRef, OnBehalfOf: r.OnBehalfOf(),
 		Image: s.image(av),
 		Env:   env,
 		Lane:  lane(r.Spec.GetExecutorHint(), av.GetRuntime().GetExecutor()),

@@ -159,3 +159,17 @@ func TestPDPSettings(t *testing.T) {
 		t.Fatal("PDP settings without HIVED_PDP_URL were accepted")
 	}
 }
+
+func TestVibedAuth(t *testing.T) {
+	for v, want := range map[string]string{"": "token", "token": "token", "keeper": "keeper"} {
+		t.Setenv("HIVED_VIBED_AUTH", v)
+		c, err := FromEnv()
+		if err != nil || c.VibedAuth != want {
+			t.Fatalf("HIVED_VIBED_AUTH=%q: %q, %v", v, c.VibedAuth, err)
+		}
+	}
+	t.Setenv("HIVED_VIBED_AUTH", "apikey")
+	if _, err := FromEnv(); err == nil {
+		t.Fatal("an unknown HIVED_VIBED_AUTH was accepted")
+	}
+}

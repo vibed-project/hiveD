@@ -235,6 +235,10 @@ decisions go through one AuthZEN-shaped seam, and a configured PDP can deny
 or hold what the Policies allow, never more; an unreachable PDP denies. See
 [A central PDP](./authentication.md#a-central-pdp).
 
+On `main`, not yet released: **the vibeD Executor without an API key.** With
+`HIVED_VIBED_AUTH=keeper` it presents the Keeper's own tokens to vibeD. See
+[Keeper tokens at vibeD](./authentication.md#keeper-tokens-at-vibed).
+
 ## Explicitly out of scope until a later milestone
 
 These are not "coming soon". They are deliberately deferred, and a change that

@@ -11,6 +11,13 @@ between minor versions.
 
 ### Added
 
+- The vibeD Executor can present the Keeper's own tokens instead of a vibeD
+  API key: `HIVED_VIBED_AUTH=keeper`. It creates each Cell's job with a Run
+  token for that Run (audience `vibed`, with `onBehalfOf`), so vibeD owns the
+  job as the hive and labels it with the Run, and uses an operator token for
+  all Colonies for everything else. Needs a vibeD that trusts the hive
+  (`auth.hived`). The default, `HIVED_VIBED_AUTH=token`, is unchanged.
+
 - A central PDP, as an option (#76): the Tool Broker's and the Model
   Gateway's decisions go through one seam shaped as an OpenID AuthZEN request
   (subject, action, resource, context). By default it decides with Policies

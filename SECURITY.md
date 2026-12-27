@@ -313,6 +313,11 @@ Keeper, from a copy made when a Run is first scheduled.
 - **Who can change them.** Operator tokens for the Colony, or for all
   Colonies. A Run token cannot read or write a Policy, nor read or decide an
   Approval, so no Run can approve its own call or another Run's.
+- **The vibeD Executor's identity** (on `main`): with
+  `HIVED_VIBED_AUTH=keeper` the Keeper holds no vibeD API key. It signs a
+  Run token for each job it creates and an operator token for its hive's
+  jobs, both for the audience `vibed` and for 5 minutes, so vibeD can tell
+  which Run made a job and a leaked token reaches only that hive's jobs.
 - **A central PDP** (on `main`, not yet released, off unless `HIVED_PDP_URL`
   is set) is asked about each tool and model decision the Policies allow. It
   can only narrow them: it is not asked about anything a Policy denies, and
