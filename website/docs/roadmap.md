@@ -179,8 +179,8 @@ against a vibeD without these. `Run.spec.executorHint` and
 `AgentVersion.spec.runtime.executor` choose the lane; vibeD's fast lane
 cannot run a Drone, so `fast` fails the Run. It needs vibeD's jobs, which are
 on vibeD's `main` after v0.8.0 and not in a vibeD release yet. The Executor
-contract runs against a real vibeD on Kind with `make test-vibed`, which is
-not a CI job yet. See
+contract runs against a real vibeD on Kind with `make test-vibed`, and in CI
+(the `vibeD` workflow) on changes to the Executor, on `main` and weekly. See
 [Running Cells in vibeD](./quickstart.md#running-cells-in-vibed).
 
 ## Explicitly out of scope until a later milestone

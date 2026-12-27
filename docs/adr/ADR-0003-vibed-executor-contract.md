@@ -211,7 +211,8 @@ limit.
   in `make test` against an in-memory vibeD, and against a real vibeD on Kind
   with `make test-vibed` (`scripts/vibed-cluster.sh`), which also checks that
   a Cell gets its token and reaches the allowed Service but not the
-  Kubernetes API or the internet.
+  Kubernetes API or the internet. The `vibeD` CI workflow runs it on the
+  pinned vibeD commit.
 
 ## The `local-docker` Executor (M1)
 

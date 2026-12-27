@@ -14,13 +14,15 @@
 #   HIVED_VIBED_CLUSTER    Kind cluster name (default hived-vibed)
 #   HIVED_VIBED_KEEP       set to keep the cluster afterwards
 #   HIVED_VIBED_RUN        a -test.run pattern (default: all)
+#   HIVED_VIBED_GO         Go runner; empty means a host toolchain
+#                          (default scripts/go-in-podman.sh)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-REPO_ROOT="$PWD"
 src="$(cd "${VIBED_SRC:-../vibeD}" && pwd)"
 cluster="${HIVED_VIBED_CLUSTER:-hived-vibed}"
 pattern="${HIVED_VIBED_RUN:-.}"
+runner="${HIVED_VIBED_GO-./scripts/go-in-podman.sh}"
 agent_sandbox="${AGENT_SANDBOX_VERSION:-v0.5.2}"
 port=18090
 export HIVED_CONTAINER_ENGINE=docker
@@ -28,6 +30,7 @@ export HIVED_CONTAINER_ENGINE=docker
 for tool in docker kind kubectl helm; do
 	command -v "${tool}" >/dev/null || { echo "vibed-cluster.sh needs ${tool}" >&2; exit 1; }
 done
+# shellcheck disable=SC2016 # the backticks are literal
 want="$(sed -n 's/.*(commit `\([0-9a-f]*\)`).*/\1/p' third_party/vibed/README.md)"
 have="$(git -C "${src}" rev-parse HEAD 2>/dev/null || true)"
 if [ -n "${want}" ] && [ "${have}" != "${want}" ]; then
@@ -93,7 +96,7 @@ for _ in $(seq 1 30); do
 	sleep 1
 done
 
-./scripts/go-in-podman.sh env \
+${runner:+"${runner}"} env \
 	HIVED_TEST_VIBED_URL="http://localhost:${port}" \
 	HIVED_TEST_VIBED_TOKEN="${token}" \
 	HIVED_TEST_VIBED_IMAGE=localhost/hived-vibed-test:dev \
