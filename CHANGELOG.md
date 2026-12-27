@@ -25,7 +25,9 @@ between minor versions.
   Cell's lane. The vibeD Executor fails a Run that asks for `fast` or an
   unknown lane; `local-docker` ignores it.
 - `make test-vibed` runs the Executor contract against a real vibeD on Kind,
-  and checks a Cell's token and network.
+  and checks a Cell's token and network. The `vibeD` CI workflow runs it, on
+  the vibeD commit `third_party/vibed/` pins, when the Executor, its vendored
+  API or the test changes, on `main`, weekly and by hand.
 
 ### Changed
 

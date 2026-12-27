@@ -1,0 +1,68 @@
+name: vibeD
+
+# The vibeD Executor against a real vibeD on Kind (scripts/vibed-cluster.sh,
+# make test-vibed). vibeD is built from the commit third_party/vibed/README.md
+# pins. It takes about ten minutes, so it runs only when the Executor, its
+# vendored API or the test changes, on main, weekly and by hand.
+
+on:
+  pull_request:
+    paths:
+      - internal/executor/**
+      - third_party/vibed/**
+      - scripts/vibed-cluster.sh
+      - test/vibed/**
+      - go.mod
+      - go.sum
+      - .github/workflows/vibed.yaml
+  push:
+    branches: [main]
+    paths:
+      - internal/executor/**
+      - third_party/vibed/**
+      - scripts/vibed-cluster.sh
+      - test/vibed/**
+      - go.mod
+      - go.sum
+      - .github/workflows/vibed.yaml
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  vibed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read the pinned vibeD commit
+        id: pin
+        run: |
+          # shellcheck disable=SC2016 # the backticks are literal
+          commit="$(sed -n 's/.*(commit `\([0-9a-f]*\)`).*/\1/p' third_party/vibed/README.md)"
+          test -n "${commit}"
+          echo "commit=${commit}" >> "${GITHUB_OUTPUT}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: vibed-project/vibeD
+          ref: ${{ steps.pin.outputs.commit }}
+          path: .vibed
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          check-latest: true
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          install_only: true
+      - run: ./scripts/vibed-cluster.sh
+        env:
+          VIBED_SRC: .vibed
+          HIVED_VIBED_GO: ""
