@@ -64,6 +64,9 @@ func (m *MemoryIssuer) Issue(g MemoryGrant) (string, error) {
 	now := m.now().UTC()
 	tok := paseto.NewToken()
 	tok.SetIssuer(mindIssuer)
+	// The token contract's audience for mindD. mindD checks it when its
+	// issuer config sets audience: mindd, and ignores it otherwise.
+	tok.SetAudience(AudienceMindD)
 	tok.SetIssuedAt(now)
 	tok.SetNotBefore(now)
 	tok.SetExpiration(now.Add(g.TTL))

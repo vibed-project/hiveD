@@ -11,6 +11,10 @@ between minor versions.
 
 ### Added
 
+- mindD capability tokens carry `aud: mindd`, the token contract's audience
+  for mindD. A mindD that checks the audience (`audience: mindd` on its
+  issuer, after mindD v0.3.0) now accepts them; one that does not ignores it.
+
 - The Model Gateway can send routeD a Run token instead of a provider key:
   `HIVED_MODEL_AUTH=routed`. Every model call then carries a token minted for
   that Run with the audience `routed`, for routeD's run-token mode, and
