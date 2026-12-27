@@ -371,6 +371,24 @@ func TestARunThatNeedsToolsFinishes(t *testing.T) {
 	}
 }
 
+// A Keeper without mindD sends no memory config: the Run still runs to its
+// end, with nothing kept (hiveD#91).
+func TestARunWithoutMemoryFinishes(t *testing.T) {
+	r := newRig()
+	r.keeper.manifest.Memory = nil
+	out, err, died := r.run(t, 1, func(c *drone.Config) {
+		c.Memory = func(*v1alpha1.RunManifest) (drone.Memory, error) { return drone.NoMemory{}, nil }
+	})
+	if err != nil || died || out != drone.Finished {
+		t.Fatalf("outcome %v, err %v, died %v", out, err, died)
+	}
+	fin := r.keeper.finished()
+	if len(fin) != 1 || fin[0].Phase != v1alpha1.RunPhase_RUN_PHASE_SUCCEEDED ||
+		fin[0].Result.AsMap()["output"] != "All done." || fin[0].CheckpointRef != "" {
+		t.Fatalf("finish = %v", fin)
+	}
+}
+
 // The Cell may die at any persisted effect. The next attempt carries on from
 // the checkpoint, and the end is the same as if nothing had happened: the same
 // transcript, the same episodic log, and no tool run twice.

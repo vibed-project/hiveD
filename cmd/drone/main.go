@@ -69,14 +69,7 @@ func run() error {
 				Bearer: tokens.Bearer, HTTP: modelClient,
 			}
 		},
-		Memory: func(m *v1alpha1.RunManifest) (drone.Memory, error) {
-			mc := m.GetMemory()
-			c, err := memory.New(mc.GetEndpoint(), tokens.Memory, memory.TLS{CAPEM: mc.GetCaPem(), ServerID: mc.GetServerId()})
-			if err != nil {
-				return nil, fmt.Errorf("memory: %w", err)
-			}
-			return drone.NewMindMemory(c, m.GetMemory())
-		},
+		Memory: func(m *v1alpha1.RunManifest) (drone.Memory, error) { return runMemory(m, tokens.Memory) },
 		Log: log,
 	})
 	outcome, err := d.Run(ctx)
@@ -95,4 +88,18 @@ func newLogger() *slog.Logger {
 		level = slog.LevelInfo
 	}
 	return slog.New(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: level})).With("component", "drone")
+}
+
+// runMemory is the Run's memory: mindD as the manifest describes it, or none
+// when the Keeper has no mindD and sends no memory config.
+func runMemory(m *v1alpha1.RunManifest, token memory.TokenSource) (drone.Memory, error) {
+	mc := m.GetMemory()
+	if mc == nil {
+		return drone.NoMemory{}, nil
+	}
+	c, err := memory.New(mc.GetEndpoint(), token, memory.TLS{CAPEM: mc.GetCaPem(), ServerID: mc.GetServerId()})
+	if err != nil {
+		return nil, fmt.Errorf("memory: %w", err)
+	}
+	return drone.NewMindMemory(c, mc)
 }
