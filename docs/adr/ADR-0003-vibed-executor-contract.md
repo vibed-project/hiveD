@@ -2,13 +2,12 @@
 
 ## Status
 Draft. The Cell contract below is built by the `local-docker` Executor since
-M1 (v0.3.0), and by the vibeD Executor since M2 (on `main`, not yet in a
-release). The vibeD Executor runs each Cell as a vibeD job (VibedJob, vibeD's
-ADR-0002), which vibeD added after v0.8.0 to meet the needs listed under
-"What hiveD needs from vibeD"; it is on vibeD's `main` and not in a vibeD
-release yet. Rewritten in M2 twice: first to list what vibeD lacked, then,
-once vibeD had it, to describe the Executor as built ("The vibeD Executor
-(M2)"). The first version of this ADR, written in M0 before anything was
+M1 (v0.3.0), and by the vibeD Executor since M2 (hiveD v0.5.0). The vibeD
+Executor runs each Cell as a vibeD job (VibedJob, vibeD's ADR-0002), which
+vibeD added after v0.8.0 to meet the needs listed under "What hiveD needs
+from vibeD"; vibeD v0.9.0 is the first vibeD release with them. Rewritten in
+M2 twice: first to list what vibeD lacked, then, once vibeD had it, to
+describe the Executor as built ("The vibeD Executor (M2)"). The first version of this ADR, written in M0 before anything was
 built, described a Cell layout (`/drone`, `/app`, `/run.json`) and environment
 variables that M1 replaced; see "Update: what M1 changed" at the end.
 
@@ -125,7 +124,7 @@ V1, V2, V3, V7, V8 and V11 are needed for any vibeD Executor at all. V4, V5,
 V6, V9 and V10 are needed for it to be more than a development Executor;
 without V10 it is not a security boundary, as `local-docker` on Podman is not.
 
-vibeD's jobs, on its `main` after v0.8.0, meet all twelve: a VibedJob runs one
+vibeD's jobs, since vibeD v0.9.0, meet all twelve: a VibedJob runs one
 Pod with `restartPolicy: Never` and no Service or route (V1, V4), reports
 `phase`, `exit_code` and `oom_killed` (V2), runs an image reference with
 `command` and `args` (V3), keeps its logs after exit until it is deleted
@@ -255,9 +254,8 @@ and remove orphaned Cells.
 
 ## Consequences
 
-- The vibeD Executor needs a vibeD with jobs, which no vibeD release has yet:
-  until one does, it runs against vibeD's `main`, and `third_party/vibed/`
-  pins the commit. `local-docker` stays the development Executor, and it is
+- The vibeD Executor needs a vibeD with jobs, vibeD v0.9.0 or later.
+  `third_party/vibed/` pins the vibeD commit its client is generated from. `local-docker` stays the development Executor, and it is
   not a security boundary on Podman or on Docker before 28.
 - The table above is the interface between the two projects: a change to the
   Cell contract that adds a need adds a row, and is a coordinated cross-repo

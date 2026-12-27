@@ -101,7 +101,7 @@ Policy refuses something: the Scheduler for a denied model or a limit over a
 ceiling (the Run then fails) and, once per Run, for each declared tool a
 Policy takes away; the Tool Broker for a call to a denied tool; the Model
 Gateway for a call to a denied model. `what` is `tool`, `model` or `limit`,
-or `egress` (on `main`) when the Scheduler fails a Run for a host no Policy
+or `egress` (since v0.5.0) when the Scheduler fails a Run for a host no Policy
 grants, `subject` names what was refused, and `policy` and `reason` say which
 Policy and why; `policy` is empty when no Policy allows egress at all. Arguments are not in it. `attempt` is 0 when the Run was refused
 before its first attempt. A Run token may not append it.

@@ -3,7 +3,7 @@
 ## Status
 Draft. Implemented in `internal/broker` (M1): MCP tools, the built-in
 `spawn_run` and `wait_run`, and the `AGENT` Tool type. Per-Tool credentials
-(hiveD#72) are on `main`: see "Update: credentials".
+(hiveD#72) shipped in v0.5.0: see "Update: credentials".
 
 ## Context
 
