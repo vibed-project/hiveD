@@ -62,7 +62,7 @@ services:
   mind:
     # Pinned by digest. `make test-mind` and CI run this same image, so change
     # it together with third_party/mindd.
-    image: ghcr.io/vibed-project/mindd:v0.3.0@sha256:51ccf719dd70902e01c0181a5706adb897a1ca52d503c878005af075b7089df3
+    image: ghcr.io/vibed-project/mindd:v0.4.0@sha256:95917f74902d7c340ac99466c1c419532136460095552ed13258249b1c2eb81a
     profiles: ["mind"]
     depends_on:
       mind-postgres:

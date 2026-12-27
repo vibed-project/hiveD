@@ -9,6 +9,14 @@ between minor versions.
 
 ## [Unreleased]
 
+### Changed
+
+- `deploy/compose`, `make test-mind` and CI run mindD v0.4.0 instead of
+  v0.3.0, so Runs of one Colony are kept out of each other's memory there
+  too, and `TestMindSeparatesRunsOfAColony` runs by default. The vendored
+  mindD protos (unchanged) and vibeD's API definition now come from the
+  releases mindD v0.4.0 and vibeD v0.9.0.
+
 ## [0.5.0] - 2026-12-27
 
 Fifth tagged release. It carries the rest of M2's scope: the vibeD Executor

@@ -3,8 +3,8 @@
 hiveD talks to mindD through its own client, generated from copies of mindD's
 protobuf files. hiveD does not import the mindD module (ADR-0004).
 
-- Source: https://github.com/vibed-project/mindD, tag `v0.3.0`
-  (commit `80eb44a12c77fcec022c3e1e01c5143200fd59d5`)
+- Source: https://github.com/vibed-project/mindD, tag `v0.4.0`
+  (commit `8aa3be3e1e98aba8b278fb6e7f69dedb2b05e0a6`)
 - License: Apache-2.0, see `LICENSE` and `NOTICE`
 - Only the `kv` and `episodic` blocks, which are what hiveD uses, and
   `common`, which `episodic` imports for its `derived_from` references.

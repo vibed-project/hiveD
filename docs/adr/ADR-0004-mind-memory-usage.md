@@ -119,7 +119,7 @@ Status when mindD's maintainers respond.
   has a public Go client, `pkg/client`. It is part of mindD's module, which
   the import boundary excludes, and it brings grpc-go, so hiveD does not use
   it.
-- **Version.** The compose file pins the mindD `v0.3.0` image by digest, and
+- **Version.** The compose file pins the mindD `v0.4.0` image by digest, and
   `make test-mind` and CI run that image.
 - **Namespaces.** One `kv` and one `episodic` namespace for all Runs, by
   default `hived-state` and `hived-transcripts`, declared in mindD's
@@ -162,10 +162,9 @@ The key layout is unchanged, as (a) intended, so no data moves.
 mindD v0.3.0 and older ignore claims they do not know, so against them a
 token keeps reaching the whole Colony, as before; the Keeper cannot tell the
 difference. The boundary therefore needs mindD v0.4.0 or later, the first
-release with the claim (mindD `main` from commit `ea51967`). Until hiveD pins that release,
-`deploy/compose` keeps v0.3.0 and the acceptance test of the boundary,
-`TestMindSeparatesRunsOfAColony`, runs only when `scripts/test-mind.sh` is
-given a newer image (`HIVED_MIND_IMAGE`).
+release with the claim. `deploy/compose` pins v0.4.0, so the acceptance
+test of the boundary, `TestMindSeparatesRunsOfAColony`, runs in `make
+test-mind` and CI.
 
 ## Consequences
 
