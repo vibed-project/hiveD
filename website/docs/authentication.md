@@ -136,6 +136,20 @@ Keeper's configuration allows for that server. A tool server verifies it as
 above, with its own audience. See
 [Tool credentials](./resources.md#tool-credentials).
 
+### Run tokens at routeD
+
+On `main`, not yet released, with `HIVED_MODEL_AUTH=routed`. routeD can
+require a Run token on its model API (`--run-token-keys-url`, routeD
+ADR-0028), so that only Runs spend model budget and each routing decision
+names the hive, Colony and Run. The Model Gateway then sends, on every model
+call, `Authorization: Bearer <Run token>` minted for that Run with the
+audience `routed`, instead of a provider key. The token lives for the call
+timeout plus a minute and never reaches the Cell. routeD does not forward it:
+it presents the upstream provider's key itself
+(`--upstream-authorization-file`), so `HIVED_MODEL_API_KEY_FILE` must be
+unset. Point routeD's `--run-token-keys-url` at the Keeper's
+`/.well-known/hived-keys.json`.
+
 ### Keeper tokens at vibeD
 
 On `main`, not yet released, with `HIVED_VIBED_AUTH=keeper`. The vibeD
@@ -261,7 +275,7 @@ SPIFFE ID matches one of its `ids`; `*` matches one path segment:
 
 ```yaml
 peers:
-  - endpoints: ["https://steward:7476/mcp"]        # StewarD's mTLS listener
+  - endpoints: ["https://steward:8444/mcp"]        # StewarD's SPIFFE listener (spiffe.port)
     ids: ["spiffe://example.org/steward/*"]
   - endpoints: ["https://routed:8443/v1"]          # HIVED_MODEL_BASE_URL
     ids: ["spiffe://example.org/routed/main"]
@@ -274,7 +288,13 @@ request to a listed host over plain `http` is refused, not sent without
 mTLS. Endpoints that are not listed are called as before. The SVID says
 which service is calling, not for whom, so requests still carry their
 tokens: a Tool's [credential](./resources.md#tool-credentials), the model
-provider's key, the vibeD token or the Keeper's own tokens for vibeD.
+provider's key or a [Run token for routeD](#run-tokens-at-routed), the
+vibeD token or the Keeper's own tokens for vibeD. On the other side, routeD
+and vibeD admit only the SPIFFE IDs in their peer allowlists, so list the
+Keeper's there. StewarD goes further: with the hive's
+`trustedIssuers[].spiffeID` set, it accepts that hive's Run tokens only over
+mTLS from that ID. mindD is not in this file: the Keeper does not call it,
+Cells do, with their own token.
 
 **No SVID in a Cell.** A Cell gets no SVID and no Workload API socket: the
 agent's code could read them. Its environment is only what the Scheduler

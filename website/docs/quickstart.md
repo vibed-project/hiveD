@@ -203,6 +203,7 @@ must name a configured provider.
 | `HIVED_MODEL_BASE_URL` | none | An OpenAI-compatible API, such as `https://api.openai.com/v1` or `http://ollama:11434/v1`. The Keeper must be able to reach it; Cells never do. |
 | `HIVED_MODEL_PROVIDER` | `openai` | Name of that API in `spec.model.provider`. |
 | `HIVED_MODEL_API_KEY_FILE` | none | File holding its API key. Needs `https`, except to loopback. |
+| `HIVED_MODEL_AUTH` | `key` | On `main`. `routed` sends the provider, which must then be routeD, a Run token for `routed` on every call instead of a key, for routeD's run-token mode. `HIVED_MODEL_API_KEY_FILE` must be unset; routeD holds the upstream key. See [Run tokens at routeD](./authentication.md#run-tokens-at-routed). |
 | `HIVED_MODEL_MAX_TOKENS_FIELD` | `max_tokens` | Field used to cap replies. Some models need `max_completion_tokens`. |
 | `HIVED_MODEL_FAKE` | `false` | Adds the provider `fake`, which calls no model. For tests and demos. |
 | `HIVED_MODEL_FAKE_SCRIPT` | none | Path to a file of scripted replies for `fake`, which needs `HIVED_MODEL_FAKE=true`: a JSON list such as `[{"content":"hi"}]`, or an object of lists keyed by model name with `"*"` as the default. Replies may set `delay_ms` and use `{{tool.<path>}}` from the latest tool result; see `examples/hello-agent`. |

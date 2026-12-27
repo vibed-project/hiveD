@@ -173,3 +173,17 @@ func TestVibedAuth(t *testing.T) {
 		t.Fatal("an unknown HIVED_VIBED_AUTH was accepted")
 	}
 }
+
+func TestModelAuth(t *testing.T) {
+	for v, want := range map[string]string{"": "key", "key": "key", "routed": "routed"} {
+		t.Setenv("HIVED_MODEL_AUTH", v)
+		c, err := FromEnv()
+		if err != nil || c.ModelAuth != want {
+			t.Fatalf("HIVED_MODEL_AUTH=%q: %q, %v", v, c.ModelAuth, err)
+		}
+	}
+	t.Setenv("HIVED_MODEL_AUTH", "token")
+	if _, err := FromEnv(); err == nil {
+		t.Fatal("an unknown HIVED_MODEL_AUTH was accepted")
+	}
+}

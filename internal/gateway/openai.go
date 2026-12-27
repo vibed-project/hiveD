@@ -88,7 +88,9 @@ func (p *OpenAI) Complete(ctx context.Context, request []byte) (Response, error)
 		return Response{}, fmt.Errorf("gateway: build provider request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	if p.key != "" {
+	if tok, ok := bearer(ctx); ok {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	} else if p.key != "" {
 		req.Header.Set("Authorization", "Bearer "+p.key)
 	}
 	resp, err := p.client.Do(req)

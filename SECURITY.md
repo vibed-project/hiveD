@@ -313,6 +313,10 @@ Keeper, from a copy made when a Run is first scheduled.
 - **Who can change them.** Operator tokens for the Colony, or for all
   Colonies. A Run token cannot read or write a Policy, nor read or decide an
   Approval, so no Run can approve its own call or another Run's.
+- **Model calls through routeD** (on `main`): with `HIVED_MODEL_AUTH=routed`
+  the Keeper holds no provider key. Each model call carries a Run token for
+  `routed` alone, so routeD can refuse callers that are not Runs of a
+  trusted hive and attribute spend to a Run. The Cell never sees it.
 - **The vibeD Executor's identity** (on `main`): with
   `HIVED_VIBED_AUTH=keeper` the Keeper holds no vibeD API key. It signs a
   Run token for each job it creates and an operator token for its hive's

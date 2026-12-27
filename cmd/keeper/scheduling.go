@@ -123,7 +123,7 @@ func (p *schedulingPlan) providers() []string {
 const fakeProvider = "fake"
 
 func modelsConfigured(cfg config.Config) bool {
-	return cfg.ModelBaseURL != "" || cfg.ModelProvider != "" || cfg.ModelAPIKeyFile != "" ||
+	return cfg.ModelBaseURL != "" || cfg.ModelProvider != "" || cfg.ModelAPIKeyFile != "" || cfg.ModelAuth == "routed" ||
 		cfg.ModelMaxTokensField != "" || cfg.ModelFake || cfg.ModelFakeScript != ""
 }
 
@@ -152,8 +152,8 @@ func planModels(cfg config.Config) (*modelPlan, error) {
 		out.config.Providers[fakeProvider] = fake
 	}
 	if cfg.ModelBaseURL == "" {
-		if cfg.ModelProvider != "" || cfg.ModelAPIKeyFile != "" {
-			return nil, errors.New("HIVED_MODEL_PROVIDER and HIVED_MODEL_API_KEY_FILE need HIVED_MODEL_BASE_URL")
+		if cfg.ModelProvider != "" || cfg.ModelAPIKeyFile != "" || cfg.ModelAuth == "routed" {
+			return nil, errors.New("HIVED_MODEL_PROVIDER, HIVED_MODEL_API_KEY_FILE and HIVED_MODEL_AUTH=routed need HIVED_MODEL_BASE_URL")
 		}
 		if len(out.config.Providers) == 0 {
 			return nil, errors.New("no model provider: set HIVED_MODEL_BASE_URL or HIVED_MODEL_FAKE=true")
@@ -168,6 +168,9 @@ func planModels(cfg config.Config) (*modelPlan, error) {
 		return nil, errors.New(`HIVED_MODEL_PROVIDER cannot be "fake", which names the built-in fake provider`)
 	}
 	var key string
+	if cfg.ModelAuth == "routed" && cfg.ModelAPIKeyFile != "" {
+		return nil, errors.New("HIVED_MODEL_AUTH=routed sends routeD a Run token: unset HIVED_MODEL_API_KEY_FILE and give routeD the provider's key (--upstream-authorization-file)")
+	}
 	if cfg.ModelAPIKeyFile != "" {
 		b, err := os.ReadFile(cfg.ModelAPIKeyFile) //nolint:gosec // path is the operator's own configuration
 		if err != nil {
@@ -182,6 +185,9 @@ func planModels(cfg config.Config) (*modelPlan, error) {
 		return nil, fmt.Errorf("HIVED_MODEL_BASE_URL: %w", err)
 	}
 	out.config.Providers[name] = provider
+	if cfg.ModelAuth == "routed" {
+		out.config.RunTokens = map[string]string{name: identity.AudienceRouteD}
+	}
 	return out, nil
 }
 
@@ -195,6 +201,7 @@ func (p *schedulingPlan) modelGateway(verifier identity.Verifier, rs store.Resou
 	}
 	cfg := p.models.config
 	cfg.Events = es
+	cfg.Issuer = p.issuer
 	cfg.Authorizer = p.authorizer
 	return gateway.New(cfg, verifier, rs, usage, logger)
 }

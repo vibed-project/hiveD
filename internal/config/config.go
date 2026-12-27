@@ -121,6 +121,10 @@ type Config struct {
 	// ModelAPIKeyFile holds its API key. Empty means none is sent. The key is
 	// read from a file so that it does not show up in the environment.
 	ModelAPIKeyFile string
+	// ModelAuth is what the Model Gateway presents to the provider: "key"
+	// (the default) sends ModelAPIKeyFile's key, if any; "routed" sends a
+	// Run token for routeD instead (routeD's run-token mode).
+	ModelAuth string
 	// ModelMaxTokensField is the field that caps a reply: "max_tokens" or
 	// "max_completion_tokens".
 	ModelMaxTokensField string
@@ -203,6 +207,7 @@ func FromEnv() (Config, error) {
 		ModelBaseURL:        os.Getenv("HIVED_MODEL_BASE_URL"),
 		ModelProvider:       os.Getenv("HIVED_MODEL_PROVIDER"),
 		ModelAPIKeyFile:     os.Getenv("HIVED_MODEL_API_KEY_FILE"),
+		ModelAuth:           os.Getenv("HIVED_MODEL_AUTH"),
 		ModelMaxTokensField: os.Getenv("HIVED_MODEL_MAX_TOKENS_FIELD"),
 		ModelFakeScript:     os.Getenv("HIVED_MODEL_FAKE_SCRIPT"),
 		ToolCredentialsFile: os.Getenv("HIVED_TOOL_CREDENTIALS_FILE"),
@@ -224,6 +229,13 @@ func FromEnv() (Config, error) {
 			}
 			*dst = d
 		}
+	}
+	switch c.ModelAuth {
+	case "":
+		c.ModelAuth = "key"
+	case "key", "routed":
+	default:
+		return Config{}, errors.New("config: HIVED_MODEL_AUTH must be key or routed")
 	}
 	switch c.VibedAuth {
 	case "":

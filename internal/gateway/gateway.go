@@ -67,6 +67,17 @@ type Config struct {
 	// Authorizer decides whether a Run may call its model. Nil means
 	// authz.Local: the Run's effective Policy alone.
 	Authorizer authz.Authorizer
+	// RunTokens names the providers that get a Run token instead of their
+	// key, by provider, with the audience to mint it for: routeD's
+	// run-token mode wants one for "routed" (vibeD ADR-0003). Issuer mints
+	// them, and must be set when RunTokens is not empty.
+	RunTokens map[string]string
+	Issuer    RunTokenIssuer
+}
+
+// RunTokenIssuer mints the Run tokens the Gateway presents for a Run.
+type RunTokenIssuer interface {
+	RunFor(g identity.RunGrant, audience string) (string, error)
 }
 
 // Gateway serves model calls.
@@ -98,6 +109,17 @@ func New(cfg Config, verifier identity.Verifier, resources store.ResourceStore, 
 	}
 	if cfg.Authorizer == nil {
 		cfg.Authorizer = authz.Local{}
+	}
+	for name, aud := range cfg.RunTokens {
+		if _, ok := cfg.Providers[name]; !ok {
+			return nil, fmt.Errorf("gateway: run tokens for the unknown provider %q", name)
+		}
+		if aud == identity.AudienceKeeper || !identity.ValidAudience(aud) {
+			return nil, fmt.Errorf("gateway: run tokens for provider %q: audience %q is not a service of the token contract", name, aud)
+		}
+		if cfg.Issuer == nil {
+			return nil, errors.New("gateway: run tokens need an issuer")
+		}
 	}
 	return &Gateway{cfg: cfg, verifier: verifier, resources: resources, usage: usage, log: log, inFlight: map[string]bool{}}, nil
 }
@@ -327,6 +349,20 @@ func (g *Gateway) serve(w http.ResponseWriter, r *http.Request) ([]byte, *apiErr
 	// before the reply would otherwise get the provider's work uncounted.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), g.cfg.CallTimeout)
 	defer cancel()
+	if aud, ok := g.cfg.RunTokens[model.GetProvider()]; ok {
+		// The provider learns which Run calls, and for whom, from a token
+		// minted for it alone. The Cell never sees it.
+		tok, err := g.cfg.Issuer.RunFor(identity.RunGrant{
+			Colony: run.Resource.Colony, Run: run.Resource.Name, Attempt: p.Attempt,
+			Agent: run.Spec.GetAgentRef(), AgentVersion: run.Status.GetAgentVersionRef(),
+			OnBehalfOf: run.OnBehalfOf(), TTL: g.cfg.CallTimeout + time.Minute,
+		}, aud)
+		if err != nil {
+			g.log.Error("gateway: mint a run token for the provider", "provider", model.GetProvider(), "error", err)
+			return nil, errInternal
+		}
+		ctx = WithBearer(ctx, tok)
+	}
 	reply, callErr := provider.Complete(ctx, outbound)
 
 	if callErr != nil {

@@ -300,6 +300,13 @@ func TestPlanModels(t *testing.T) {
 			c.ModelBaseURL, c.ModelProvider, c.ModelFake = "http://ollama:11434/v1", "ollama", true
 		}, providers: []string{"fake", "ollama"}},
 		{name: "key over http", change: func(c *config.Config) { c.ModelBaseURL, c.ModelAPIKeyFile = "http://api.example.com", apiKey }, wantErr: "unencrypted"},
+		{name: "routed run tokens", change: func(c *config.Config) {
+			c.ModelBaseURL, c.ModelProvider, c.ModelAuth = "https://routed.example/v1", "routed", "routed"
+		}, providers: []string{"routed"}},
+		{name: "routed run tokens and a key", change: func(c *config.Config) {
+			c.ModelBaseURL, c.ModelAPIKeyFile, c.ModelAuth = "https://routed.example/v1", apiKey, "routed"
+		}, wantErr: "unset HIVED_MODEL_API_KEY_FILE"},
+		{name: "routed run tokens without URL", change: func(c *config.Config) { c.ModelAuth, c.ModelFake = "routed", true }, wantErr: "need HIVED_MODEL_BASE_URL"},
 		{name: "key without URL", change: func(c *config.Config) { c.ModelAPIKeyFile, c.ModelFake = apiKey, true }, wantErr: "need HIVED_MODEL_BASE_URL"},
 		{name: "empty key file", change: func(c *config.Config) { c.ModelBaseURL, c.ModelAPIKeyFile = "https://x", empty }, wantErr: "is empty"},
 		{name: "missing key file", change: func(c *config.Config) { c.ModelBaseURL, c.ModelAPIKeyFile = "https://x", apiKey+".no" }, wantErr: "API_KEY_FILE"},
@@ -328,6 +335,9 @@ func TestPlanModels(t *testing.T) {
 			}
 			if got := plan.providers(); !slices.Equal(got, tc.providers) || (got == nil) != (tc.providers == nil) {
 				t.Fatalf("providers = %v, want %v", got, tc.providers)
+			}
+			if wantTokens := cfg.ModelAuth == "routed"; wantTokens != (plan.models != nil && plan.models.config.RunTokens["routed"] == identity.AudienceRouteD) {
+				t.Fatalf("run tokens = %v", plan.models.config.RunTokens)
 			}
 			if plan.cellURL != "http://keeper:8080" {
 				t.Fatalf("cell URL = %q", plan.cellURL)

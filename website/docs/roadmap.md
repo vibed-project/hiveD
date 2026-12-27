@@ -239,6 +239,10 @@ On `main`, not yet released: **the vibeD Executor without an API key.** With
 `HIVED_VIBED_AUTH=keeper` it presents the Keeper's own tokens to vibeD. See
 [Keeper tokens at vibeD](./authentication.md#keeper-tokens-at-vibed).
 
+On `main`, not yet released: **Run tokens for routeD.** With
+`HIVED_MODEL_AUTH=routed` the Model Gateway authenticates each model call to
+routeD as its Run. See [Run tokens at routeD](./authentication.md#run-tokens-at-routed).
+
 ## Explicitly out of scope until a later milestone
 
 These are not "coming soon". They are deliberately deferred, and a change that
