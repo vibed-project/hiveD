@@ -127,6 +127,14 @@ between minor versions.
   built it, and lists what hiveD needs from vibeD before a vibeD Executor can
   be built. The vibeD Executor waits on those features.
 
+### Fixed
+
+- A Keeper with no mindD configured no longer loses every Cell (#91). The
+  Drone required a memory endpoint even when the manifest carried none, and
+  exited before its first model call. A manifest without memory now runs the
+  Run with no checkpoint or transcript, as the Keeper's warning says. A lost
+  Cell starts such a Run again from the beginning.
+
 ## [0.4.0] - 2026-12-13
 
 Fourth tagged release. It completes the Policy half of M2: the Keeper

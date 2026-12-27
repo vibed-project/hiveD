@@ -48,7 +48,8 @@ type Config struct {
 	Broker func(url string) v1alpha1connect.ToolBrokerServiceClient
 	// Model returns the model for a manifest.
 	Model func(m *v1alpha1.RunManifest) Model
-	// Memory returns the memory for a manifest.
+	// Memory returns the memory for a manifest that has a memory section. A
+	// manifest without one gets NoMemory, and Memory is not called.
 	Memory func(m *v1alpha1.RunManifest) (Memory, error)
 
 	// HeartbeatInterval defaults to 10 seconds.
@@ -339,7 +340,7 @@ func (d *Drone) finish(parent context.Context, v *verdict) (Outcome, error) {
 func (d *Drone) loop(ctx context.Context, boot *v1alpha1.BootstrapResponse) (*verdict, error) {
 	m := boot.GetManifest()
 	spec := m.GetAgentVersion().GetSpec()
-	mem, err := d.cfg.Memory(m)
+	mem, err := d.memory(m)
 	if err != nil {
 		return nil, err
 	}
@@ -441,6 +442,16 @@ func (d *Drone) loop(ctx context.Context, boot *v1alpha1.BootstrapResponse) (*ve
 			return d.conclusion(ctx, mem, prefix, cp)
 		}
 	}
+}
+
+// memory returns the Run's memory. A manifest without memory means the Keeper
+// has no mindD: the Run still runs, with nothing to resume from.
+func (d *Drone) memory(m *v1alpha1.RunManifest) (Memory, error) {
+	if m.GetMemory() == nil {
+		d.log.Info("the manifest has no memory: no checkpoint is kept, and a lost Cell starts the Run again")
+		return NoMemory{}, nil
+	}
+	return d.cfg.Memory(m)
 }
 
 // conclusion logs the final reply and returns it as the Run's output. Logging
